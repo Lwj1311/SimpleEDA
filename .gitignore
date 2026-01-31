@@ -1,0 +1,42 @@
+# Build directories
+/build/
+/build.ninja
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.vcxproj*
+*.sln
+
+# IDEs
+.vscode/
+.idea/
+
+# Binaries
+*.exe
+*.dll
+*.lib
+*.so
+*.dylib
+*.obj
+*.o
+*.ilk
+*.pdb
+
+# Logs
+*.log
+
+# vcpkg
+/vcpkg_installed/
+
+# Other
+*.tmp
+*.cache
+
+# Keep README or docs
+!README.md

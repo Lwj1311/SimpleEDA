@@ -1,0 +1,11 @@
+{
+  "name": "simple-eda",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "magic-enum",
+    "nlohmann-json",
+    "eigen3",
+    "spdlog",
+    "fmt"
+  ]
+}

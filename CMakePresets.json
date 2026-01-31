@@ -1,0 +1,64 @@
+{
+  "version": 8,
+  "configurePresets": [
+    {
+      "name": "windows-default_1",
+      "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "windows-release_1",
+      "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "Default Build",
+        "description": "Use vcpkg toolchain with wxWidgets",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/",
+            "environment": {
+                "HTTP_PROXY": "http://127.0.0.1:51081",
+                "HTTPS_PROXY": "http://127.0.0.1:51081",
+                "ALL_PROXY": "socks5://127.0.0.1:51081"
+            },
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_BUILD_TYPE": "Debug",
+                "PowerShell_EXECUTABLE": {
+                    "type": "FILEPATH",
+                    "value": "C:/Program Files/PowerShell/7/pwsh.exe"
+                }
+            }
+        }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default",
+      "description": "Build using the default configure preset",
+      "targets": [],
+      "configuration": "Debug",
+      "cleanFirst": true
+    }
+  ]
+}

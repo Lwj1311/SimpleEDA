@@ -56,9 +56,11 @@
       "name": "default",
       "configurePreset": "default",
       "description": "Build using the default configure preset",
-      "targets": [],
+      "targets": [
+        "all"
+      ],
       "configuration": "Debug",
-      "cleanFirst": true
+      "cleanFirst": false
     }
   ]
 }

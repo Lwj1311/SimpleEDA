@@ -21,6 +21,8 @@ else()
     option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" OFF  )
 endif() 
 
+option(QA_TESTS "Build the QA tests" ON)
+
 set( SIMPLE_EDA_MIN_QT_VERSION 5.8 )
 find_package(QT NAMES Qt6 Qt5  COMPONENTS Core  REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} ${SIMPLE_EDA_MIN_QT_VERSION} COMPONENTS
@@ -63,26 +65,15 @@ else()
 endif()
 
 message(STATUS "SARIBBON_BUILD_EXAMPLES: ${SARIBBON_BUILD_EXAMPLES}")
+
 if(SARIBBON_BUILD_EXAMPLES)
-    add_subdirectory(SARibbonExample)
+    add_subdirectory(examples)
 endif()
 
-
-
-# 查找依赖项
-# find_package(magic_enum REQUIRED)
-# find_package(nlohmann_json REQUIRED)
-# find_package(Eigen3 REQUIRED)
-
-# # 添加可执行文件
-# add_executable(SimpleEDA test_demo.cpp)
-
-# # 链接依赖项
-# target_link_libraries(SimpleEDA PRIVATE
-#     magic_enum::magic_enum
-#     nlohmann_json::nlohmann_json
-#     Eigen3::Eigen
-# )
+message(STATUS "QA_TESTS: ${QA_TESTS}")
+if(QA_TESTS)
+    add_subdirectory(qa)
+endif()
 
 
 

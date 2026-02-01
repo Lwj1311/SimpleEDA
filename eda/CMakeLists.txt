@@ -1,0 +1,49 @@
+cmake_minimum_required(VERSION 3.16)
+
+# find_package(nlohmann_json CONFIG REQUIRED)
+
+add_executable(SimpleEDA
+    mainwindow.h
+    mainwindow.cpp
+    main.cpp
+)
+if(WIN32)
+    set_target_properties(SimpleEDA PROPERTIES
+        WIN32_EXECUTABLE TRUE
+    )
+endif()
+
+
+target_link_libraries(SimpleEDA PUBLIC
+                                       Qt${QT_VERSION_MAJOR}::Core 
+                                       Qt${QT_VERSION_MAJOR}::Gui 
+                                       Qt${QT_VERSION_MAJOR}::Widgets
+                                       SARibbonBarLib
+                                       common_lib
+                                       nlohmann_json::nlohmann_json  # link nlohmann_json 这里不能删除，因为删除以后，会导致找不到json头文件
+                                       #只有链接了，CMake 才会把 -I[vcpkg_path]/include 传给 cl.exe
+                                       spdlog::spdlog
+                                       )
+                                           
+message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")
+message(STATUS "CMAKE_BINARY_DIR : ${CMAKE_BINARY_DIR}")
+set_target_properties(SimpleEDA PROPERTIES
+    AUTOMOC ON
+    AUTORCC ON
+    AUTOUIC ON
+    CXX_EXTENSIONS OFF
+    DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
+    EXPORT_NAME UseNativeFrameExample
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
+
+
+add_custom_command(TARGET SimpleEDA POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:SARibbonBarLib>"
+    "$<TARGET_FILE_DIR:SimpleEDA>"
+    COMMENT "Copying SARibbonBar.dll from $<TARGET_FILE:SARibbonBarLib> to $<TARGET_FILE_DIR:SimpleEDA>..."
+)

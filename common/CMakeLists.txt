@@ -1,0 +1,59 @@
+cmake_minimum_required(VERSION 3.10)
+project(common_lib VERSION 1.0.0 LANGUAGES CXX)
+
+
+
+find_package(spdlog CONFIG REQUIRED)
+
+# # 3. 指定源文件
+# set(LIB_HEADERS
+#     "common_export.h"
+#     "./settings/manager_setting.h"
+# )
+set(LIB_SOURCES
+    # ./settings/manager_setting.cpp
+    ./settings/config_back_end.cpp
+    ./settings/config_convert.cpp
+    ./log/log_manager.cpp
+    ./utils/app_path.cpp
+    ./settings/eda_json_settings.cpp
+)
+
+# 4. 添加库目标 (SHARED 表示生成 DLL 或 .so)
+# add_library(common_lib SHARED ${LIB_HEADERS} ${LIB_SOURCES})
+
+add_library(common_lib SHARED 
+                        # ${LIB_HEADERS} 
+                        ${LIB_SOURCES}
+                        )
+
+# 5. 定义编译宏 (关键步骤)
+# PRIVATE 表示只有在编译本库时才会定义这个宏
+# 这将触发 setting_export.h 中的 __declspec(dllexport)
+target_compile_definitions(common_lib PRIVATE COMMON_LIB_EXPORTS)
+
+# target_compile_definitions(common_lib PRIVATE 
+#     EDA_PROJECT_ROOT="${GLOBAL_PROJECT_ROOT}"
+# )
+# message(STATUS "GLOBAL_PROJECT_ROOT in common_lib: ${GLOBAL_PROJECT_ROOT}")
+# 6. 配置包含目录
+target_include_directories(common_lib 
+    PUBLIC 
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    $<INSTALL_INTERFACE:include>
+)
+
+# 7. 链接依赖库
+target_link_libraries(common_lib PRIVATE
+                        Qt${QT_VERSION_MAJOR}::Core 
+                        Qt${QT_VERSION_MAJOR}::Gui 
+                        Qt${QT_VERSION_MAJOR}::Widgets
+                        spdlog::spdlog
+                        )
+
+# 8. 设置输出属性 (可选：在 Windows 上生成 .lib 文件)
+set_target_properties(common_lib PROPERTIES
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)

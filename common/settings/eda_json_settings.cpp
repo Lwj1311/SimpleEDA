@@ -1,3 +1,20 @@
+/*
+ * eda_json_settings.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of EDA_JSON_SETTINGS class for SimpleEDA project,
+ *              providing access to EDA configuration with save/load functionality
+ *              using the template-based MANAGER_JSON_SETTING.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "eda_json_settings.h"
 #include "manager_json_setting.h"         // 内部引用
 #include "../config/general_property.h" // 内部引用

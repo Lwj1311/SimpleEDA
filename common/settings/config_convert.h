@@ -1,3 +1,19 @@
+/*
+ * config_convert.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Configuration converter class for SimpleEDA project, providing
+ *              template functions to convert between configuration objects and strings.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef CONFIG_CONVERT_H
 #define CONFIG_CONVERT_H
 #include <string>

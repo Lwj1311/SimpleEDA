@@ -1,3 +1,19 @@
+/*
+ * config_back_end.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of CONFIG_BACK_END class for SimpleEDA project,
+ *              providing functions to read and write configuration files with logging.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "config_back_end.h"
 #include <fstream>
 #include <sstream>

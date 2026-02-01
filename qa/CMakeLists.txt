@@ -1,3 +1,19 @@
+# /*
+#  * CMakeLists.txt
+#  *
+#  * Author: Liu Weijian
+#  * Date: 2026-02-01
+#  * Email: lweijian210@gmail.com
+#  *
+#  * Description: CMake configuration file for QA tests, setting up
+#  *              GoogleTest framework and geometry tests for SimpleEDA.
+#  *
+#  * Last Modified: 2026-02-01
+#  * Last Modified By: Liu Weijian
+#  *
+#  * Copyright (c) 2026 SimpleEDA. All rights reserved.
+#  */
+
 include(FetchContent)
 FetchContent_Declare(
   googletest

@@ -1,3 +1,19 @@
+/*
+ * common.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Common header file for SimpleEDA project, includes essential headers
+ *              for logging, settings, and utility functions.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef _COMMON_H
 #define _COMMON_H
 

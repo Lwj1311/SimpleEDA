@@ -1,3 +1,20 @@
+/*
+ * manager_json_setting.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Template-based JSON setting manager for SimpleEDA project,
+ *              providing generic functionality to read and write configuration
+ *              objects to JSON files.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef MANAGER_SETTING_H
 #define MANAGER_SETTING_H
 

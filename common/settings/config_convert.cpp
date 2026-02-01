@@ -1,3 +1,20 @@
+/*
+ * config_convert.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of CONFIG_CONVERTER class for SimpleEDA project,
+ *              providing template specializations for converting EDA_CONFIG objects
+ *              to and from JSON strings.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "config_convert.h"
 #include <nlohmann/json.hpp>
 #include "../config/general_property.h" // 包含你的结构体定义

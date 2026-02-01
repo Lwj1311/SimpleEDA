@@ -1,3 +1,20 @@
+# /*
+#  * CMakeLists.txt
+#  *
+#  * Author: Liu Weijian
+#  * Date: 2026-02-01
+#  * Email: lweijian210@gmail.com
+#  *
+#  * Description: CMake configuration file for common library, setting up
+#  *              source files, dependencies, and build properties for the
+#  *              common utility library used by SimpleEDA.
+#  *
+#  * Last Modified: 2026-02-01
+#  * Last Modified By: Liu Weijian
+#  *
+#  * Copyright (c) 2026 SimpleEDA. All rights reserved.
+#  */
+
 cmake_minimum_required(VERSION 3.10)
 project(common_lib VERSION 1.0.0 LANGUAGES CXX)
 

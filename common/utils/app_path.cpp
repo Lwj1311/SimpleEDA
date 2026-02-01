@@ -1,3 +1,20 @@
+/*
+ * app_path.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of APP_PATH class for SimpleEDA project,
+ *              providing static methods to retrieve various application paths
+ *              and setup logging environment.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "APP_PATH.h"
 #include "../log/log_manager.h"
 #include <QDir>

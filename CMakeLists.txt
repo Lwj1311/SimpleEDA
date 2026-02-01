@@ -1,3 +1,20 @@
+# /*
+#  * CMakeLists.txt
+#  *
+#  * Author: Liu Weijian
+#  * Date: 2026-02-01
+#  * Email: lweijian210@gmail.com
+#  *
+#  * Description: Main CMake configuration file for SimpleEDA project,
+#  *              setting up project version, C++ standard, dependencies,
+#  *              and subdirectory configurations.
+#  *
+#  * Last Modified: 2026-02-01
+#  * Last Modified By: Liu Weijian
+#  *
+#  * Copyright (c) 2026 SimpleEDA. All rights reserved.
+#  */
+
 message(STATUS "Starting configuration of SimpleEDA...")
 
 cmake_minimum_required(VERSION 3.16)

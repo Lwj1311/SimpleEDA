@@ -1,3 +1,19 @@
+/*
+ * common_export.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Export definitions for common library, providing platform-specific
+ *              export/import macros for shared library builds.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef COMMON_EXPORT_H
 #define COMMON_EXPORT_H
 

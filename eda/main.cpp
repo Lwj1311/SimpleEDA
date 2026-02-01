@@ -1,3 +1,20 @@
+/*
+ * main.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Main entry point for SimpleEDA application, responsible for
+ *              initializing the application, setting up logging, loading
+ *              configuration, and creating the main window.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "mainwindow.h"
 #include <QApplication>
 #include <QElapsedTimer>

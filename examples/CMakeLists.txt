@@ -1,3 +1,19 @@
+# /*
+#  * CMakeLists.txt
+#  *
+#  * Author: Liu Weijian
+#  * Date: 2026-02-01
+#  * Email: lweijian210@gmail.com
+#  *
+#  * Description: CMake configuration file for SARibbon examples,
+#  *              setting up subdirectories for various example projects.
+#  *
+#  * Last Modified: 2026-02-01
+#  * Last Modified By: Liu Weijian
+#  *
+#  * Copyright (c) 2026 SimpleEDA. All rights reserved.
+#  */
+
 cmake_minimum_required(VERSION 3.16)
 project(SARibbonExamples LANGUAGES CXX)
 

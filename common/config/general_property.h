@@ -1,3 +1,20 @@
+/*
+ * general_property.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Defines general configuration structures for SimpleEDA project,
+ *              including global settings, render view settings, design rules,
+ *              and shortcut configurations.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef GENERAL_PROPERTY_H
 #define GENERAL_PROPERTY_H
 #include <nlohmann/json.hpp>

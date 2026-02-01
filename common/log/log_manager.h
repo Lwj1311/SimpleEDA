@@ -1,3 +1,19 @@
+/*
+ * log_manager.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Logger manager class for SimpleEDA project, providing singleton
+ *              logging functionality with different log levels and formatting capabilities.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef LOG_MANAGER_H
 #define LOG_MANAGER_H
 

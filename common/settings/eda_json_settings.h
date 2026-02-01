@@ -1,3 +1,19 @@
+/*
+ * eda_json_settings.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: JSON settings manager for SimpleEDA project, providing
+ *              access to EDA configuration with save/load functionality.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef EDA_SETTINGS_H
 #define EDA_SETTINGS_H
 

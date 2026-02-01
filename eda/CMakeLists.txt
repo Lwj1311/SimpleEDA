@@ -1,3 +1,19 @@
+# /*
+#  * CMakeLists.txt
+#  *
+#  * Author: Liu Weijian
+#  * Date: 2026-02-01
+#  * Email: lweijian210@gmail.com
+#  *
+#  * Description: CMake configuration file for SimpleEDA application,
+#  *              setting up the main executable, dependencies, and build properties.
+#  *
+#  * Last Modified: 2026-02-01
+#  * Last Modified By: Liu Weijian
+#  *
+#  * Copyright (c) 2026 SimpleEDA. All rights reserved.
+#  */
+
 cmake_minimum_required(VERSION 3.16)
 
 # find_package(nlohmann_json CONFIG REQUIRED)

@@ -1,3 +1,19 @@
+/*
+ * config_back_end.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Configuration backend class for SimpleEDA project, providing
+ *              utility functions for reading and writing configuration files.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef CONFIG_BACKEND_H
 #define CONFIG_BACKEND_H
 

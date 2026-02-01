@@ -1,3 +1,19 @@
+/*
+ * app_path.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Global path management class for SimpleEDA project,
+ *              providing static methods to retrieve various application paths.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef APP_PATH_H
 #define APP_PATH_H
 

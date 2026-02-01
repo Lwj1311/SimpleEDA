@@ -1,3 +1,20 @@
+/*
+ * geometry_test.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-01
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Unit tests for geometry classes in SimpleEDA project,
+ *              testing line length, rectangle properties, circle area,
+ *              polygon container functionality, and Eigen vector math.
+ *
+ * Last Modified: 2026-02-01
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include <gtest/gtest.h>
 #include "../../geometry/geometry.h"
 

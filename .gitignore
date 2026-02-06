@@ -15,7 +15,6 @@
 *.sln
 
 # IDEs
-.vscode/
 .idea/
 
 # Binaries
@@ -28,6 +27,7 @@
 *.o
 *.ilk
 *.pdb
+*.exp
 
 # Logs
 *.log

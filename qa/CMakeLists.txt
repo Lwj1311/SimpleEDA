@@ -31,7 +31,11 @@ find_package(Eigen3 REQUIRED)
 include(CTest)
 enable_testing()
 
-add_executable(geometry_test geom_tests/geometry_test.cpp)
+add_executable( geometry_test 
+                geom_tests/core_basic_types_test.cpp
+                )
+
+
 target_link_libraries(geometry_test PRIVATE 
     GTest::gtest_main 
     Eigen3::Eigen

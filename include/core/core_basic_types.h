@@ -1,0 +1,39 @@
+#ifndef CORE_BASIC_TYPES_H
+#define CORE_BASIC_TYPES_H
+
+// 仅引入Eigen核心必要头文件
+#include <Eigen/Core>
+#include <Eigen/Geometry>
+
+
+// ========== 圆周率常量定义 ==========
+#ifndef PI
+#define PI 3.14159265358979323846264338327950288
+#define M_PI PI
+#endif
+
+
+
+// 基础精度类型（统一管控）
+using REAL = double;
+
+// 2D核心几何类型（全大写别名）
+using POINT2D = Eigen::Vector2<REAL>;    // 2D坐标点
+using VECTOR2D = Eigen::Vector2<REAL>;   // 2D向量
+using SIZE2D = Eigen::Vector2<REAL>;     // 2D尺寸
+
+// 2D几何变换相关（全大写别名）
+using TRANSFORM2D = Eigen::Transform<REAL, 2, Eigen::Affine>;
+using ROTATION2D = Eigen::Rotation2D<REAL>;         // 2D旋转
+using TRANSLATION2D = Eigen::Translation<REAL, 2>;  // 2D平移
+
+// 3D预留类型（全大写别名）
+using POINT3D = Eigen::Vector3<REAL>;
+using VECTOR3D = Eigen::Vector3<REAL>;
+using TRANSFORM3D = Eigen::Transform<REAL, 3, Eigen::Affine>;
+
+// 矩阵类型（全大写别名）
+using MATRIX2D = Eigen::Matrix<REAL, 2, 2>;  // 2x2矩阵
+using MATRIX3D = Eigen::Matrix<REAL, 3, 3>;  // 3x3矩阵
+
+#endif // CORE_BASIC_TYPES_H

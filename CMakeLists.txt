@@ -94,19 +94,7 @@ else()
     set(SARIBBON_PLATFORM "x64")
 endif()
 
-# 编译SARibbon的示例程序
-message(STATUS "SARIBBON_BUILD_EXAMPLES: ${SARIBBON_BUILD_EXAMPLES}")
-if(SARIBBON_BUILD_EXAMPLES)
-    add_subdirectory(examples)
-endif()
 
-# 编译QA测试程序
-message(STATUS "QA_TESTS: ${QA_TESTS}")
-if(QA_TESTS)
-    include(CTest)
-    enable_testing()
-    add_subdirectory(qa)
-endif()
 
 # 添加SARibbonBar库
 # add_library(SARibbonBarLib UNKNOWN IMPORTED)
@@ -127,11 +115,30 @@ set_target_properties(SARibbonBarLib PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
 )
 
+#添加头文件目录
+include_directories(include)
+
+
 # 添加子目录
 add_subdirectory(common)
 
 # 添加EDA主程序子目录
 add_subdirectory(eda)
+
+
+# 编译SARibbon的示例程序
+message(STATUS "SARIBBON_BUILD_EXAMPLES: ${SARIBBON_BUILD_EXAMPLES}")
+if(SARIBBON_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
+
+# 编译QA测试程序
+message(STATUS "QA_TESTS: ${QA_TESTS}")
+if(QA_TESTS)
+    include(CTest)
+    enable_testing()
+    add_subdirectory(qa)
+endif()
 
 
 

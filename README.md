@@ -30,3 +30,12 @@ cmake --install . --config Debug
 
 # 5、enable_testing() 必须放在“最顶层”
 这是一个 CMake 的硬性规定：enable_testing()（或者 include(CTest)）必须出现在**最顶层（根目录）**的 CMakeLists.txt 中。
+
+# 6、Vcpkg查看包版本
+```
+全局安装
+vcpkg list eigen3
+清单模式
+vcpkg help manifest
+vcpkg format-manifest --print-json
+```

@@ -44,7 +44,7 @@ else()
 endif() 
 
 # 编译QA测试程序
-option(QA_TESTS "Build the QA tests" OFF)
+option(QA_TESTS "Build the QA tests" ON)
 
 # 查找Qt库
 set( SIMPLE_EDA_MIN_QT_VERSION 5.8 )
@@ -103,6 +103,8 @@ endif()
 # 编译QA测试程序
 message(STATUS "QA_TESTS: ${QA_TESTS}")
 if(QA_TESTS)
+    include(CTest)
+    enable_testing()
     add_subdirectory(qa)
 endif()
 

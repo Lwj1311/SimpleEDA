@@ -31,7 +31,7 @@
     },
     {
       "name": "default",
-      "displayName": "Default Build",
+      "displayName": "Ninja Build",
         "description": "Use vcpkg toolchain with wxWidgets",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/",

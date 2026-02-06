@@ -14,16 +14,21 @@
 #  * Copyright (c) 2026 SimpleEDA. All rights reserved.
 #  */
 
-include(FetchContent)
-FetchContent_Declare(
-  googletest
-  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
-)
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(googletest)
+# include(FetchContent)
+# FetchContent_Declare(
+#   googletest
+#   URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+# )
+# set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+# FetchContent_MakeAvailable(googletest)
+
+# 在 find_package 之前直接设置，优先级最高
+set(GTest_DIR "C:/Program Files (x86)/googletest-distribution/lib/cmake/GTest")
+find_package(GTest CONFIG REQUIRED) # 注意必须加上 CONFIG
 
 find_package(Eigen3 REQUIRED)
 
+include(CTest)
 enable_testing()
 
 add_executable(geometry_test geom_tests/geometry_test.cpp)

@@ -9,7 +9,7 @@
 #  *              source files, dependencies, and build properties for the
 #  *              common utility library used by SimpleEDA.
 #  *
-#  * Last Modified: 2026-02-01
+#  * Last Modified: 2026-02-07
 #  * Last Modified By: Liu Weijian
 #  *
 #  * Copyright (c) 2026 SimpleEDA. All rights reserved.

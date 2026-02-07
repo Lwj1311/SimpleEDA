@@ -1,3 +1,19 @@
+/*
+ * view_item_test.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Comprehensive unit tests for view item classes including
+ *              VIEW_ITEM base class and all derived item types.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include <gtest/gtest.h>
 #include <memory>
 #include "items/view_item.h"

@@ -1,3 +1,19 @@
+/*
+ * core_basic_types.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Core type definitions and Eigen-based geometry types for SimpleEDA.
+ *              Provides type aliases for coordinates, vectors, and matrices.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef CORE_BASIC_TYPES_H
 #define CORE_BASIC_TYPES_H
 

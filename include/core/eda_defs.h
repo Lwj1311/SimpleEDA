@@ -1,3 +1,19 @@
+/*
+ * eda_defs.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Core definitions and enumerations for SimpleEDA project.
+ *              Defines item types, pin types, and other fundamental constants.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef EDA_DEFS_H
 #define EDA_DEFS_H
 

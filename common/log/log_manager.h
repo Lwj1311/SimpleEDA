@@ -8,7 +8,7 @@
  * Description: Logger manager class for SimpleEDA project, providing singleton
  *              logging functionality with different log levels and formatting capabilities.
  *
- * Last Modified: 2026-02-01
+ * Last Modified: 2026-02-07
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.

@@ -1,3 +1,19 @@
+/*
+ * arc_view_item.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of ARC_VIEW_ITEM class for arc rendering.
+ *              Provides functionality for arc geometry and hit detection.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "items/arc_view_item.h"
 #include <cmath>
 

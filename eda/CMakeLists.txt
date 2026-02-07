@@ -8,7 +8,7 @@
 #  * Description: CMake configuration file for SimpleEDA application,
 #  *              setting up the main executable, dependencies, and build properties.
 #  *
-#  * Last Modified: 2026-02-01
+#  * Last Modified: 2026-02-07
 #  * Last Modified By: Liu Weijian
 #  *
 #  * Copyright (c) 2026 SimpleEDA. All rights reserved.

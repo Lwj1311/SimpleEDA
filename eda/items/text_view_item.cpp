@@ -1,3 +1,19 @@
+/*
+ * text_view_item.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of TEXT_VIEW_ITEM class for text rendering.
+ *              Provides functionality for text geometry and rendering.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "items/text_view_item.h"
 
 namespace eda::graphics {

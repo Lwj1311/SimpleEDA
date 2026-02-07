@@ -1,3 +1,19 @@
+/*
+ * core_basic_types_test.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Unit tests for core basic types including REAL, POINT2D, VECTOR2D
+ *              and Eigen-based geometry operations in SimpleEDA.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include <gtest/gtest.h>
 // 引入你的核心基础类型头文件
 #include <core/core_basic_types.h>

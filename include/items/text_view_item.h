@@ -1,3 +1,19 @@
+/*
+ * text_view_item.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Graphics view item class for text rendering in SimpleEDA.
+ *              Inherits from VIEW_ITEM and provides text-specific functionality.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef TEXT_VIEW_ITEM_H
 #define TEXT_VIEW_ITEM_H
 

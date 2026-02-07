@@ -1,3 +1,19 @@
+/*
+ * wire_view_item.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of WIRE_VIEW_ITEM class for wire routing.
+ *              Provides functionality for electrical wire geometry and connections.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "items/wire_view_item.h"
 #include <cmath>
 #include <algorithm>

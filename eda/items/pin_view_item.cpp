@@ -1,3 +1,19 @@
+/*
+ * pin_view_item.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of PIN_VIEW_ITEM class for pin rendering.
+ *              Provides functionality for electronic pin geometry and properties.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #include "items/pin_view_item.h"
 #include <cmath>
 

@@ -1,3 +1,19 @@
+/*
+ * wire_view_item.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Graphics view item class for electrical wires in SimpleEDA.
+ *              Inherits from VIEW_ITEM and provides wire routing functionality.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef WIRE_VIEW_ITEM_H
 #define WIRE_VIEW_ITEM_H
 

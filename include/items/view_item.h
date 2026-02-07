@@ -1,3 +1,19 @@
+/*
+ * view_item.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Base class for all graphics view items in SimpleEDA's view layer,
+ *              providing common properties and methods for rendering and interaction.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
 #ifndef VIEW_ITEM_H
 #define VIEW_ITEM_H
 

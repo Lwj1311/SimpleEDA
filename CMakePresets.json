@@ -30,8 +30,8 @@
       }
     },
     {
-      "name": "default",
-      "displayName": "Ninja Build",
+      "name": "Ninja-Debug",
+      "displayName": "Ninja Config(Debug)",
         "description": "Use vcpkg toolchain with wxWidgets",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/",
@@ -49,17 +49,48 @@
                     "value": "C:/Program Files/PowerShell/7/pwsh.exe"
                 }
             }
-        }
+    },
+    {
+      "name": "Ninja-Release",
+      "displayName": "Ninja Config(Release)",
+        "description": "Use vcpkg toolchain with wxWidgets",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/",
+            "environment": {
+                "HTTP_PROXY": "http://127.0.0.1:51081",
+                "HTTPS_PROXY": "http://127.0.0.1:51081",
+                "ALL_PROXY": "socks5://127.0.0.1:51081"
+            },
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_BUILD_TYPE": "Release",
+                "PowerShell_EXECUTABLE": {
+                    "type": "FILEPATH",
+                    "value": "C:/Program Files/PowerShell/7/pwsh.exe"
+                }
+            }
+    }
   ],
   "buildPresets": [
     {
-      "name": "default",
-      "configurePreset": "default",
+      "name": "Build Debug",
+      "configurePreset": "Ninja-Debug",
       "description": "Build using the default configure preset",
       "targets": [
         "all"
       ],
       "configuration": "Debug",
+      "cleanFirst": false
+    },
+    {
+      "name": "Build Release",
+      "configurePreset": "Ninja-Release",
+      "description": "Build using the default configure preset",
+      "targets": [
+        "all"
+      ],
+      "configuration": "Release",
       "cleanFirst": false
     }
   ]

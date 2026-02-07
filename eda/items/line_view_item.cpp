@@ -1,0 +1,112 @@
+#include "items/line_view_item.h"
+#include <cmath>
+
+namespace eda::graphics {
+
+// ========== LINE_VIEW_ITEM 实现 ==========
+
+LINE_VIEW_ITEM::LINE_VIEW_ITEM()
+    : VIEW_ITEM(TYPE_LINE) {
+}
+
+void LINE_VIEW_ITEM::setLineEndpoints(const POINT2D& start, const POINT2D& end) {
+    m_startPoint = start;
+    m_endPoint = end;
+    // 更新位置为起点
+    m_position = start;
+}
+
+REAL LINE_VIEW_ITEM::getLength() const {
+    VECTOR2D delta = m_endPoint - m_startPoint;
+    return delta.norm();
+}
+
+POINT2D LINE_VIEW_ITEM::getBoundingBoxMin() const {
+    return POINT2D(
+        std::min(m_startPoint.x(), m_endPoint.x()) - m_lineWidth / 2.0,
+        std::min(m_startPoint.y(), m_endPoint.y()) - m_lineWidth / 2.0
+    );
+}
+
+POINT2D LINE_VIEW_ITEM::getBoundingBoxMax() const {
+    return POINT2D(
+        std::max(m_startPoint.x(), m_endPoint.x()) + m_lineWidth / 2.0,
+        std::max(m_startPoint.y(), m_endPoint.y()) + m_lineWidth / 2.0
+    );
+}
+
+void LINE_VIEW_ITEM::draw() const {
+    // 绘制直线
+    // 此处为占位符，实际实现需要依赖渲染系统
+}
+
+bool LINE_VIEW_ITEM::containsPoint(const POINT2D& point) const {
+    // 判断点是否在直线附近（考虑线宽）
+    VECTOR2D lineVec = m_endPoint - m_startPoint;
+    VECTOR2D pointVec = point - m_startPoint;
+    
+    REAL lineLen = lineVec.norm();
+    if (lineLen < 1e-6) {
+        return (pointVec.norm() <= m_lineWidth / 2.0);
+    }
+    
+    // 计算点到线的距离
+    REAL t = pointVec.dot(lineVec) / (lineLen * lineLen);
+    t = std::max(0.0, std::min(1.0, t));
+    
+    POINT2D closestPoint = m_startPoint + t * lineVec;
+    REAL distance = (point - closestPoint).norm();
+    
+    return distance <= m_lineWidth / 2.0;
+}
+
+bool LINE_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max) const {
+    // 判断直线是否与矩形相交
+    POINT2D p1 = m_startPoint;
+    POINT2D p2 = m_endPoint;
+    
+    // 简化实现：检查端点是否在矩形内或矩形是否包含直线
+    bool p1InRect = (p1.x() >= min.x() && p1.x() <= max.x() &&
+                     p1.y() >= min.y() && p1.y() <= max.y());
+    bool p2InRect = (p2.x() >= min.x() && p2.x() <= max.x() &&
+                     p2.y() >= min.y() && p2.y() <= max.y());
+    
+    if (p1InRect || p2InRect) return true;
+    
+    // 检查矩形的四条边与直线是否相交
+    POINT2D rectCorners[4] = {
+        {min.x(), min.y()}, {max.x(), min.y()},
+        {max.x(), max.y()}, {min.x(), max.y()}
+    };
+    
+    return false; // 简化版本
+}
+
+void LINE_VIEW_ITEM::rotate(REAL angle, const POINT2D& center) {
+    VIEW_ITEM::rotate(angle, center);
+    
+    ROTATION2D rotation(angle);
+    VECTOR2D deltaStart = m_startPoint - center;
+    VECTOR2D deltaEnd = m_endPoint - center;
+    
+    deltaStart = rotation * deltaStart;
+    deltaEnd = rotation * deltaEnd;
+    
+    m_startPoint = center + deltaStart;
+    m_endPoint = center + deltaEnd;
+}
+
+void LINE_VIEW_ITEM::scale(REAL factor, const POINT2D& center) {
+    VIEW_ITEM::scale(factor, center);
+    
+    VECTOR2D deltaStart = m_startPoint - center;
+    VECTOR2D deltaEnd = m_endPoint - center;
+    
+    deltaStart *= factor;
+    deltaEnd *= factor;
+    
+    m_startPoint = center + deltaStart;
+    m_endPoint = center + deltaEnd;
+}
+
+} // namespace eda::graphics

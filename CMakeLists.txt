@@ -106,11 +106,18 @@ endif()
 add_library(SARibbonBarLib SHARED IMPORTED) # 改为 SHARED
 
 set_target_properties(SARibbonBarLib PROPERTIES
+
+    # ========== Debug 模式属性 ==========
     # 导入库 (.lib) 应该设置在 IMPLIB 属性上
     IMPORTED_IMPLIB_DEBUG "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
-    
     # 运行库 (.dll) 应该设置在 LOCATION 属性上
     IMPORTED_LOCATION_DEBUG "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBar${CMAKE_BUILD_POSTFIX}.dll"
+
+    # ========== Release 模式属性 ==========
+    # 导入库 (.lib)（Release 通常无 build postfix，若有可保留 ${CMAKE_BUILD_POSTFIX}）
+    IMPORTED_IMPLIB_RELEASE "${CMAKE_SOURCE_DIR}/3rdlib/lib/Release/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
+    
+    
     
     INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
 )

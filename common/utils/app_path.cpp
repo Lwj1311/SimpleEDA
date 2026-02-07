@@ -20,13 +20,14 @@
 #include <QDir>
 #include <QDateTime>
 #include <QStandardPaths>
+#include <QCoreApplication>
 
 
 QString APP_PATH::get_root() {
     // 检查是否定义了 DEBUG 宏（通常由 CMake 在 Debug 模式下自动定义）
 #ifdef _DEBUG
     // Debug 模式：使用你本地的开发路径，方便调试时查看日志
-    return "d:/SimpleEDA";
+    return "d:/Code/github/SimpleEDA";
 #else
     // Release 模式：动态获取 exe 所在的目录
     // 例如：C:/Program Files/SimpleEDA/bin/ -> 返回 C:/Program Files/SimpleEDA

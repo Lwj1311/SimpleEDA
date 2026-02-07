@@ -1,0 +1,58 @@
+#include "items/view_item.h"
+
+namespace eda::graphics {
+
+// ========== VIEW_ITEM 基类实现 ==========
+
+VIEW_ITEM::VIEW_ITEM(ITEM_TYPE type)
+    : m_itemType(type) {
+}
+
+void VIEW_ITEM::setSelected(bool selected) {
+    if (selected) {
+        m_state |= ST_SELECTED;
+    } else {
+        m_state &= ~ST_SELECTED;
+    }
+}
+
+void VIEW_ITEM::setHighlighted(bool highlighted) {
+    if (highlighted) {
+        m_state |= ST_HIGHLIGHT;
+    } else {
+        m_state &= ~ST_HIGHLIGHT;
+    }
+}
+
+void VIEW_ITEM::setLocked(bool locked) {
+    if (locked) {
+        m_state |= ST_LOCKED;
+    } else {
+        m_state &= ~ST_LOCKED;
+    }
+}
+
+void VIEW_ITEM::setVisible(bool visible) {
+    if (visible) {
+        m_state |= ST_VISIBLE;
+    } else {
+        m_state &= ~ST_VISIBLE;
+    }
+}
+
+void VIEW_ITEM::rotate(REAL angle, const POINT2D& center) {
+    // 绕指定点旋转
+    ROTATION2D rotation(angle);
+    VECTOR2D delta = m_position - center;
+    delta = rotation * delta;
+    m_position = center + delta;
+}
+
+void VIEW_ITEM::scale(REAL factor, const POINT2D& center) {
+    // 绕指定点缩放
+    VECTOR2D delta = m_position - center;
+    delta *= factor;
+    m_position = center + delta;
+}
+
+} // namespace eda::graphics

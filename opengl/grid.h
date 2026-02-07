@@ -16,7 +16,7 @@
 #ifndef GRID_H
 #define GRID_H
 
-#include <QPointF>
+#include "../include/core/core_basic_types.h"
 #include "../common/config/general_property.h"
 #include "../common/settings/manager_json_setting.h"
 
@@ -28,7 +28,7 @@ public:
 
     // Set grid properties
     void set_scale(double scale);
-    void set_offset(const QPointF& offset);
+    void set_offset(const POINT2D& offset);
 
     // Draw grid
     void draw() const;
@@ -36,7 +36,7 @@ public:
 private:
     // Grid properties
     double m_scale;
-    QPointF m_offset;
+    POINT2D m_offset;
 
     // Get render config
     const RENDER_CONFIG* get_render_config() const;

@@ -18,7 +18,7 @@
 
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
-#include <QPointF>
+#include "../include/core/core_basic_types.h"
 
 class Grid;
 
@@ -33,11 +33,11 @@ public:
     void zoom_in();
     void zoom_out();
     void reset_view();
-    void pan(const QPointF& delta);
+    void pan(const POINT2D& delta);
 
     // Getter functions
     double get_scale() const;
-    QPointF get_offset() const;
+    POINT2D get_offset() const;
 
 protected:
     void initializeGL() override;
@@ -53,7 +53,7 @@ protected:
 private:
     // View properties
     double m_scale;
-    QPointF m_offset;
+    POINT2D m_offset;
 
     // Mouse interaction
     bool m_is_panning;

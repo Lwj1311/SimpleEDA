@@ -20,7 +20,7 @@
 
 Canvas::Canvas(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
-    , m_offset(0.0, 0.0)
+    , m_offset(POINT2D(0.0, 0.0))
     , m_is_panning(false)
     , m_grid(new Grid())
 {
@@ -73,6 +73,8 @@ void Canvas::paintGL()
     // Update grid properties and draw
     if (m_grid) {
         qDebug() << "Drawing grid...";
+        m_grid->set_scale(m_scale);
+        m_grid->set_offset(m_offset);
         m_grid->draw();
         
         // Check for OpenGL errors
@@ -117,7 +119,7 @@ void Canvas::mouseMoveEvent(QMouseEvent *event)
     if (m_is_panning) {
         QPoint delta = event->pos() - m_last_mouse_pos;
         // 调整平移因子，使鼠标移动和视图平移更加匹配
-        pan(QPointF(delta.x() * 0.002 / m_scale, -delta.y() * 0.002 / m_scale));
+        pan(POINT2D(delta.x() * 0.002 / m_scale, -delta.y() * 0.002 / m_scale));
         m_last_mouse_pos = event->pos();
     }
 }
@@ -158,11 +160,11 @@ void Canvas::zoom_out()
 void Canvas::reset_view()
 {
     m_scale = 1.0;
-    m_offset = QPointF(0.0, 0.0);
+    m_offset = POINT2D(0.0, 0.0);
     update();
 }
 
-void Canvas::pan(const QPointF& delta)
+void Canvas::pan(const POINT2D& delta)
 {
     m_offset += delta;
     update();
@@ -173,7 +175,7 @@ double Canvas::get_scale() const
     return m_scale;
 }
 
-QPointF Canvas::get_offset() const
+POINT2D Canvas::get_offset() const
 {
     return m_offset;
 }

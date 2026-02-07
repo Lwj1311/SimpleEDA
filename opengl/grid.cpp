@@ -25,7 +25,7 @@
 #include <QDebug>
 Grid::Grid()
     : m_scale(1.0)
-    , m_offset(QPointF(0.0, 0.0))
+    , m_offset(POINT2D(0.0, 0.0))
 {
 }
 
@@ -38,7 +38,7 @@ void Grid::set_scale(double scale)
     m_scale = scale;
 }
 
-void Grid::set_offset(const QPointF& offset)
+void Grid::set_offset(const POINT2D& offset)
 {
     m_offset = offset;
 }

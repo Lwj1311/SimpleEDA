@@ -20,7 +20,7 @@
 #include "SARibbonBar.h"
 #include "SARibbonMainWindow.h"
 
-class Canvas;
+class SCHEMATIC_CONTEXT;
 // class QAction;
 
 class MainWindow : public SARibbonMainWindow
@@ -55,8 +55,8 @@ private Q_SLOTS:
     void on_action_center_view_triggered();
 
 private:
-    // EDA drawing area
-    Canvas* m_canvas;
+    // Schematic context
+    SCHEMATIC_CONTEXT* m_context;
 
 };
 

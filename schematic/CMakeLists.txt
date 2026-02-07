@@ -16,17 +16,29 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-# find_package(nlohmann_json CONFIG REQUIRED)
+
+set( VIEW_MANAGER_SRC
+        ../view/canvas.h
+        ../view/canvas.cpp
+        ../view/schematic_grid.h
+        ../view/schematic_grid.cpp
+        ../view/view_manager.h
+        ../view/view_manager.cpp
+
+)
+
+set( QRC_SRC
+    ../resource/resource.qrc
+)
 
 add_executable(SimpleEDA
-    mainwindow.h
-    mainwindow.cpp
-    ../opengl/canvas.h
-    ../opengl/canvas.cpp
-    ../opengl/grid.h
-    ../opengl/grid.cpp
-    main.cpp
-    ../resource/resource.qrc
+                    ${VIEW_MANAGER_SRC}
+                    ${QRC_SRC}
+                    schematic_context.h
+                    schematic_context.cpp
+                    mainwindow.h
+                    mainwindow.cpp
+                    main.cpp
 )
 if(WIN32)
     set_target_properties(SimpleEDA PROPERTIES

@@ -23,18 +23,20 @@
 #include "SARibbonPanel.h"
 #include "actions/actions_manager.h"
 #include "log/log_manager.h"
-#include "opengl/canvas.h"
+#include "schematic_context.h"
+#include "view/canvas.h"
 
 
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
-    , m_canvas(nullptr)
+    , m_context(new SCHEMATIC_CONTEXT(this))
 {
     init_ui();
 }
 
 MainWindow::~MainWindow()
 {
+    delete m_context;
 }
 
 void MainWindow::init_ui()
@@ -42,9 +44,11 @@ void MainWindow::init_ui()
     setWindowTitle(tr("SimpleEDA"));
     create_ribbon_tabs();
     
-    // Create Canvas for EDA drawing area
-    m_canvas = new Canvas(this);
-    setCentralWidget(m_canvas);
+    // Get Canvas from schematic context
+    CANVAS_SHOW* canvas = m_context->get_canvas();
+    if (canvas) {
+        setCentralWidget(canvas);
+    }
     
     showMaximized();  // 最大化主窗口
 }
@@ -180,24 +184,24 @@ void MainWindow::on_action_redo_triggered()
 void MainWindow::on_action_zoom_in_triggered()
 {
     LOG_INFO("Zoom in action triggered");
-    if (m_canvas) {
-        m_canvas->zoom_in();
+    if (m_context) {
+        m_context->zoom_in();
     }
 }
 
 void MainWindow::on_action_zoom_out_triggered()
 {
     LOG_INFO("Zoom out action triggered");
-    if (m_canvas) {
-        m_canvas->zoom_out();
+    if (m_context) {
+        m_context->zoom_out();
     }
 }
 
 void MainWindow::on_action_center_view_triggered()
 {
     LOG_INFO("Center view action triggered");
-    if (m_canvas) {
-        m_canvas->reset_view();
+    if (m_context) {
+        m_context->reset_view();
     }
 }
 

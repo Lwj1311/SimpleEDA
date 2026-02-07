@@ -14,26 +14,39 @@
  */
 
 #include "canvas.h"
-#include "grid.h"
+#include "schematic_grid.h"
+#include "../schematic/schematic_context.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
 
-Canvas::Canvas(QWidget *parent) : QOpenGLWidget(parent)
+CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
     , m_offset(POINT2D(0.0, 0.0))
     , m_is_panning(false)
-    , m_grid(new Grid())
+    , m_context(nullptr)
+    , m_grid(new SCHEMATIC_GRID())
 {
     setObjectName("canvas");
     setMouseTracking(true);
 }
 
-Canvas::~Canvas()
+CANVAS_SHOW::~CANVAS_SHOW()
 {
     delete m_grid;
 }
 
-void Canvas::initializeGL()
+void CANVAS_SHOW::set_view_parameters(double scale, const POINT2D& offset)
+{
+    m_scale = scale;
+    m_offset = offset;
+}
+
+void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
+{
+    m_context = context;
+}
+
+void CANVAS_SHOW::initializeGL()
 {
     initializeOpenGLFunctions();
     // Set light warm color background (slightly darker for better grid visibility)
@@ -46,7 +59,7 @@ void Canvas::initializeGL()
     }
 }
 
-void Canvas::paintGL()
+void CANVAS_SHOW::paintGL()
 {
     glClear(GL_COLOR_BUFFER_BIT);
     
@@ -61,8 +74,8 @@ void Canvas::paintGL()
     glLoadIdentity();
     
     // Apply scaling and offset
-    glScalef(m_scale, m_scale, 1.0f);
     glTranslatef(m_offset.x(), m_offset.y(), 0.0f);
+    glScalef(m_scale, m_scale, 1.0f);
     
     // Check for OpenGL errors
     err = glGetError();
@@ -87,7 +100,7 @@ void Canvas::paintGL()
     // TODO: Add EDA drawing code here
 }
 
-void Canvas::resizeGL(int w, int h)
+void CANVAS_SHOW::resizeGL(int w, int h)
 {
     glViewport(0, 0, w, h);
     
@@ -105,7 +118,7 @@ void Canvas::resizeGL(int w, int h)
     }
 }
 
-void Canvas::mousePressEvent(QMouseEvent *event)
+void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::MiddleButton) {
         m_is_panning = true;
@@ -114,17 +127,17 @@ void Canvas::mousePressEvent(QMouseEvent *event)
     }
 }
 
-void Canvas::mouseMoveEvent(QMouseEvent *event)
+void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
 {
-    if (m_is_panning) {
+    if (m_is_panning && m_context) {
         QPoint delta = event->pos() - m_last_mouse_pos;
         // 调整平移因子，使鼠标移动和视图平移更加匹配
-        pan(POINT2D(delta.x() * 0.002 / m_scale, -delta.y() * 0.002 / m_scale));
+        m_context->pan(POINT2D(delta.x() * 0.002 / m_scale, -delta.y() * 0.002 / m_scale));
         m_last_mouse_pos = event->pos();
     }
 }
 
-void Canvas::mouseReleaseEvent(QMouseEvent *event)
+void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::MiddleButton) {
         m_is_panning = false;
@@ -132,52 +145,26 @@ void Canvas::mouseReleaseEvent(QMouseEvent *event)
     }
 }
 
-void Canvas::wheelEvent(QWheelEvent *event)
+void CANVAS_SHOW::wheelEvent(QWheelEvent *event)
 {
     // Zoom in or out based on wheel direction
-    if (event->angleDelta().y() > 0) {
-        zoom_in();
-    } else {
-        zoom_out();
+    if (m_context) {
+        if (event->angleDelta().y() > 0) {
+            m_context->zoom_in();
+        } else {
+            m_context->zoom_out();
+        }
     }
 }
 
-void Canvas::zoom_in()
+void CANVAS_SHOW::update()
 {
-    double old_scale = m_scale;
-    m_scale *= 1.2;
-    update();
-}
-
-void Canvas::zoom_out()
-{
-    if (m_scale > 0.1) {
-        m_scale /= 1.2;
-        update();
+    // Set view parameters before updating
+    if (m_context) {
+        m_context->set_view_parameters_to_canvas();
     }
-}
-
-void Canvas::reset_view()
-{
-    m_scale = 1.0;
-    m_offset = POINT2D(0.0, 0.0);
-    update();
-}
-
-void Canvas::pan(const POINT2D& delta)
-{
-    m_offset += delta;
-    update();
-}
-
-double Canvas::get_scale() const
-{
-    return m_scale;
-}
-
-POINT2D Canvas::get_offset() const
-{
-    return m_offset;
+    
+    QOpenGLWidget::update();
 }
 
 

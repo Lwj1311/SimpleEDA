@@ -162,7 +162,7 @@ add_library(SimpleEDA::headers ALIAS SimpleEDA_headers)
 add_subdirectory(common)
 
 # 添加EDA主程序子目录
-add_subdirectory(eda)
+add_subdirectory(schematic)
 
 
 # 编译SARibbon的示例程序

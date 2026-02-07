@@ -13,7 +13,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "grid.h"
+#include "schematic_grid.h"
 #include "units.h"
 
 // Include OpenGL headers for rendering
@@ -23,27 +23,27 @@
 
 #include <GL/gl.h>
 #include <QDebug>
-Grid::Grid()
+SCHEMATIC_GRID::SCHEMATIC_GRID()
     : m_scale(1.0)
     , m_offset(POINT2D(0.0, 0.0))
 {
 }
 
-Grid::~Grid()
+SCHEMATIC_GRID::~SCHEMATIC_GRID()
 {
 }
 
-void Grid::set_scale(double scale)
+void SCHEMATIC_GRID::set_scale(double scale)
 {
     m_scale = scale;
 }
 
-void Grid::set_offset(const POINT2D& offset)
+void SCHEMATIC_GRID::set_offset(const POINT2D& offset)
 {
     m_offset = offset;
 }
 
-void Grid::draw() const
+void SCHEMATIC_GRID::draw() const
 {
     // 保存当前的OpenGL状态
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -99,7 +99,7 @@ void Grid::draw() const
     }
 }
 
-const RENDER_CONFIG* Grid::get_render_config() const
+const RENDER_CONFIG* SCHEMATIC_GRID::get_render_config() const
 {
     static auto& setting_manager = MANAGER_JSON_SETTING<EDA_CONFIG>::get_instance();
     EDA_CONFIG* config = setting_manager.get_config();
@@ -109,7 +109,7 @@ const RENDER_CONFIG* Grid::get_render_config() const
     return nullptr;
 }
 
-double Grid::calculate_grid_size() const
+double SCHEMATIC_GRID::calculate_grid_size() const
 {
     const RENDER_CONFIG* config = get_render_config();
     if (config) {
@@ -134,9 +134,9 @@ double Grid::calculate_grid_size() const
     return grid_size_mm;
 }
 
-float Grid::calculate_view_size() const
+float SCHEMATIC_GRID::calculate_view_size() const
 {
     // 视图大小以相对单位为单位（假设1单位=1mm），根据缩放比例计算
-    // 增大基础视图大小，确保网格点能够铺满整个canvas
-    return 10.0f / m_scale;
+    // 减小基础视图大小，确保网格点不会绘制到工具栏下方的区域
+    return 8.0f / m_scale;
 }

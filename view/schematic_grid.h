@@ -13,18 +13,18 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#ifndef GRID_H
-#define GRID_H
+#ifndef SCHEMATIC_GRID_H
+#define SCHEMATIC_GRID_H
 
-#include "../include/core/core_basic_types.h"
-#include "../common/config/general_property.h"
-#include "../common/settings/manager_json_setting.h"
+#include "core/core_basic_types.h"
+#include "config/general_property.h"
+#include "settings/manager_json_setting.h"
 
-class Grid
+class SCHEMATIC_GRID
 {
 public:
-    explicit Grid();
-    ~Grid();
+    explicit SCHEMATIC_GRID();
+    ~SCHEMATIC_GRID();
 
     // Set grid properties
     void set_scale(double scale);
@@ -48,4 +48,4 @@ private:
     float calculate_view_size() const;
 };
 
-#endif // GRID_H
+#endif // SCHEMATIC_GRID_H

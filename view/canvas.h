@@ -20,24 +20,24 @@
 #include <QOpenGLFunctions>
 #include "../include/core/core_basic_types.h"
 
-class Grid;
+class SCHEMATIC_GRID;
+class SCHEMATIC_CONTEXT;
 
-class Canvas : public QOpenGLWidget, protected QOpenGLFunctions
+class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions
 {
     Q_OBJECT
 public:
-    explicit Canvas(QWidget *parent = nullptr);
-    ~Canvas();
+    explicit CANVAS_SHOW(QWidget *parent = nullptr);
+    ~CANVAS_SHOW();
 
-    // Canvas manipulation functions
-    void zoom_in();
-    void zoom_out();
-    void reset_view();
-    void pan(const POINT2D& delta);
+    // Set view parameters
+    void set_view_parameters(double scale, const POINT2D& offset);
 
-    // Getter functions
-    double get_scale() const;
-    POINT2D get_offset() const;
+    // Set schematic context
+    void set_schematic_context(SCHEMATIC_CONTEXT* context);
+
+    // Update canvas
+    void update();
 
 protected:
     void initializeGL() override;
@@ -59,8 +59,11 @@ private:
     bool m_is_panning;
     QPoint m_last_mouse_pos;
 
+    // Schematic context
+    SCHEMATIC_CONTEXT* m_context;
+
     // Grid
-    Grid* m_grid;
+    SCHEMATIC_GRID* m_grid;
 };
 
 #endif // CANVAS_H

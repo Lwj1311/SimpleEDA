@@ -1,0 +1,74 @@
+/*
+ * schematic_context.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-07
+ * Email: lweijian210@gmail.com
+ *
+ * Description: SCHEMATIC_CONTEXT class for managing Canvas and ViewManager.
+ *
+ * Last Modified: 2026-02-07
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
+#ifndef SCHEMATIC_CONTEXT_H
+#define SCHEMATIC_CONTEXT_H
+
+#include "include/core/core_basic_types.h"
+
+class QWidget;
+class CANVAS_SHOW;
+class VIEW_MANAGER;
+
+class SCHEMATIC_CONTEXT
+{
+public:
+    explicit SCHEMATIC_CONTEXT(QWidget* parent = nullptr);
+    ~SCHEMATIC_CONTEXT();
+
+    // Get canvas
+    CANVAS_SHOW* get_canvas() const;
+
+    // Initialize with canvas (deprecated)
+    void initialize(CANVAS_SHOW* canvas);
+
+    // View manipulation functions
+    void zoom_in();
+    void zoom_out();
+    void reset_view();
+    void pan(const POINT2D& delta);
+
+    // Update view parameters
+    void update_view(double scale, const POINT2D& offset);
+
+    // 当 UI 触发缩放动作时（例如点击了按钮）
+    void perform_zoom_in();
+
+    // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
+    void on_canvas_panned(const POINT2D& delta);
+
+    // Get view manager
+    VIEW_MANAGER* get_view_manager() const;
+
+    // Get view parameters
+    double get_scale() const;
+    POINT2D get_offset() const;
+
+    // Set view parameters to canvas
+    void set_view_parameters_to_canvas();
+
+private:
+    // Create and initialize canvas
+    void create_canvas(QWidget* parent);
+
+private:
+    // Canvas for rendering
+    CANVAS_SHOW* m_canvas;
+
+    // View manager for handling pan/zoom
+    VIEW_MANAGER* m_view_manager;
+};
+
+#endif // SCHEMATIC_CONTEXT_H

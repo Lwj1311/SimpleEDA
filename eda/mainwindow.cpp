@@ -14,23 +14,21 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
+ #include <QAction>
+#include <QWidget>
+#include <QDebug>
 #include "mainwindow.h"
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
 #include "SARibbonPanel.h"
-#include <QAction>
-#include <QWidget>
-#include <QDebug>
+#include "actions/actions_manager.h"
+#include "log/log_manager.h"
+#include "opengl/canvas.h"
+
 
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
-    , m_action_new(nullptr)
-    , m_action_open(nullptr)
-    , m_action_save(nullptr)
-    , m_action_undo(nullptr)
-    , m_action_redo(nullptr)
-    , m_action_zoom_in(nullptr)
-    , m_action_zoom_out(nullptr)
+    , m_canvas(nullptr)
 {
     init_ui();
 }
@@ -43,6 +41,11 @@ void MainWindow::init_ui()
 {
     setWindowTitle(tr("SimpleEDA"));
     create_ribbon_tabs();
+    
+    // Create Canvas for EDA drawing area
+    m_canvas = new Canvas(this);
+    setCentralWidget(m_canvas);
+    
     showMaximized();  // 最大化主窗口
 }
 
@@ -72,87 +75,89 @@ void MainWindow::create_ribbon_tabs()
 void MainWindow::create_file_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("File"));
+    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
 
     // New action with large icon
-    m_action_new = create_action(tr("New"), ":/icon/new.svg");
-    m_action_new->setObjectName("actionNew");
-    connect(m_action_new, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
-    panel->addLargeAction(m_action_new);
+    QAction* action_new = action_manager->get_action_new();
+    action_new->setIcon(QIcon(":/icon/new.svg"));
+    connect(action_new, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
+    panel->addLargeAction(action_new);
 
     // Open action with large icon
-    m_action_open = create_action(tr("Open"), ":/icon/open.svg");
-    m_action_open->setObjectName("actionOpen");
-    connect(m_action_open, &QAction::triggered, this, &MainWindow::on_action_open_triggered);
-    panel->addLargeAction(m_action_open);
+    QAction* action_open = action_manager->get_action_open();
+    action_open->setIcon(QIcon(":/icon/open.svg"));
+    connect(action_open, &QAction::triggered, this, &MainWindow::on_action_open_triggered);
+    panel->addLargeAction(action_open);
 
     // Save action with large icon
-    m_action_save = create_action(tr("Save"), ":/icon/save.svg");
-    m_action_save->setObjectName("actionSave");
-    m_action_save->setShortcut(QKeySequence::Save);
-    connect(m_action_save, &QAction::triggered, this, &MainWindow::on_action_save_triggered);
-    panel->addLargeAction(m_action_save);
-    addAction(m_action_save);  // Add to main window for global shortcut
+    QAction* action_save = action_manager->get_action_save();
+    action_save->setIcon(QIcon(":/icon/save.svg"));
+    connect(action_save, &QAction::triggered, this, &MainWindow::on_action_save_triggered);
+    panel->addLargeAction(action_save);
+    addAction(action_save);  // Add to main window for global shortcut
 }
 
 void MainWindow::create_edit_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("Edit"));
+    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
 
     // Undo action
-    m_action_undo = create_action(tr("Undo"), ":/icon/undo.svg");
-    m_action_undo->setObjectName("actionUndo");
-    m_action_undo->setShortcut(QKeySequence::Undo);
-    panel->addLargeAction(m_action_undo);
+    QAction* action_undo = action_manager->get_action_undo();
+    action_undo->setIcon(QIcon(":/icon/undo.svg"));
+    connect(action_undo, &QAction::triggered, this, &MainWindow::on_action_undo_triggered);
+    panel->addLargeAction(action_undo);
 
     // Redo action
-    m_action_redo = create_action(tr("Redo"), ":/icon/redo.svg");
-    m_action_redo->setObjectName("actionRedo");
-    m_action_redo->setShortcut(QKeySequence::Redo);
-    panel->addLargeAction(m_action_redo);
+    QAction* action_redo = action_manager->get_action_redo();
+    action_redo->setIcon(QIcon(":/icon/redo.svg"));
+    connect(action_redo, &QAction::triggered, this, &MainWindow::on_action_redo_triggered);
+    panel->addLargeAction(action_redo);
 }
 
 void MainWindow::create_view_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("View"));
+    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
 
     // Zoom in action
-    m_action_zoom_in = create_action(tr("Zoom In"), ":/icon/zoom_in.svg");
-    m_action_zoom_in->setObjectName("actionZoomIn");
-    m_action_zoom_in->setShortcut(QKeySequence::ZoomIn);
-    panel->addLargeAction(m_action_zoom_in);
+    QAction* action_zoom_in = action_manager->get_action_zoom_in();
+    action_zoom_in->setIcon(QIcon(":/icon/zoom_in.svg"));
+    connect(action_zoom_in, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
+    panel->addLargeAction(action_zoom_in);
 
     // Zoom out action
-    m_action_zoom_out = create_action(tr("Zoom Out"), ":/icon/zoom_out.svg");
-    m_action_zoom_out->setObjectName("actionZoomOut");
-    m_action_zoom_out->setShortcut(QKeySequence::ZoomOut);
-    panel->addLargeAction(m_action_zoom_out);
+    QAction* action_zoom_out = action_manager->get_action_zoom_out();
+    action_zoom_out->setIcon(QIcon(":/icon/zoom_out.svg"));
+    connect(action_zoom_out, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
+    panel->addLargeAction(action_zoom_out);
+
+    // Center view action
+    QAction* action_center_view = action_manager->get_action_center_view();
+    action_center_view->setIcon(QIcon(":/icon/center_view.svg"));
+    connect(action_center_view, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
+    panel->addLargeAction(action_center_view);
 }
 
-QAction* MainWindow::create_action(const QString& text, const QString& icon_path)
-{
-    QAction* action = new QAction(this);
-    action->setText(text);
-    action->setIcon(QIcon(icon_path));
-    return action;
-}
+
 
 // ========== File Panel Slots ==========
 
 void MainWindow::on_action_new_triggered()
 {
-    qDebug() << "New file action triggered";
+    LOG_INFO("New file action triggered");
     // TODO: Implement new file functionality
 }
 
 void MainWindow::on_action_open_triggered()
 {
-    qDebug() << "Open file action triggered";
+    LOG_INFO("Open file action triggered");
     // TODO: Implement open file functionality
 }
 
 void MainWindow::on_action_save_triggered()
 {
-    qDebug() << "Save file action triggered";
+    LOG_INFO("Save file action triggered");
     // TODO: Implement save file functionality
 }
 
@@ -160,13 +165,13 @@ void MainWindow::on_action_save_triggered()
 
 void MainWindow::on_action_undo_triggered()
 {
-    qDebug() << "Undo action triggered";
+    LOG_INFO("Undo action triggered");
     // TODO: Implement undo functionality
 }
 
 void MainWindow::on_action_redo_triggered()
 {
-    qDebug() << "Redo action triggered";
+    LOG_INFO("Redo action triggered");
     // TODO: Implement redo functionality
 }
 
@@ -174,13 +179,25 @@ void MainWindow::on_action_redo_triggered()
 
 void MainWindow::on_action_zoom_in_triggered()
 {
-    qDebug() << "Zoom in action triggered";
-    // TODO: Implement zoom in functionality
+    LOG_INFO("Zoom in action triggered");
+    if (m_canvas) {
+        m_canvas->zoom_in();
+    }
 }
 
 void MainWindow::on_action_zoom_out_triggered()
 {
-    qDebug() << "Zoom out action triggered";
-    // TODO: Implement zoom out functionality
+    LOG_INFO("Zoom out action triggered");
+    if (m_canvas) {
+        m_canvas->zoom_out();
+    }
+}
+
+void MainWindow::on_action_center_view_triggered()
+{
+    LOG_INFO("Center view action triggered");
+    if (m_canvas) {
+        m_canvas->reset_view();
+    }
 }
 

@@ -38,9 +38,15 @@ struct RENDER_CONFIG {
     bool grid_visible = true;                // 显示网格
     bool grid_snap = true;                   // 网格吸附
     double grid_size_mil = 100.0;             // 网格间距 (mil)
+    double grid_size_mm = 0.5;               // 网格间距 (mm)
+    double grid_size_default = 0.5;           // 默认网格大小 (mm)
+    double grid_size_zoom_in = 0.1;           // 放大时的网格大小 (mm)
+    double grid_size_zoom_out = 1.0;          // 缩小时的网格大小 (mm)
+    double zoom_threshold_in = 2.0;           // 放大阈值
+    double zoom_threshold_out = 0.5;          // 缩小阈值
     bool anti_aliasing = true;               // 抗锯齿
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(RENDER_CONFIG, background_color, grid_visible, grid_snap, grid_size_mil, anti_aliasing)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(RENDER_CONFIG, background_color, grid_visible, grid_snap, grid_size_mil, grid_size_mm, grid_size_default, grid_size_zoom_in, grid_size_zoom_out, zoom_threshold_in, zoom_threshold_out, anti_aliasing)
 };
 
 // --- 模块 3: 设计规则 (DRC) ---

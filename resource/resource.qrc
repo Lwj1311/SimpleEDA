@@ -27,5 +27,6 @@
         <!-- Icons for View operations -->
         <file>icon/zoom_in.svg</file>
         <file>icon/zoom_out.svg</file>
+        <file>icon/center_view.svg</file>
     </qresource>
 </RCC>

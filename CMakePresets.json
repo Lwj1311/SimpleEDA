@@ -12,7 +12,9 @@
       },
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "QA_TESTS": "ON",
+        "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
     {
@@ -26,7 +28,9 @@
       },
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "QA_TESTS": "ON",
+        "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
     {
@@ -44,6 +48,8 @@
                 "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
                 "CMAKE_BUILD_TYPE": "Debug",
+                "QA_TESTS": "OFF",
+                "SARIBBON_BUILD_EXAMPLES": "OFF",
                 "PowerShell_EXECUTABLE": {
                     "type": "FILEPATH",
                     "value": "C:/Program Files/PowerShell/7/pwsh.exe"
@@ -65,6 +71,8 @@
                 "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
                 "CMAKE_BUILD_TYPE": "Release",
+                "QA_TESTS": "ON",
+                "SARIBBON_BUILD_EXAMPLES": "OFF",
                 "PowerShell_EXECUTABLE": {
                     "type": "FILEPATH",
                     "value": "C:/Program Files/PowerShell/7/pwsh.exe"

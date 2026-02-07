@@ -45,13 +45,17 @@ option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
 # endif() 
 
 # 编译QA测试程序
-option(QA_TESTS "Build the QA tests" ON)
+option(QA_TESTS "Build the QA tests" OFF)
 
 # 查找Qt库
 set( SIMPLE_EDA_MIN_QT_VERSION 5.8 )
 find_package(QT NAMES Qt6 Qt5  COMPONENTS Core  REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} ${SIMPLE_EDA_MIN_QT_VERSION} COMPONENTS Core Gui Widgets REQUIRED)
+find_package(Qt${QT_VERSION_MAJOR} ${SIMPLE_EDA_MIN_QT_VERSION} COMPONENTS Core Gui Widgets OpenGLWidgets REQUIRED)
 message(STATUS "current Qt version is Qt${QT_VERSION_MAJOR}.${QT_VERSION_MINOR}.${QT_VERSION_PATCH}")
+
+# 查找OpenGL库
+find_package(OpenGL REQUIRED)
+message(STATUS "OpenGL found: ${OPENGL_FOUND}")
 
 # 查找nlohmann_json库
 find_package(nlohmann_json CONFIG)

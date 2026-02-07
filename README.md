@@ -39,3 +39,16 @@ vcpkg list eigen3
 vcpkg help manifest
 vcpkg format-manifest --print-json
 ```
+
+## 7、c++显示异常问题
+Trae 默认可能只查找当前文件夹。如果你的变量定义在外部库（如你之前提到的 SARibbonBar）里，你需要告诉 Trae 去哪里找头文件。
+
+解决方法：
+
+按 Ctrl + Shift + P，输入 C/C++: Edit Configurations (UI) 并打开。
+
+找到 包含路径 (Include path) 设置栏。
+
+添加你的头文件路径，例如：${workspaceFolder}/3rdlib/include/**（** 表示递归搜索）。
+
+这会同步更新项目下的 .vscode/c_cpp_properties.json 文件。

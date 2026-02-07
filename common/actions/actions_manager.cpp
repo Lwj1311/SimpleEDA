@@ -63,6 +63,10 @@ ACTIONS_MANAGER::ACTIONS_MANAGER(QObject* parent)
     m_action_zoom_out->setText(tr("Zoom Out"));
     m_action_zoom_out->setObjectName("actionZoomOut");
     m_action_zoom_out->setShortcut(QKeySequence::ZoomOut);
+
+    m_action_center_view = new QAction(this);
+    m_action_center_view->setText(tr("Center View"));
+    m_action_center_view->setObjectName("actionCenterView");
 }
 
 ACTIONS_MANAGER::~ACTIONS_MANAGER()
@@ -110,4 +114,9 @@ QAction* ACTIONS_MANAGER::get_action_zoom_in() const
 QAction* ACTIONS_MANAGER::get_action_zoom_out() const
 {
     return m_action_zoom_out;
+}
+
+QAction* ACTIONS_MANAGER::get_action_center_view() const
+{
+    return m_action_center_view;
 }

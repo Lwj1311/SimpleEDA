@@ -20,7 +20,8 @@
 #include "SARibbonBar.h"
 #include "SARibbonMainWindow.h"
 
-class QAction;
+class Canvas;
+// class QAction;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -36,8 +37,7 @@ private:
     void create_edit_panel(SARibbonCategory* category);
     void create_view_panel(SARibbonCategory* category);
     
-    // Helper function to create actions with icons
-    QAction* create_action(const QString& text, const QString& icon_path);
+    
 
 private Q_SLOTS:
     // Slots for File panel actions
@@ -52,21 +52,12 @@ private Q_SLOTS:
     // Slots for View panel actions
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
+    void on_action_center_view_triggered();
 
 private:
-    // Actions for File panel
-    QAction* m_action_new;
-    QAction* m_action_open;
-    QAction* m_action_save;
-    
-    // Actions for Edit panel
-    QAction* m_action_undo;
-    QAction* m_action_redo;
-    
-    // Actions for View panel
-    QAction* m_action_zoom_in;
-    QAction* m_action_zoom_out;
-};
+    // EDA drawing area
+    Canvas* m_canvas;
 
+};
 
 #endif

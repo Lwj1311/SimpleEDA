@@ -5,6 +5,14 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "type": "lldb",
+            "request": "launch",
+            "name": "SimpleEDA Debug(LLDB)",
+            "program": "${workspaceFolder}/build/Debug/bin/SimpleEDAd.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "SimpleEDA",
             "type": "cppvsdbg",
             "request": "launch",

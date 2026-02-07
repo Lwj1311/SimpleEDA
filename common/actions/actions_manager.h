@@ -52,6 +52,7 @@ public:
     // View panel actions
     QAction* get_action_zoom_in() const;
     QAction* get_action_zoom_out() const;
+    QAction* get_action_center_view() const;
 
 private:
     // File panel actions
@@ -66,6 +67,7 @@ private:
     // View panel actions
     QAction* m_action_zoom_in;
     QAction* m_action_zoom_out;
+    QAction* m_action_center_view;
 
     // Singleton instance
     static ACTIONS_MANAGER* s_instance;

@@ -21,6 +21,10 @@ cmake_minimum_required(VERSION 3.16)
 add_executable(SimpleEDA
     mainwindow.h
     mainwindow.cpp
+    ../opengl/canvas.h
+    ../opengl/canvas.cpp
+    ../opengl/grid.h
+    ../opengl/grid.cpp
     main.cpp
     ../resource/resource.qrc
 )
@@ -32,6 +36,7 @@ endif()
 
 # Add include directories for SimpleEDA
 target_include_directories(SimpleEDA PRIVATE
+    ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/common
 )
@@ -40,6 +45,8 @@ target_link_libraries(SimpleEDA PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Core 
                                        Qt${QT_VERSION_MAJOR}::Gui 
                                        Qt${QT_VERSION_MAJOR}::Widgets
+                                       Qt${QT_VERSION_MAJOR}::OpenGLWidgets
+                                       OpenGL::GL
                                        SARibbonBarLib
                                        common_lib
                                        nlohmann_json::nlohmann_json  # link nlohmann_json 这里不能删除，因为删除以后，会导致找不到json头文件

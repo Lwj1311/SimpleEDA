@@ -24,7 +24,7 @@ std::string CONFIG_BACK_END::read_file_to_string(const std::string& file_path) {
     if (!f.is_open()) return "";
     std::stringstream ss;
     ss << f.rdbuf();
-    LOG_DEBUG("Read file {} content: \n{}", file_path, ss.str());
+    LOG_DEBUG("Read file {} content: \n", file_path);
     return ss.str();
 }
 

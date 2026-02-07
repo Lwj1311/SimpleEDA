@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Open Folder Icon -->
+  <path d="M4 6L4 26C4 27.1046 4.89543 28 6 28L26 28C27.1046 28 28 27.1046 28 26V10C28 8.89543 27.1046 8 26 8L14 8L12 6L6 6C4.89543 6 4 6.89543 4 8V8" 
+        stroke="#2C3E50" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+</svg>

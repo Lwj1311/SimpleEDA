@@ -22,6 +22,7 @@ add_executable(SimpleEDA
     mainwindow.h
     mainwindow.cpp
     main.cpp
+    ../resource/resource.qrc
 )
 if(WIN32)
     set_target_properties(SimpleEDA PROPERTIES
@@ -29,6 +30,11 @@ if(WIN32)
     )
 endif()
 
+# Add include directories for SimpleEDA
+target_include_directories(SimpleEDA PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/common
+)
 
 target_link_libraries(SimpleEDA PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Core 

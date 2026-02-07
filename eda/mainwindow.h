@@ -2,13 +2,13 @@
  * mainwindow.h
  *
  * Author: Liu Weijian
- * Date: 2026-02-01
+ * Date: 2026-02-07
  * Email: lweijian210@gmail.com
  *
  * Description: Main window class for SimpleEDA application, providing
  *              the main user interface with ribbon bar functionality.
  *
- * Last Modified: 2026-02-01
+ * Last Modified: 2026-02-07
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
@@ -20,6 +20,8 @@
 #include "SARibbonBar.h"
 #include "SARibbonMainWindow.h"
 
+class QAction;
+
 class MainWindow : public SARibbonMainWindow
 {
     Q_OBJECT
@@ -29,6 +31,41 @@ public:
 
 private:
     void init_ui();
+    void create_ribbon_tabs();
+    void create_file_panel(SARibbonCategory* category);
+    void create_edit_panel(SARibbonCategory* category);
+    void create_view_panel(SARibbonCategory* category);
+    
+    // Helper function to create actions with icons
+    QAction* create_action(const QString& text, const QString& icon_path);
+
+private Q_SLOTS:
+    // Slots for File panel actions
+    void on_action_new_triggered();
+    void on_action_open_triggered();
+    void on_action_save_triggered();
+    
+    // Slots for Edit panel actions
+    void on_action_undo_triggered();
+    void on_action_redo_triggered();
+    
+    // Slots for View panel actions
+    void on_action_zoom_in_triggered();
+    void on_action_zoom_out_triggered();
+
+private:
+    // Actions for File panel
+    QAction* m_action_new;
+    QAction* m_action_open;
+    QAction* m_action_save;
+    
+    // Actions for Edit panel
+    QAction* m_action_undo;
+    QAction* m_action_redo;
+    
+    // Actions for View panel
+    QAction* m_action_zoom_in;
+    QAction* m_action_zoom_out;
 };
 
 

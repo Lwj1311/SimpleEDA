@@ -9,39 +9,40 @@
 #  *              setting up project version, C++ standard, dependencies,
 #  *              and subdirectory configurations.
 #  *
-#  * Last Modified: 2026-02-01
+#  * Last Modified: 2026-02-07
 #  * Last Modified By: Liu Weijian
 #  *
 #  * Copyright (c) 2026 SimpleEDA. All rights reserved.
 #  */
 
-message(STATUS "Starting configuration of SimpleEDA...")
-
 cmake_minimum_required(VERSION 3.16)
+
+project(SimpleEDA LANGUAGES CXX)
 
 set(PROJECT_VERSION_MAJOR 1)
 set(PROJECT_VERSION_MINOR 0)
 set(PROJECT_VERSION_PATCH 0)
 set(PROJECT_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
-message(STATUS "Configuring SimpleEDA version ${PROJECT_VERSION}")
-
+message(STATUS "Configuring SimpleEDA ${PROJECT_VERSION}")
 
 # 1. 设置 C++ 标准
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-project(SimpleEDA VERSION ${PROJECT_VERSION} DESCRIPTION "A simple EDA tool" LANGUAGES CXX)
-# 在 project(SimpleEDA) 之后立即定义
-# set(GLOBAL_PROJECT_ROOT "${PROJECT_SOURCE_DIR}" CACHE INTERNAL "Project root path")
+# 默认构建类型（针对单配置生成器）
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Choose the type of build." FORCE)
+endif()
 
 # 编译SARibbon的示例程序
 option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
 
-if(WIN32)
-    option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" ON   )
-else()
-    option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" OFF  )
-endif() 
+# if(WIN32)
+#     option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" ON   )
+# else()
+#     option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" OFF  )
+# endif() 
 
 # 编译QA测试程序
 option(QA_TESTS "Build the QA tests" ON)
@@ -116,14 +117,26 @@ set_target_properties(SARibbonBarLib PROPERTIES
     # ========== Release 模式属性 ==========
     # 导入库 (.lib)（Release 通常无 build postfix，若有可保留 ${CMAKE_BUILD_POSTFIX}）
     IMPORTED_IMPLIB_RELEASE "${CMAKE_SOURCE_DIR}/3rdlib/lib/Release/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
+    # 运行库 (.dll) 在 Release 下的路径（确保 $<TARGET_FILE:SARibbonBarLib> 在 Release 可用）
+    IMPORTED_LOCATION_RELEASE "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBar${CMAKE_BUILD_POSTFIX}.dll"
     
     
     
     INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
 )
 
-#添加头文件目录
-include_directories(include)
+# Expose SARibbonBar DLL path as an INTERFACE property so consumers
+# (examples or other targets) can query the exported DLL path if desired.
+set_target_properties(SARibbonBarLib PROPERTIES
+    INTERFACE_SARIBBON_DLL "$<TARGET_FILE:SARibbonBarLib>"
+)
+
+# Create an INTERFACE target for project headers so subtargets can opt-in
+# to the public include directory instead of using a global include_directories().
+add_library(SimpleEDA_headers INTERFACE)
+target_include_directories(SimpleEDA_headers INTERFACE ${CMAKE_SOURCE_DIR}/include)
+# Optional alias so subprojects can use the canonical namespaced form
+add_library(SimpleEDA::headers ALIAS SimpleEDA_headers)
 
 
 # 添加子目录

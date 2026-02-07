@@ -20,6 +20,7 @@ MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
 {
     init_ui();
+    
 }
 
 MainWindow::~MainWindow()

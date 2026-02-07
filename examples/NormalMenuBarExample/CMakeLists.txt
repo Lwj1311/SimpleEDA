@@ -8,13 +8,7 @@ find_package(QT NAMES Qt6 Qt5 COMPONENTS Core REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} 5.9 COMPONENTS Core Gui Widgets REQUIRED)
 
 
-add_library(SARibbonBar_Lib UNKNOWN IMPORTED)
-set_target_properties(SARibbonBar_Lib PROPERTIES
-    IMPORTED_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBard.lib"
-    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
-
-    BIN_DLL_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBard.dll"
-)
+## Use top-level imported SARibbonBarLib target
 
 
 add_executable(NormalMenuBarExample
@@ -27,11 +21,12 @@ if(WIN32)
     set_target_properties(NormalMenuBarExample PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
+target_include_directories(NormalMenuBarExample PRIVATE ${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar)
 target_link_libraries(NormalMenuBarExample PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Core 
                                        Qt${QT_VERSION_MAJOR}::Gui 
                                        Qt${QT_VERSION_MAJOR}::Widgets
-                                       SARibbonBar_Lib
+                                       SARibbonBarLib
                                        )
 
 set_target_properties(NormalMenuBarExample PROPERTIES
@@ -49,7 +44,7 @@ set_target_properties(NormalMenuBarExample PROPERTIES
 add_custom_command(TARGET NormalMenuBarExample POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     # "${SARIBBON_DLL_PATH}"
-    "$<TARGET_PROPERTY:SARibbonBar_Lib,BIN_DLL_LOCATION>"
+    "$<TARGET_FILE:SARibbonBarLib>"
     "$<TARGET_FILE_DIR:NormalMenuBarExample>"
     COMMENT "Copying SARibbonBard.dll to output directory..."
 )

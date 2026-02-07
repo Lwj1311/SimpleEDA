@@ -13,12 +13,8 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-include_directories(${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar)
+## Use top-level imported SARibbonBarLib target
 
-add_library(SARibbonBar_Lib UNKNOWN IMPORTED)
-set_target_properties(SARibbonBar_Lib PROPERTIES
-    IMPORTED_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBard.lib"
-)
 
 add_executable(WidgetWithRibbon
     RibbonWidget.h
@@ -38,10 +34,8 @@ endif()
 
 
 # target_link_libraries(WidgetWithRibbon PUBLIC SARibbonBar::SARibbonBar)
-target_link_libraries(WidgetWithRibbon PRIVATE
-    SARibbonBar_Lib
-    # 如果还需要 Qt 的库，也在这里添加
-)
+target_include_directories(WidgetWithRibbon PRIVATE ${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar)
+target_link_libraries(WidgetWithRibbon PRIVATE SARibbonBarLib)
 
 target_link_libraries(WidgetWithRibbon PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Core 

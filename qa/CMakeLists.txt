@@ -61,6 +61,12 @@ target_link_libraries(geometry_test PRIVATE
 
 add_test(NAME MyGeometryTest COMMAND geometry_test)
 
+# Ensure common_lib runtime DLL is available next to test executables
+add_custom_command(TARGET geometry_test POST_BUILD
+    COMMENT "Ensure common_lib.dll is next to geometry_test"
+    COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:common_lib>" -Ddest="$<TARGET_FILE_DIR:geometry_test>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
+)
+
 # ========== VIEW_ITEM 测试 ==========
 add_executable( view_item_test
                 items_tests/view_item_test.cpp
@@ -78,4 +84,21 @@ target_link_libraries(view_item_test PRIVATE
     Eigen3::Eigen
 )
 
+# Ensure QA tests can see the project headers (replace previous global include_directories)
+target_link_libraries(geometry_test PRIVATE SimpleEDA_headers)
+target_link_libraries(view_item_test PRIVATE SimpleEDA_headers)
+
+# Link common_lib so tests can use exported classes from common/
+target_link_libraries(geometry_test PRIVATE common_lib)
+target_link_libraries(view_item_test PRIVATE common_lib)
+
+# Ensure fmt/spdlog includes are available when including common's headers in tests
+target_link_libraries(geometry_test PRIVATE spdlog::spdlog)
+target_link_libraries(view_item_test PRIVATE spdlog::spdlog)
+
 add_test(NAME ViewItemTest COMMAND view_item_test)
+
+add_custom_command(TARGET view_item_test POST_BUILD
+    COMMENT "Ensure common_lib.dll is next to view_item_test"
+    COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:common_lib>" -Ddest="$<TARGET_FILE_DIR:view_item_test>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
+)

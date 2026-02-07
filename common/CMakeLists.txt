@@ -19,8 +19,19 @@ cmake_minimum_required(VERSION 3.10)
 project(common_lib VERSION 1.0.0 LANGUAGES CXX)
 
 
+# # 查找spdlog库
+# find_package(spdlog CONFIG REQUIRED)
 
-find_package(spdlog CONFIG REQUIRED)
+# # 查找nlohmann_json库
+# find_package(nlohmann_json CONFIG)
+# # if(nlohmann_json_FOUND)
+# #     message(STATUS "JSON FOUND at: ${nlohmann_json_DIR}")
+# # else()
+# #     message(WARNING "JSON NOT FOUND!")
+# # endif()
+
+# # 查找spdlog库
+# find_package(spdlog CONFIG REQUIRED)
 
 # # 3. 指定源文件
 # set(LIB_HEADERS
@@ -73,4 +84,7 @@ set_target_properties(common_lib PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    # 为 Debug 和 Release 版本添加后缀，区分不同的构建配置
+    DEBUG_POSTFIX "d"
+    RELEASE_POSTFIX ""
 )

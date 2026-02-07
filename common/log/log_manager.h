@@ -50,7 +50,10 @@ namespace LOG_INTERNAL {
         // 为了彻底隔离，我们需要在 DLL 里导出一个格式化函数
         // 下面是最简单的做法：
         try {
-            std::string s = fmt::format(fmt_str, std::forward<Args>(args)...);
+                // Use fmt::runtime to force runtime-format overloads and avoid
+                // MSVC selecting the compile-time basic_format_string overload
+                // which requires a constexpr format string.
+                std::string s = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
             LOG_MANAGER::instance().log_message(level, s);
         } catch (...) {}
     }

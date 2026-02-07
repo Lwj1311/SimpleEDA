@@ -58,8 +58,6 @@ set_target_properties(SimpleEDA PROPERTIES
 
 
 add_custom_command(TARGET SimpleEDA POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "$<TARGET_FILE:SARibbonBarLib>"
-    "$<TARGET_FILE_DIR:SimpleEDA>"
-    COMMENT "Copying SARibbonBar.dll from $<TARGET_FILE:SARibbonBarLib> to $<TARGET_FILE_DIR:SimpleEDA>..."
+    COMMENT "Copying SARibbonBar.dll to output directory (checked)..."
+    COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:SARibbonBarLib>" -Ddest="$<TARGET_FILE_DIR:SimpleEDA>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
 )

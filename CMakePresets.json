@@ -2,7 +2,7 @@
   "version": 8,
   "configurePresets": [
     {
-      "name": "windows-default_1",
+      "name": "VS2022-Debug",
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "installDir": "${sourceDir}/install/${presetName}",
@@ -16,7 +16,7 @@
       }
     },
     {
-      "name": "windows-release_1",
+      "name": "VS2022-Release",
       "generator": "Visual Studio 17 2022",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "installDir": "${sourceDir}/install/${presetName}",

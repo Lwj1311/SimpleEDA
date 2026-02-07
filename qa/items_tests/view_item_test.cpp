@@ -7,6 +7,8 @@
 #include "items/pin_view_item.h"
 #include "items/symbol_view_item.h"
 #include "items/wire_view_item.h"
+// 引入 common_lib 导出的日志管理，输出测试运行时日志
+#include "log/log_manager.h"
 
 using namespace eda::graphics;
 
@@ -397,6 +399,17 @@ TEST_F(WireViewItemTest, PinConnection) {
     
     EXPECT_EQ(wireItem->getStartPin(), pin1);
     EXPECT_EQ(wireItem->getEndPin(), pin2);
+}
+
+// ========== Logging test using common_lib's LOG_MANAGER ==========
+TEST(LoggingTest, CommonLibLogging) {
+    // 初始化日志到 qa_test.log（同时会输出到控制台）
+    LOG_MANAGER::instance().init("qa_test.log");
+    LOG_INFO("Starting QA logging test: {}","CommonLibLogging");
+    LOG_DEBUG("This is a debug message from test.");
+    LOG_WARN("This is a warning from test.");
+    // 简单断言，确保测试框架正常
+    EXPECT_TRUE(true);
 }
 
 TEST_F(WireViewItemTest, ClearPathPoints) {

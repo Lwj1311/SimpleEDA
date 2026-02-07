@@ -10,15 +10,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 find_package(QT NAMES Qt6 Qt5 COMPONENTS Core REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} 5.8 COMPONENTS Core Gui Widgets REQUIRED)
 
-# include_directories(${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar)
-
-add_library(SARibbonBar_Lib UNKNOWN IMPORTED)
-set_target_properties(SARibbonBar_Lib PROPERTIES
-    IMPORTED_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBard.lib"
-    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
-
-    BIN_DLL_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBard.dll"
-)
+## Use top-level imported SARibbonBarLib target
 
 
 
@@ -40,11 +32,12 @@ endif()
 # endif()
 # target_link_libraries(UseNativeFrameExample PUBLIC SARibbonBar::SARibbonBar)
 
+target_include_directories(UseNativeFrameExample PRIVATE ${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar)
 target_link_libraries(UseNativeFrameExample PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Core 
                                        Qt${QT_VERSION_MAJOR}::Gui 
                                        Qt${QT_VERSION_MAJOR}::Widgets
-                                       SARibbonBar_Lib
+                                       SARibbonBarLib
                                        )
                                            
 message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")
@@ -71,7 +64,7 @@ set_target_properties(UseNativeFrameExample PROPERTIES
 add_custom_command(TARGET UseNativeFrameExample POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     # "${SARIBBON_DLL_PATH}"
-    "$<TARGET_PROPERTY:SARibbonBar_Lib,BIN_DLL_LOCATION>"
+    "$<TARGET_FILE:SARibbonBarLib>"
     "$<TARGET_FILE_DIR:UseNativeFrameExample>"
     COMMENT "Copying SARibbonBard.dll to output directory..."
 )

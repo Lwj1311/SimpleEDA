@@ -42,6 +42,18 @@ target_link_libraries(UseNativeFrameExample PUBLIC
                                            
 message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")
 message(STATUS "CMAKE_BINARY_DIR : ${CMAKE_BINARY_DIR}")
+
+# Set output directories based on Debug/Release
+if(CMAKE_CONFIGURATION_TYPES)
+    # Multi-config generator (Visual Studio)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # Single-config generator (Ninja, Unix Makefiles)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 set_target_properties(UseNativeFrameExample PROPERTIES
     AUTOMOC ON
     AUTORCC ON
@@ -49,9 +61,9 @@ set_target_properties(UseNativeFrameExample PROPERTIES
     CXX_EXTENSIONS OFF
     DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
     EXPORT_NAME UseNativeFrameExample
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
 )
 
 # install(TARGETS UseNativeFrameExample

@@ -43,6 +43,18 @@ target_link_libraries(SimpleEDA PUBLIC
                                            
 message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")
 message(STATUS "CMAKE_BINARY_DIR : ${CMAKE_BINARY_DIR}")
+
+# 设置输出目录：根据 Debug/Release 分别输出到不同子目录
+if(CMAKE_CONFIGURATION_TYPES)
+    # 多配置生成器（Visual Studio）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # 单配置生成器（Ninja, Unix Makefiles）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 set_target_properties(SimpleEDA PROPERTIES
     AUTOMOC ON
     AUTORCC ON
@@ -50,9 +62,9 @@ set_target_properties(SimpleEDA PROPERTIES
     CXX_EXTENSIONS OFF
     DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
     EXPORT_NAME UseNativeFrameExample
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
 )
 
 

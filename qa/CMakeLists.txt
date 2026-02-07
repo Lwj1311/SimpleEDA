@@ -50,9 +50,26 @@ find_package(Eigen3 REQUIRED)
 include(CTest)
 enable_testing()
 
+# ========== 设置输出目录：根据 Debug/Release 分别输出到不同子目录 ==========
+if(CMAKE_CONFIGURATION_TYPES)
+    # 多配置生成器（Visual Studio）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # 单配置生成器（Ninja, Unix Makefiles）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 add_executable( geometry_test 
                 geom_tests/core_basic_types_test.cpp
                 )
+
+set_target_properties(geometry_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+)
 
 target_link_libraries(geometry_test PRIVATE 
     GTest::gtest_main 
@@ -78,6 +95,12 @@ add_executable( view_item_test
                 ../eda/items/symbol_view_item.cpp
                 ../eda/items/wire_view_item.cpp
                 )
+
+set_target_properties(view_item_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+)
 
 target_link_libraries(view_item_test PRIVATE 
     GTest::gtest_main 

@@ -64,6 +64,21 @@ endif()
 # 查找spdlog库
 find_package(spdlog CONFIG REQUIRED)
 
+# ========== 设置输出目录：根据 Debug/Release 分别输出到不同子目录 ==========
+# 对于多配置生成器（Visual Studio），使用生成器表达式 $<CONFIG>
+# 对于单配置生成器（Ninja, Unix Makefiles），使用 CMAKE_BUILD_TYPE
+if(CMAKE_CONFIGURATION_TYPES)
+    # 多配置生成器（Visual Studio）
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # 单配置生成器（Ninja, Unix Makefiles）
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 # 设置不同编译模式下的后缀
 set(CMAKE_DEBUG_POSTFIX "d" CACHE STRING "add a postfix, usually d on windows")
 set(CMAKE_RELEASE_POSTFIX "" CACHE STRING "add a postfix, usually empty on windows")

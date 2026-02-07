@@ -43,6 +43,28 @@ target_link_libraries(WidgetWithRibbon PUBLIC
                                        Qt${QT_VERSION_MAJOR}::Widgets
 )
 
+# Set output directories based on Debug/Release
+if(CMAKE_CONFIGURATION_TYPES)
+    # Multi-config generator (Visual Studio)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # Single-config generator (Ninja, Unix Makefiles)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
+set_target_properties(WidgetWithRibbon PROPERTIES
+    AUTOMOC ON
+    AUTORCC ON
+    AUTOUIC ON
+    CXX_EXTENSIONS OFF
+    DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+)
+
 
 # 定义 DLL 的路径
 set(SARIBBON_DLL_PATH "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBard.dll")
@@ -53,6 +75,7 @@ add_custom_command(TARGET WidgetWithRibbon POST_BUILD
     "${SARIBBON_DLL_PATH}"
     "$<TARGET_FILE_DIR:WidgetWithRibbon>"
 )
+
 
 # include(GNUInstallDirs)
 

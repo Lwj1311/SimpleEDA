@@ -29,6 +29,17 @@ target_link_libraries(NormalMenuBarExample PUBLIC
                                        SARibbonBarLib
                                        )
 
+# Set output directories based on Debug/Release
+if(CMAKE_CONFIGURATION_TYPES)
+    # Multi-config generator (Visual Studio)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # Single-config generator (Ninja, Unix Makefiles)
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 set_target_properties(NormalMenuBarExample PROPERTIES
     AUTOMOC ON
     AUTORCC ON
@@ -36,9 +47,9 @@ set_target_properties(NormalMenuBarExample PROPERTIES
     CXX_EXTENSIONS OFF
     DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
     EXPORT_NAME NormalMenuBarExample
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
 )
 
 add_custom_command(TARGET NormalMenuBarExample POST_BUILD

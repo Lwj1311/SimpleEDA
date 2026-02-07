@@ -8,7 +8,7 @@
             "name": "SimpleEDA",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/bin/SimpleEDAd.exe",
+            "program": "${workspaceFolder}/build/Debug/bin/SimpleEDAd.exe",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${fileDirname}",

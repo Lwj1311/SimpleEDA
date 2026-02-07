@@ -80,10 +80,22 @@ target_link_libraries(common_lib PRIVATE
                         )
 
 # 8. 设置输出属性 (可选：在 Windows 上生成 .lib 文件)
+# 对于多配置生成器（Visual Studio），使用生成器表达式 $<CONFIG>
+# 对于单配置生成器（Ninja, Unix Makefiles），使用 CMAKE_BUILD_TYPE
+if(CMAKE_CONFIGURATION_TYPES)
+    # 多配置生成器（Visual Studio）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/$<CONFIG>/lib")
+else()
+    # 单配置生成器（Ninja, Unix Makefiles）
+    set(OUTPUT_BIN_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/bin")
+    set(OUTPUT_LIB_DIR "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}/lib")
+endif()
+
 set_target_properties(common_lib PROPERTIES
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
     # 为 Debug 和 Release 版本添加后缀，区分不同的构建配置
     DEBUG_POSTFIX "d"
     RELEASE_POSTFIX ""

@@ -29,6 +29,7 @@ ACTIONS_MANAGER::ACTIONS_MANAGER(QObject* parent)
     , m_action_redo(nullptr)
     , m_action_zoom_in(nullptr)
     , m_action_zoom_out(nullptr)
+    , m_action_center_view(nullptr)
 {
     // Create all actions
     m_action_new = new QAction(this);

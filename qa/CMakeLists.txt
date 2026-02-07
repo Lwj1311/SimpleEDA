@@ -87,13 +87,13 @@ add_custom_command(TARGET geometry_test POST_BUILD
 # ========== VIEW_ITEM 测试 ==========
 add_executable( view_item_test
                 items_tests/view_item_test.cpp
-                ../eda/items/view_item.cpp
-                ../eda/items/line_view_item.cpp
-                ../eda/items/arc_view_item.cpp
-                ../eda/items/text_view_item.cpp
-                ../eda/items/pin_view_item.cpp
-                ../eda/items/symbol_view_item.cpp
-                ../eda/items/wire_view_item.cpp
+                ../schematic/items/view_item.cpp
+                ../schematic/items/line_view_item.cpp
+                ../schematic/items/arc_view_item.cpp
+                ../schematic/items/text_view_item.cpp
+                ../schematic/items/pin_view_item.cpp
+                ../schematic/items/symbol_view_item.cpp
+                ../schematic/items/wire_view_item.cpp
                 )
 
 set_target_properties(view_item_test PROPERTIES
@@ -124,4 +124,69 @@ add_test(NAME ViewItemTest COMMAND view_item_test)
 add_custom_command(TARGET view_item_test POST_BUILD
     COMMENT "Ensure common_lib.dll is next to view_item_test"
     COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:common_lib>" -Ddest="$<TARGET_FILE_DIR:view_item_test>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
+)
+
+# ========== ACTIONS_MANAGER 测试 ==========
+add_executable( actions_manager_test
+                actions_tests/actions_manager_test.cpp
+                )
+
+set_target_properties(actions_manager_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+)
+
+find_package(Qt6 COMPONENTS Widgets REQUIRED)
+
+if (NOT Qt6_FOUND)
+    find_package(Qt5 COMPONENTS Widgets REQUIRED)
+    if (NOT Qt5_FOUND)
+        message(FATAL_ERROR "Qt5 or Qt6 not found")
+    endif()
+endif()
+
+target_link_libraries(actions_manager_test PRIVATE 
+    GTest::gtest_main 
+    SimpleEDA_headers
+    common_lib
+    spdlog::spdlog
+)
+
+if (Qt6_FOUND)
+    target_link_libraries(actions_manager_test PRIVATE Qt6::Widgets)
+elseif (Qt5_FOUND)
+    target_link_libraries(actions_manager_test PRIVATE Qt5::Widgets)
+endif()
+
+add_test(NAME ActionsManagerTest COMMAND actions_manager_test)
+
+add_custom_command(TARGET actions_manager_test POST_BUILD
+    COMMENT "Ensure common_lib.dll is next to actions_manager_test"
+    COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:common_lib>" -Ddest="$<TARGET_FILE_DIR:actions_manager_test>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
+)
+
+# ========== EDA_JSON_SETTINGS 测试 ==========
+add_executable( eda_json_settings_test
+                common/eda_json_settings_test.cpp
+                )
+
+set_target_properties(eda_json_settings_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
+)
+
+target_link_libraries(eda_json_settings_test PRIVATE 
+    GTest::gtest_main 
+    SimpleEDA_headers
+    common_lib
+    spdlog::spdlog
+)
+
+add_test(NAME EdaJsonSettingsTest COMMAND eda_json_settings_test)
+
+add_custom_command(TARGET eda_json_settings_test POST_BUILD
+    COMMENT "Ensure common_lib.dll is next to eda_json_settings_test"
+    COMMAND ${CMAKE_COMMAND} -Dsource="$<TARGET_FILE:common_lib>" -Ddest="$<TARGET_FILE_DIR:eda_json_settings_test>" -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
 )

@@ -46,13 +46,14 @@ int main(int argc, char *argv[])
     Q_INIT_RESOURCE(SARibbonResource);  // 针对静态库的资源加载
 #endif
     QFont f = a.font();
-    f.setFamily(u8"微软雅黑");
+    f.setFamily(u8"Microsoft YaHei");
     a.setFont(f);
     QElapsedTimer cost;
 
     cost.start();
     MainWindow w;
-    qDebug() << "window build cost:" << cost.elapsed() << " ms";
+    // qDebug() << "window build cost:" << cost.elapsed() << " ms";
+    LOG_DEBUG("window build cost: {} ms", cost.elapsed());
     w.show();
 
     return (a.exec());

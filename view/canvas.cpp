@@ -49,8 +49,8 @@ void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
 void CANVAS_SHOW::initializeGL()
 {
     initializeOpenGLFunctions();
-    // Set light warm color background (slightly darker for better grid visibility)
-    glClearColor(0.98f, 0.95f, 0.85f, 1.0f);
+    // Set modern light gray background for better visual appeal
+    glClearColor(0.92f, 0.94f, 0.96f, 1.0f);
     
     // Check for OpenGL errors
     GLenum err = glGetError();

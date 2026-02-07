@@ -25,6 +25,8 @@
 #include "log/log_manager.h"
 #include "schematic_context.h"
 #include "view/canvas.h"
+#include "SARibbonStackedWidget.h"
+#include "SARibbonApplicationButton.h"
 
 
 MainWindow::MainWindow(QWidget* parent)
@@ -60,6 +62,10 @@ void MainWindow::create_ribbon_tabs()
         return;
     }
 
+    // Set ribbon theme
+    setRibbonTheme(SARibbonTheme::RibbonThemeOffice2016Blue);
+
+    create_ribbon_applicationButton();
     // Create File tab
     SARibbonCategory* category_file = ribbon->addCategoryPage(tr("&File"));
     category_file->setObjectName("categoryFile");
@@ -74,6 +80,22 @@ void MainWindow::create_ribbon_tabs()
     SARibbonCategory* category_view = ribbon->addCategoryPage(tr("&View"));
     category_view->setObjectName("categoryView");
     create_view_panel(category_view);
+}
+
+void MainWindow::create_ribbon_applicationButton()
+{
+    SARibbonBar* ribbon = ribbonBar();
+    if (!ribbon) {
+        return;
+    }
+    QAbstractButton* btn = ribbon->applicationButton();
+    if (!btn) {
+        //! cn: SARibbonBar默认就会创建一个SARibbonApplicationButton，因此，在正常情况下，这个位置不会进入
+        //! en: SARibbonBar creates a SARibbonApplicationButton by default. Therefore, under normal circumstances, this location will not enter
+        btn = new SARibbonApplicationButton(this);
+        ribbon->setApplicationButton(btn);
+    }
+    btn->setText(("&Home"));
 }
 
 void MainWindow::create_file_panel(SARibbonCategory* category)

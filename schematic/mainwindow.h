@@ -36,6 +36,7 @@ private:
     void create_file_panel(SARibbonCategory* category);
     void create_edit_panel(SARibbonCategory* category);
     void create_view_panel(SARibbonCategory* category);
+    void create_ribbon_applicationButton();
     
     
 

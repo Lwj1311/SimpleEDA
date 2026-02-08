@@ -17,6 +17,7 @@
 #include "renderer.h"
 #include <QOpenGLFunctions_3_3_Core>
 #include "log/log_manager.h"
+#include "units.h"
 
 RENDERER::RENDERER()
     : m_initialized(false)
@@ -129,16 +130,36 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
     glColor4f(color.redF(), color.greenF(), color.blueF(), color.alphaF());
     LOG_INFO(QString("Set line color to: %1").arg(color.name()).toStdString());
 
-    // Draw line using world coordinates (OpenGL will handle transformation via matrices)
-    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start.x()).arg(start.y()).arg(end.x()).arg(end.y()).toStdString());
+    // Convert internal units to physical units (mm) for rendering
+    // This ensures compatibility with the orthographic projection setup
+    double start_x_mm = Units::internal_to_mm(start.x());
+    double start_y_mm = Units::internal_to_mm(start.y());
+    double end_x_mm = Units::internal_to_mm(end.x());
+    double end_y_mm = Units::internal_to_mm(end.y());
+
+    // Draw line using physical units (OpenGL will handle transformation via matrices)
+    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x_mm).arg(start_y_mm).arg(end_x_mm).arg(end_y_mm).toStdString());
     glBegin(GL_LINES);
-    glVertex2d(start.x(), start.y());
-    glVertex2d(end.x(), end.y());
+    glVertex2d(start_x_mm, start_y_mm);
+    glVertex2d(end_x_mm, end_y_mm);
     glEnd();
 
     // Reset line width
     glLineWidth(1.0f);
     LOG_INFO("Finished drawing line in RENDERER");
+}
+
+// Draw line using physical units (mm)
+void RENDERER::draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, const QColor& color, float width)
+{
+    LOG_INFO("Drawing line in millimeters");
+    // Convert physical units (mm) to internal units
+    POINT2D start_internal(Units::mm_to_internal(start_mm.x()), Units::mm_to_internal(start_mm.y()));
+    POINT2D end_internal(Units::mm_to_internal(end_mm.x()), Units::mm_to_internal(end_mm.y()));
+    
+    // Draw line using internal units
+    draw_line(start_internal, end_internal, color, width);
+    LOG_INFO("Finished drawing line in millimeters");
 }
 
 void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill)

@@ -32,6 +32,7 @@ public:
 
     // Drawing functions
     void draw_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width);
+    void draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, const QColor& color, float width);
     void draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill);
     void draw_circle(const POINT2D& center, float radius, const QColor& color, bool fill);
     void draw_arc(const POINT2D& center, float radius, float start_angle, float end_angle, const QColor& color, bool fill);

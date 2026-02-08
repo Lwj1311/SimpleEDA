@@ -29,6 +29,7 @@
 #include "draw_actions.h"
 #include "view/canvas.h"
 #include "view/renderer.h"
+#include "view/units.h"
 #include "include/core/core_basic_types.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
@@ -285,9 +286,10 @@ void MainWindow::on_action_draw_line_triggered()
         RENDERER* renderer = m_context->get_renderer();
         if (renderer) {
             LOG_INFO("Renderer is valid, adding line");
-            // Define line points in world coordinates - 使用较小的值，确保在正交投影范围内
-            POINT2D start(0, 0);
-            POINT2D end(1.0, 1.0);
+            // Define line points in physical units (mm) and convert to internal units
+            // 1mm = 1,000,000 internal units
+            POINT2D start(Units::mm_to_internal(0.0), Units::mm_to_internal(0.0));
+            POINT2D end(Units::mm_to_internal(1.0), Units::mm_to_internal(1.0));
             
             // Add line to renderer
             renderer->add_line(start, end, Qt::red, 2.0f);

@@ -92,47 +92,6 @@ void CANVAS_SHOW::paintGL()
         LOG_INFO("No OpenGL errors after clear");
     }
     
-    // 保存当前 OpenGL 状态
-    glPushMatrix();
-    LOG_INFO("Pushed current OpenGL matrix");
-    
-    // 设置模型视图矩阵
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
-    LOG_INFO("Set up modelview matrix with identity");
-    
-    // 应用缩放和偏移
-    glTranslatef(static_cast<float>(m_offset.x()), static_cast<float>(m_offset.y()), 0.0f);
-    glScalef(static_cast<float>(m_scale), static_cast<float>(m_scale), 1.0f);
-    LOG_INFO(QString("Applied transformation: translate (%1, %2), scale (%3, %3)").arg(m_offset.x()).arg(m_offset.y()).arg(m_scale).toStdString());
-    
-    // Check for OpenGL errors
-    err = glGetError();
-    if (err != GL_NO_ERROR) {
-        LOG_ERROR(QString("OpenGL error after matrix setup: %1").arg(err).toStdString());
-    } else {
-        LOG_INFO("No OpenGL errors after matrix setup");
-    }
-    
-    // 绘制网格
-    if (m_grid) {
-        LOG_INFO("Drawing grid...");
-        m_grid->set_scale(m_scale);
-        m_grid->set_offset(m_offset);
-        m_grid->draw();
-        LOG_INFO("Grid drawn");
-        
-        // Check for OpenGL errors
-        err = glGetError();
-        if (err != GL_NO_ERROR) {
-            LOG_ERROR(QString("OpenGL error after grid draw: %1").arg(err).toStdString());
-        } else {
-            LOG_INFO("No OpenGL errors after grid draw");
-        }
-    } else {
-        LOG_INFO("No grid to draw");
-    }
-    
     // 2. 核心：让 Context 调用逻辑绘制
     if(m_context) {
         LOG_INFO("Schematic context is valid, calling render_all()");
@@ -141,10 +100,6 @@ void CANVAS_SHOW::paintGL()
     } else {
         LOG_INFO("Schematic context is null");
     }
-    
-    // 恢复之前的 OpenGL 状态
-    glPopMatrix();
-    LOG_INFO("Popped OpenGL matrix");
     
     // Check for OpenGL errors
     err = glGetError();
@@ -160,17 +115,9 @@ void CANVAS_SHOW::resizeGL(int w, int h)
 {
     glViewport(0, 0, w, h);
     
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    
-    // Set up orthographic projection with appropriate scale
-    float aspect_ratio = static_cast<float>(w) / static_cast<float>(h);
-    const float base_size = 5.0f; // 增加基础大小，使线段显示更加合理
-    
-    if (aspect_ratio > 1.0f) {
-        glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
-    } else {
-        glOrtho(-base_size, base_size, -base_size / aspect_ratio, base_size / aspect_ratio, -1.0f, 1.0f);
+    // 通知renderer窗口大小变化
+    if (m_context && m_context->get_renderer()) {
+        m_context->get_renderer()->set_window_size(w, h);
     }
 }
 

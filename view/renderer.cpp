@@ -21,8 +21,9 @@
 
 RENDERER::RENDERER()
     : m_initialized(false)
-    , m_scale(1.0)
-    , m_offset(0.0, 0.0)
+    , m_current_matrix(MATRIX3D::Identity())
+    , m_window_width(800)
+    , m_window_height(600)
 {}
 
 RENDERER::~RENDERER()
@@ -33,6 +34,18 @@ void RENDERER::initialize()
     if (!m_initialized) {
         LOG_INFO("Initializing OpenGL functions in RENDERER");
         initializeOpenGLFunctions();
+        
+        // 启用混合和抗锯齿
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        
+        // 启用线平滑和点平滑（抗锯齿）
+        glEnable(GL_LINE_SMOOTH);
+        glEnable(GL_POINT_SMOOTH);
+        
+        // 设置线宽
+        glLineWidth(1.0f);
+        
         m_initialized = true;
         LOG_INFO("OpenGL functions initialized successfully in RENDERER");
     } else {
@@ -47,45 +60,66 @@ bool RENDERER::is_initialized() const
 
 void RENDERER::set_view_parameters(double scale, const POINT2D& offset)
 {
-    m_scale = scale;
-    m_offset = offset;
+    // Create a view matrix from scale and offset
+    Eigen::Transform<REAL, 2, Eigen::Affine> t;
+    t = Eigen::Translation<REAL, 2>(offset) * Eigen::Scaling(scale);
+    m_current_matrix = t.matrix();
 }
 
-void RENDERER::begin_frame(double scale, const POINT2D& offset)
+void RENDERER::set_window_size(int width, int height)
 {
-    LOG_INFO("Beginning new frame with scale: " + QString::number(scale).toStdString() + ", offset: (" + QString::number(offset.x()).toStdString() + ", " + QString::number(offset.y()).toStdString() + ")");
+    m_window_width = width;
+    m_window_height = height;
+}
+
+void RENDERER::begin_frame(const MATRIX3D& view_matrix)
+{
+    LOG_INFO("Beginning new frame with view matrix");
     
     if (!is_initialized()) {
         LOG_INFO("RENDERER not initialized, skipping begin_frame");
         return;
     }
     
+    m_current_matrix = view_matrix;
+    
     // Set up projection matrix
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    // 这里设置正交投影，直接将逻辑世界坐标映射到屏幕
-    // 假设窗口宽高为 w, h
-    // glOrtho(...);
+    
+    // Set up orthographic projection with proper aspect ratio
+    if (m_window_width > 0 && m_window_height > 0) {
+        float aspect_ratio = static_cast<float>(m_window_width) / static_cast<float>(m_window_height);
+        const float base_size = 5.0f;
+        
+        if (aspect_ratio > 1.0f) {
+            glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
+        } else {
+            glOrtho(-base_size, base_size, -base_size / aspect_ratio, base_size / aspect_ratio, -1.0f, 1.0f);
+        }
+    } else {
+        // Default orthographic projection
+        glOrtho(-5.0f, 5.0f, -5.0f, 5.0f, -1.0f, 1.0f);
+    }
     
     // Set up modelview matrix
     glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
     
-    // Apply translation and scaling
-    glTranslated(offset.x(), offset.y(), 0.0);
-    glScaled(scale, scale, 1.0);
+    // 将 Eigen 的 3x3 矩阵转换为 OpenGL 的 4x4 矩阵
+    // Eigen 的矩阵默认就是列优先存储，可以直接用 .data()
+    GLdouble m44[16] = {
+        view_matrix(0,0), view_matrix(1,0), 0, view_matrix(2,0),
+        view_matrix(0,1), view_matrix(1,1), 0, view_matrix(2,1),
+        0,                0,                1, 0,
+        view_matrix(0,2), view_matrix(1,2), 0, view_matrix(2,2)
+    };
+    
+    glLoadMatrixd(m44);
     
     LOG_INFO("Frame setup completed with matrix transformations");
 }
 
-POINT2D RENDERER::world_to_screen(const POINT2D& point) const
-{
-    // Apply scaling and offset transformation
-    return POINT2D(
-        point.x() * m_scale + m_offset.x(),
-        point.y() * m_scale + m_offset.y()
-    );
-}
+
 
 void RENDERER::add_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width)
 {
@@ -129,18 +163,17 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
     glColor4f(color.redF(), color.greenF(), color.blueF(), color.alphaF());
     LOG_INFO(QString("Set line color to: %1").arg(color.name()).toStdString());
 
-    // Convert internal units to physical units (mm) for rendering
-    // This ensures compatibility with the orthographic projection setup
-    double start_x_mm = Units::internal_to_mm(start.x());
-    double start_y_mm = Units::internal_to_mm(start.y());
-    double end_x_mm = Units::internal_to_mm(end.x());
-    double end_y_mm = Units::internal_to_mm(end.y());
+    // 将内部单位转换为物理单位（mm）
+    double start_x = Units::internal_to_mm(start.x());
+    double start_y = Units::internal_to_mm(start.y());
+    double end_x = Units::internal_to_mm(end.x());
+    double end_y = Units::internal_to_mm(end.y());
 
-    // Draw line using physical units (OpenGL will handle transformation via matrices)
-    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x_mm).arg(start_y_mm).arg(end_x_mm).arg(end_y_mm).toStdString());
+    // 使用转换后的物理单位绘制直线
+    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
     glBegin(GL_LINES);
-    glVertex2d(start_x_mm, start_y_mm);
-    glVertex2d(end_x_mm, end_y_mm);
+    glVertex2d(start_x, start_y);
+    glVertex2d(end_x, end_y);
     glEnd();
 
     // Reset line width
@@ -152,12 +185,9 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
 void RENDERER::draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, const QColor& color, float width)
 {
     LOG_INFO("Drawing line in millimeters");
-    // Convert physical units (mm) to internal units
-    POINT2D start_internal(Units::mm_to_internal(start_mm.x()), Units::mm_to_internal(start_mm.y()));
-    POINT2D end_internal(Units::mm_to_internal(end_mm.x()), Units::mm_to_internal(end_mm.y()));
-    
-    // Draw line using internal units
-    draw_line(start_internal, end_internal, color, width);
+    // 直接使用原始逻辑坐标！
+    // 因为 glLoadMatrix 已经把变换矩阵注入了管线
+    draw_line(start_mm, end_mm, color, width);
     LOG_INFO("Finished drawing line in millimeters");
 }
 
@@ -204,18 +234,17 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
         break;
     }
 
-    // Convert internal units to physical units (mm) for rendering
-    // This ensures compatibility with the orthographic projection setup
-    double start_x_mm = Units::internal_to_mm(start.x());
-    double start_y_mm = Units::internal_to_mm(start.y());
-    double end_x_mm = Units::internal_to_mm(end.x());
-    double end_y_mm = Units::internal_to_mm(end.y());
+    // 将内部单位转换为物理单位（mm）
+    double start_x = Units::internal_to_mm(start.x());
+    double start_y = Units::internal_to_mm(start.y());
+    double end_x = Units::internal_to_mm(end.x());
+    double end_y = Units::internal_to_mm(end.y());
 
-    // Draw line using physical units (OpenGL will handle transformation via matrices)
-    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x_mm).arg(start_y_mm).arg(end_x_mm).arg(end_y_mm).toStdString());
+    // 使用转换后的物理单位绘制直线
+    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
     glBegin(GL_LINES);
-    glVertex2d(start_x_mm, start_y_mm);
-    glVertex2d(end_x_mm, end_y_mm);
+    glVertex2d(start_x, start_y);
+    glVertex2d(end_x, end_y);
     glEnd();
 
     // Reset line properties

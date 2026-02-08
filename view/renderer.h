@@ -45,8 +45,11 @@ public:
     // Set view parameters for coordinate transformation
     void set_view_parameters(double scale, const POINT2D& offset);
     
-    // Begin a new frame with the given view parameters
-    void begin_frame(double scale, const POINT2D& offset);
+    // Set window size for proper orthographic projection
+    void set_window_size(int width, int height);
+    
+    // Begin a new frame with the given view matrix
+    void begin_frame(const MATRIX3D& view_matrix);
     
     // Add line to draw
     void add_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width);
@@ -57,14 +60,14 @@ public:
 private:
     // Check if OpenGL functions are initialized
     bool is_initialized() const;
-    
-    // Transform world coordinates to screen coordinates
-    POINT2D world_to_screen(const POINT2D& point) const;
 
 private:
     bool m_initialized;
-    double m_scale;     // View scale factor
-    POINT2D m_offset;   // View offset
+    MATRIX3D m_current_matrix; // Current view matrix
+    
+    // Window size for proper orthographic projection
+    int m_window_width;
+    int m_window_height;
     
     // Lines to draw
     std::vector<eda::graphics::LINE_VIEW_ITEM> m_lines;

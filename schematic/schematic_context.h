@@ -20,7 +20,10 @@
 
 class QWidget;
 class CANVAS_SHOW;
+namespace eda::graphics {
 class VIEW_MANAGER;
+}
+using eda::graphics::VIEW_MANAGER;
 class RENDERER;
 
 class SCHEMATIC_CONTEXT

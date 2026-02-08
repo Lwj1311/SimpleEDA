@@ -7,7 +7,7 @@
  *
  * Description: Implementation of SCHEMATIC_CONTEXT class for managing Canvas and ViewManager.
  *
- * Last Modified: 2026-02-07
+ * Last Modified: 2026-02-08
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
@@ -194,6 +194,11 @@ void SCHEMATIC_CONTEXT::render_all()
     m_renderer->begin_frame(view_matrix);
 
     // 3. 执行具体的绘制任务
+    // 绘制网格
+    if (m_canvas) {
+        m_canvas->draw_grid(view_matrix);
+    }
+    
     // 绘制所有线条
     m_renderer->draw_all_lines();
     

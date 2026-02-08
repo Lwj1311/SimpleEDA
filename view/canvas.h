@@ -7,7 +7,7 @@
  *
  * Description: Canvas class for EDA drawing area with light warm color background and canvas-related functionality.
  *
- * Last Modified: 2026-02-07
+ * Last Modified: 2026-02-08
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
@@ -40,7 +40,7 @@ public:
     void update();
 
     // Draw grid
-    void draw_grid();
+    void draw_grid(const MATRIX3D& view_matrix);
 
 protected:
     void initializeGL() override;

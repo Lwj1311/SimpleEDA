@@ -7,7 +7,7 @@
  *
  * Description: Implementation of Grid class for EDA canvas grid rendering.
  *
- * Last Modified: 2026-02-07
+ * Last Modified: 2026-02-08
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
@@ -27,6 +27,7 @@
 SCHEMATIC_GRID::SCHEMATIC_GRID()
     : m_scale(1.0)
     , m_offset(POINT2D(0.0, 0.0))
+    , m_view_matrix(MATRIX3D::Identity())
 {
 }
 
@@ -44,10 +45,28 @@ void SCHEMATIC_GRID::set_offset(const POINT2D& offset)
     m_offset = offset;
 }
 
+void SCHEMATIC_GRID::set_view_matrix(const MATRIX3D& view_matrix)
+{
+    m_view_matrix = view_matrix;
+}
+
 void SCHEMATIC_GRID::draw() const
 {
     // 保存当前的OpenGL状态
     glPushAttrib(GL_ALL_ATTRIB_BITS);
+    
+    // 保存当前的矩阵状态
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    
+    // 设置模型视图矩阵
+    GLdouble m44[16] = {
+        m_view_matrix(0,0), m_view_matrix(1,0), 0, m_view_matrix(2,0),
+        m_view_matrix(0,1), m_view_matrix(1,1), 0, m_view_matrix(2,1),
+        0,                0,                1, 0,
+        m_view_matrix(0,2), m_view_matrix(1,2), 0, m_view_matrix(2,2)
+    };
+    glLoadMatrixd(m44);
     
     // 设置点大小和颜色
     glPointSize(2.0f);
@@ -57,11 +76,14 @@ void SCHEMATIC_GRID::draw() const
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     
+    // 从视图矩阵中提取缩放因子
+    double scale = m_view_matrix(0, 0);
+    
     // 计算网格大小
     double grid_size = 0.5; // 默认0.5mm
-    if (m_scale > 2.0) {
+    if (scale > 2.0) {
         grid_size = 0.1; // 放大时0.1mm
-    } else if (m_scale < 0.5) {
+    } else if (scale < 0.5) {
         grid_size = 1.0; // 缩小时1.0mm
     }
     
@@ -93,6 +115,10 @@ void SCHEMATIC_GRID::draw() const
     
     // 恢复OpenGL状态
     glPopAttrib();
+    
+    // 恢复矩阵状态
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
     
     // 检查OpenGL错误
     GLenum err = glGetError();

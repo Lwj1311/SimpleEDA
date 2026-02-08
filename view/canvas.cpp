@@ -7,7 +7,7 @@
  *
  * Description: Implementation of Canvas class for EDA drawing area with light warm color background and canvas-related functionality.
  *
- * Last Modified: 2026-02-07
+ * Last Modified: 2026-02-08
  * Last Modified By: Liu Weijian
  *
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
@@ -48,15 +48,10 @@ void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
     m_context = context;
 }
 
-void CANVAS_SHOW::draw_grid()
+void CANVAS_SHOW::draw_grid(const MATRIX3D& view_matrix)
 {
-    if (!m_context) return;
-
-    // 更新网格的缩放和偏移
-    double scale = m_context->get_scale();
-    POINT2D offset = m_context->get_offset();
-    m_grid->set_scale(scale);
-    m_grid->set_offset(offset);
+    // 设置网格的视图矩阵
+    m_grid->set_view_matrix(view_matrix);
 
     // 调用网格的draw方法
     m_grid->draw();
@@ -106,12 +101,7 @@ void CANVAS_SHOW::paintGL()
         LOG_INFO("No OpenGL errors after clear");
     }
     
-    // 2. 绘制网格
-    if (m_context) {
-        LOG_INFO("Drawing grid in paintGL");
-        draw_grid();
-        LOG_INFO("Grid drawn successfully");
-    }
+    // 2. 绘制网格的操作已经移到schematic_context.cpp的render_all方法中
     
     // 3. 核心：让 Context 调用逻辑绘制
     if(m_context) {
@@ -157,7 +147,7 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         QPoint delta = event->pos() - m_last_mouse_pos;
         // 调整平移因子，使鼠标移动和视图平移更加匹配
         // 使用固定的平移因子，确保在不同缩放级别下平移速度一致
-        m_context->pan(POINT2D(delta.x() * 0.005, -delta.y() * 0.005));
+        m_context->pan(POINT2D(delta.x() * 0.01, -delta.y() * 0.01));
         m_last_mouse_pos = event->pos();
     }
 }

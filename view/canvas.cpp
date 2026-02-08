@@ -48,6 +48,20 @@ void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
     m_context = context;
 }
 
+void CANVAS_SHOW::draw_grid()
+{
+    if (!m_context) return;
+
+    // 更新网格的缩放和偏移
+    double scale = m_context->get_scale();
+    POINT2D offset = m_context->get_offset();
+    m_grid->set_scale(scale);
+    m_grid->set_offset(offset);
+
+    // 调用网格的draw方法
+    m_grid->draw();
+}
+
 void CANVAS_SHOW::initializeGL()
 {
     LOG_INFO("Initializing OpenGL in CANVAS_SHOW");
@@ -92,7 +106,14 @@ void CANVAS_SHOW::paintGL()
         LOG_INFO("No OpenGL errors after clear");
     }
     
-    // 2. 核心：让 Context 调用逻辑绘制
+    // 2. 绘制网格
+    if (m_context) {
+        LOG_INFO("Drawing grid in paintGL");
+        draw_grid();
+        LOG_INFO("Grid drawn successfully");
+    }
+    
+    // 3. 核心：让 Context 调用逻辑绘制
     if(m_context) {
         LOG_INFO("Schematic context is valid, calling render_all()");
         m_context->render_all();

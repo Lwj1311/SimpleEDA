@@ -58,21 +58,22 @@ void SCHEMATIC_GRID::draw() const
     glDisable(GL_TEXTURE_2D);
     
     // 计算网格大小
-    double grid_size = calculate_grid_size();
+    double grid_size = 0.5; // 默认0.5mm
+    if (m_scale > 2.0) {
+        grid_size = 0.1; // 放大时0.1mm
+    } else if (m_scale < 0.5) {
+        grid_size = 1.0; // 缩小时1.0mm
+    }
     
-    // 计算可见范围 - 使用足够大的固定大小，确保在任何窗口大小下都能覆盖整个画布
-    float view_size = 100.0f; // 100单位的可见范围
-    float half_view_size = view_size / 2.0f;
-    
-    // 计算网格原点，确保网格点对齐
-    float origin_x = 0.0f;
-    float origin_y = 0.0f;
+    // 计算可见范围
+    double view_size = 100.0; // 100单位的可见范围
+    double half_view_size = view_size / 2.0;
     
     // 绘制精细网格点
     glBegin(GL_POINTS);
-    for (float x = -half_view_size + origin_x; x <= half_view_size; x += grid_size) {
-        for (float y = -half_view_size + origin_y; y <= half_view_size; y += grid_size) {
-            glVertex2f(x, y);
+    for (double x = -half_view_size; x <= half_view_size; x += grid_size) {
+        for (double y = -half_view_size; y <= half_view_size; y += grid_size) {
+            glVertex2d(x, y);
         }
     }
     glEnd();
@@ -83,9 +84,9 @@ void SCHEMATIC_GRID::draw() const
     glColor3f(0.2f, 0.2f, 0.2f);
     
     glBegin(GL_POINTS);
-    for (float x = -half_view_size + origin_x; x <= half_view_size; x += major_grid_size) {
-        for (float y = -half_view_size + origin_y; y <= half_view_size; y += major_grid_size) {
-            glVertex2f(x, y);
+    for (double x = -half_view_size; x <= half_view_size; x += major_grid_size) {
+        for (double y = -half_view_size; y <= half_view_size; y += major_grid_size) {
+            glVertex2d(x, y);
         }
     }
     glEnd();

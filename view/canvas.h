@@ -39,6 +39,9 @@ public:
     // Update canvas
     void update();
 
+    // Draw grid
+    void draw_grid();
+
 protected:
     void initializeGL() override;
     void paintGL() override;

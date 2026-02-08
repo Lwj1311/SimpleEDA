@@ -194,58 +194,6 @@ void SCHEMATIC_CONTEXT::render_all()
     m_renderer->begin_frame(view_matrix);
 
     // 3. 执行具体的绘制任务
-    // 绘制网格
-    if (m_canvas) {
-        // 保存当前的OpenGL状态
-        glPushAttrib(GL_ALL_ATTRIB_BITS);
-        
-        // 设置点大小和颜色
-        glPointSize(2.0f);
-        glColor3f(0.4f, 0.4f, 0.4f);
-        
-        // 禁用光照和纹理，确保点能够正确显示
-        glDisable(GL_LIGHTING);
-        glDisable(GL_TEXTURE_2D);
-        
-        // 计算网格大小
-        double scale = m_view_manager->get_scale();
-        double grid_size = 0.5; // 默认0.5mm
-        if (scale > 2.0) {
-            grid_size = 0.1; // 放大时0.1mm
-        } else if (scale < 0.5) {
-            grid_size = 1.0; // 缩小时1.0mm
-        }
-        
-        // 计算可见范围
-        double view_size = 100.0; // 100单位的可见范围
-        double half_view_size = view_size / 2.0;
-        
-        // 绘制精细网格点
-        glBegin(GL_POINTS);
-        for (double x = -half_view_size; x <= half_view_size; x += grid_size) {
-            for (double y = -half_view_size; y <= half_view_size; y += grid_size) {
-                glVertex2d(x, y);
-            }
-        }
-        glEnd();
-        
-        // 绘制主网格点
-        double major_grid_size = grid_size * 5.0;
-        glPointSize(3.0f);
-        glColor3f(0.2f, 0.2f, 0.2f);
-        
-        glBegin(GL_POINTS);
-        for (double x = -half_view_size; x <= half_view_size; x += major_grid_size) {
-            for (double y = -half_view_size; y <= half_view_size; y += major_grid_size) {
-                glVertex2d(x, y);
-            }
-        }
-        glEnd();
-        
-        // 恢复OpenGL状态
-        glPopAttrib();
-    }
-    
     // 绘制所有线条
     m_renderer->draw_all_lines();
     

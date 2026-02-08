@@ -23,6 +23,9 @@
 #include "../core/core_basic_types.h"
 #include "../core/eda_defs.h"
 
+// 前向声明
+class RENDERER;
+
 // ========== 图形渲染层命名空间 ==========
 namespace eda::graphics {
 
@@ -88,7 +91,7 @@ public:
     void setLineWidth(REAL width) { m_lineWidth = width; }
 
     // ===== 虚函数接口 =====
-    virtual void draw() const = 0;
+    virtual void draw(RENDERER& renderer) const = 0;
     virtual bool containsPoint(const POINT2D& point) const = 0;
     virtual bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const = 0;
 

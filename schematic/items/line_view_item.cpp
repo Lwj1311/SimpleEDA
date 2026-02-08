@@ -15,6 +15,8 @@
  */
 
 #include "items/line_view_item.h"
+#include "view/renderer.h"
+#include <QColor>
 #include <cmath>
 
 namespace eda::graphics {
@@ -51,9 +53,32 @@ POINT2D LINE_VIEW_ITEM::getBoundingBoxMax() const {
     );
 }
 
-void LINE_VIEW_ITEM::draw() const {
-    // 绘制直线
-    // 此处为占位符，实际实现需要依赖渲染系统
+void LINE_VIEW_ITEM::draw(RENDERER& renderer) const {
+    // Use style properties for drawing
+    if (isSelected()) {
+        // Create a modified style for selected state
+        eda::graphics::LINE_STYLE_DATA selected_style;
+        selected_style.color = COLOR4D(0.0, 1.0, 1.0, 1.0); // Cyan color
+        selected_style.width = m_lineWidth * 1.5f; // Increase width
+        selected_style.style = eda::graphics::LINE_STYLE::Solid;
+        selected_style.cap = eda::graphics::LINE_CAP::Round;
+        renderer.draw_line(m_startPoint, m_endPoint, selected_style);
+    } else {
+        // Create a style from VIEW_ITEM properties
+        eda::graphics::LINE_STYLE_DATA style;
+        // Convert stroke color from uint32_t to COLOR4D
+        uint32_t stroke_color = m_strokeColor;
+        style.color = COLOR4D(
+            ((stroke_color >> 16) & 0xFF) / 255.0,
+            ((stroke_color >> 8) & 0xFF) / 255.0,
+            (stroke_color & 0xFF) / 255.0,
+            ((stroke_color >> 24) & 0xFF) / 255.0
+        );
+        style.width = m_lineWidth;
+        style.style = eda::graphics::LINE_STYLE::Solid;
+        style.cap = eda::graphics::LINE_CAP::Round;
+        renderer.draw_line(m_startPoint, m_endPoint, style);
+    }
 }
 
 bool LINE_VIEW_ITEM::containsPoint(const POINT2D& point) const {

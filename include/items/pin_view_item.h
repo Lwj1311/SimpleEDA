@@ -68,7 +68,7 @@ public:
     POINT2D getBoundingBoxMin() const override;
     POINT2D getBoundingBoxMax() const override;
 
-    void draw() const override;
+    void draw(RENDERER& renderer) const override;
     bool containsPoint(const POINT2D& point) const override;
     bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const override;
 

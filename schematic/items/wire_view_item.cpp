@@ -69,7 +69,7 @@ POINT2D WIRE_VIEW_ITEM::getBoundingBoxMax() const {
     return POINT2D(maxX + m_lineWidth / 2.0, maxY + m_lineWidth / 2.0);
 }
 
-void WIRE_VIEW_ITEM::draw() const {
+void WIRE_VIEW_ITEM::draw(RENDERER& renderer) const {
     // 绘制导线路径
     for (size_t i = 1; i < m_pathPoints.size(); ++i) {
         // 绘制从 m_pathPoints[i-1] 到 m_pathPoints[i] 的线段

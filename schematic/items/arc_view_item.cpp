@@ -63,7 +63,7 @@ POINT2D ARC_VIEW_ITEM::getBoundingBoxMax() const {
     return POINT2D(maxX, maxY);
 }
 
-void ARC_VIEW_ITEM::draw() const {
+void ARC_VIEW_ITEM::draw(RENDERER& renderer) const {
     // 绘制圆弧
     // 此处为占位符，实际实现需要依赖渲染系统
 }

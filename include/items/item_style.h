@@ -1,0 +1,55 @@
+/*
+ * item_style.h
+ *
+ * Author: Liu Weijian
+ * Date: 2026-02-08
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Style definitions for graphics items in SimpleEDA,
+ *              including line styles, line caps, and other visual properties.
+ *
+ * Last Modified: 2026-02-08
+ * Last Modified By: Liu Weijian
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
+#ifndef ITEM_STYLE_H
+#define ITEM_STYLE_H
+
+#include "../core/core_basic_types.h"
+
+// ========== 图形渲染层命名空间 ==========
+namespace eda::graphics {
+
+/**
+ * @brief 线型枚举
+ */
+enum class LINE_STYLE {
+    Solid,      // 实线
+    Dashed,     // 虚线
+    Dotted      // 点线
+};
+
+/**
+ * @brief 线端点样式枚举
+ */
+enum class LINE_CAP {
+    Round,      // 圆头 (EDA 常用的 Trace 样式)
+    Flat,       // 平头
+    Square      // 方头
+};
+
+/**
+ * @brief 线样式结构体
+ */
+struct LINE_STYLE_DATA {
+    COLOR4D color = {1.0, 1.0, 1.0, 1.0}; // 颜色 (RGBA)
+    REAL width = 1.0;                     // 线宽 (单位通常是像素或逻辑单位)
+    LINE_STYLE style = LINE_STYLE::Solid;   // 线型
+    LINE_CAP cap = LINE_CAP::Round;         // 端点样式
+};
+
+} // namespace eda::graphics
+
+#endif // ITEM_STYLE_H

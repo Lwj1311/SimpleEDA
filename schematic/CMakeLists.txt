@@ -34,11 +34,22 @@ set( ACTIONS_SRC
         draw_actions.cpp
 )
 
+set( ITEMS_SRC
+        items/line_view_item.cpp
+        items/wire_view_item.cpp
+        items/symbol_view_item.cpp
+        items/pin_view_item.cpp
+        items/text_view_item.cpp
+        items/arc_view_item.cpp
+        items/view_item.cpp
+)
+
 
 add_executable(SimpleEDA
                     ${VIEW_MANAGER_SRC}
                     ${QRC_SRC}
                     ${ACTIONS_SRC}
+                    ${ITEMS_SRC}
                     mainwindow.h
                     mainwindow.cpp
                     main.cpp

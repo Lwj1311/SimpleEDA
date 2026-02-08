@@ -91,12 +91,11 @@ void RENDERER::add_line(const POINT2D& start, const POINT2D& end, const QColor& 
 {
     LOG_INFO("Adding line to RENDERER");
     LOG_INFO(QString("Line start: (%1, %2), end: (%3, %4), color: %5, width: %6").arg(start.x()).arg(start.y()).arg(end.x()).arg(end.y()).arg(color.name()).arg(width).toStdString());
-    Line line;
-    line.start = start;
-    line.end = end;
-    line.color = color;
-    line.width = width;
-    m_lines.push_back(line);
+    eda::graphics::LINE_VIEW_ITEM line_item;
+    line_item.setLineEndpoints(start, end);
+    line_item.setStrokeColor(color.rgba());
+    line_item.setLineWidth(width);
+    m_lines.push_back(line_item);
     LOG_INFO(QString("Number of lines in RENDERER: %1").arg(m_lines.size()).toStdString());
 }
 
@@ -108,8 +107,8 @@ void RENDERER::draw_all_lines()
         return;
     }
     LOG_INFO(QString("Number of lines to draw: %1").arg(m_lines.size()).toStdString());
-    for (const Line& line : m_lines) {
-        draw_line(line.start, line.end, line.color, line.width);
+    for (const eda::graphics::LINE_VIEW_ITEM& line_item : m_lines) {
+        line_item.draw(*this);
     }
     LOG_INFO("Finished drawing all lines in RENDERER");
 }
@@ -160,6 +159,69 @@ void RENDERER::draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, cons
     // Draw line using internal units
     draw_line(start_internal, end_internal, color, width);
     LOG_INFO("Finished drawing line in millimeters");
+}
+
+// Draw line with style
+void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::graphics::LINE_STYLE_DATA& style)
+{
+    LOG_INFO("Drawing line with style in RENDERER");
+    if (!is_initialized()) {
+        LOG_INFO("RENDERER not initialized, skipping draw_line");
+        return;
+    }
+
+    // Set line width
+    glLineWidth(style.width);
+    LOG_INFO(QString("Set line width to: %1").arg(style.width).toStdString());
+
+    // Set color
+    glColor4f(style.color(0), style.color(1), style.color(2), style.color(3));
+    LOG_INFO(QString("Set line color to: (%1, %2, %3, %4)").arg(style.color(0)).arg(style.color(1)).arg(style.color(2)).arg(style.color(3)).toStdString());
+
+    // Line cap style is not supported in basic OpenGL line drawing
+    // This would require more advanced shader-based implementation
+    LOG_INFO(QString("Line cap style: %1").arg(static_cast<int>(style.cap)).toStdString());
+
+    // Set line style (stipple pattern for dashed/dotted lines)
+    switch (style.style) {
+    case eda::graphics::LINE_STYLE::Solid:
+        glDisable(GL_LINE_STIPPLE);
+        LOG_INFO("Set line style to: Solid");
+        break;
+    case eda::graphics::LINE_STYLE::Dashed:
+        glEnable(GL_LINE_STIPPLE);
+        glLineStipple(1, 0x00FF); // Dashed pattern
+        LOG_INFO("Set line style to: Dashed");
+        break;
+    case eda::graphics::LINE_STYLE::Dotted:
+        glEnable(GL_LINE_STIPPLE);
+        glLineStipple(1, 0x0101); // Dotted pattern
+        LOG_INFO("Set line style to: Dotted");
+        break;
+    default:
+        glDisable(GL_LINE_STIPPLE);
+        LOG_INFO("Set line style to: Solid (default)");
+        break;
+    }
+
+    // Convert internal units to physical units (mm) for rendering
+    // This ensures compatibility with the orthographic projection setup
+    double start_x_mm = Units::internal_to_mm(start.x());
+    double start_y_mm = Units::internal_to_mm(start.y());
+    double end_x_mm = Units::internal_to_mm(end.x());
+    double end_y_mm = Units::internal_to_mm(end.y());
+
+    // Draw line using physical units (OpenGL will handle transformation via matrices)
+    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x_mm).arg(start_y_mm).arg(end_x_mm).arg(end_y_mm).toStdString());
+    glBegin(GL_LINES);
+    glVertex2d(start_x_mm, start_y_mm);
+    glVertex2d(end_x_mm, end_y_mm);
+    glEnd();
+
+    // Reset line properties
+    glLineWidth(1.0f);
+    glDisable(GL_LINE_STIPPLE);
+    LOG_INFO("Finished drawing line with style in RENDERER");
 }
 
 void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill)

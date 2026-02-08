@@ -35,7 +35,7 @@ POINT2D PIN_VIEW_ITEM::getBoundingBoxMax() const {
     return POINT2D(m_position.x() + halfSize, m_position.y() + halfSize);
 }
 
-void PIN_VIEW_ITEM::draw() const {
+void PIN_VIEW_ITEM::draw(RENDERER& renderer) const {
     // 根据引脚形状绘制
     switch (m_pinShape) {
         case PinShape::CIRCLE:

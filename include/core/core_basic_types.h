@@ -51,6 +51,9 @@ using POINT3D = Eigen::Vector3<REAL>;
 using VECTOR3D = Eigen::Vector3<REAL>;
 using TRANSFORM3D = Eigen::Transform<REAL, 3, Eigen::Affine>;
 
+// 颜色类型（全大写别名）
+using COLOR4D = Eigen::Vector4<REAL>;  // RGBA颜色
+
 // 矩阵类型（全大写别名）
 using MATRIX2D = Eigen::Matrix<REAL, 2, 2>;  // 2x2矩阵
 using MATRIX3D = Eigen::Matrix<REAL, 3, 3>;  // 3x3矩阵

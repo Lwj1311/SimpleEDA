@@ -95,18 +95,18 @@ POINT2D SYMBOL_VIEW_ITEM::getBoundingBoxMax() const {
     return maxPoint;
 }
 
-void SYMBOL_VIEW_ITEM::draw() const {
+void SYMBOL_VIEW_ITEM::draw(RENDERER& renderer) const {
     // 绘制所有子项
     for (const auto& child : m_children) {
         if (child) {
-            child->draw();
+            child->draw(renderer);
         }
     }
     
     // 绘制所有引脚
     for (const auto& pin : m_pins) {
         if (pin) {
-            pin->draw();
+            pin->draw(renderer);
         }
     }
 }

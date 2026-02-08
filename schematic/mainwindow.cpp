@@ -31,6 +31,7 @@
 #include "view/renderer.h"
 #include "view/units.h"
 #include "include/core/core_basic_types.h"
+#include "include/items/line_view_item.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
 
@@ -286,21 +287,37 @@ void MainWindow::on_action_draw_line_triggered()
         RENDERER* renderer = m_context->get_renderer();
         if (renderer) {
             LOG_INFO("Renderer is valid, adding line");
+            
+            // Test LINE_VIEW_ITEM functionality
+            // Create a LINE_VIEW_ITEM object
+            eda::graphics::LINE_VIEW_ITEM lineItem;
+            
             // Define line points in physical units (mm) and convert to internal units
             // 1mm = 1,000,000 internal units
             POINT2D start(Units::mm_to_internal(0.0), Units::mm_to_internal(0.0));
             POINT2D end(Units::mm_to_internal(1.0), Units::mm_to_internal(1.0));
             
-            // Add line to renderer
-            renderer->add_line(start, end, Qt::red, 2.0f);
-            LOG_INFO("Line added");
+            // Set line endpoints
+            lineItem.setLineEndpoints(start, end);
+            
+            // Set line properties
+            lineItem.setLineWidth(2.0);
+            lineItem.setStrokeColor(0xFF0000); // Red color
+            
+            // Use LINE_VIEW_ITEM properties with renderer->add_line()
+            // This ensures the line is added to the render queue and will be drawn in render_all()
+            QColor color = Qt::red;
+            float width = lineItem.getLineWidth();
+            renderer->add_line(lineItem.getStartPoint(), lineItem.getEndPoint(), color, width);
+            LOG_INFO("Line added to render queue via LINE_VIEW_ITEM properties");
             
             // Update canvas to show the line
             CANVAS_SHOW* canvas = m_context->get_canvas();
             if (canvas) {
                 canvas->update();
-                LOG_INFO("Canvas updated");
             }
+            
+            LOG_INFO("LINE_VIEW_ITEM test completed");
         } else {
             LOG_INFO("Renderer is null");
         }

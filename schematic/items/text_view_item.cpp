@@ -70,7 +70,7 @@ POINT2D TEXT_VIEW_ITEM::getBoundingBoxMax() const {
     return POINT2D(maxX, maxY);
 }
 
-void TEXT_VIEW_ITEM::draw() const {
+void TEXT_VIEW_ITEM::draw(RENDERER& renderer) const {
     // 绘制文本
     // 此处为占位符，实际实现需要依赖渲染系统
 }

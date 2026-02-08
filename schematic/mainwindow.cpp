@@ -17,6 +17,8 @@
  #include <QAction>
 #include <QWidget>
 #include <QDebug>
+#include <QColor>
+#include <QMessageBox>
 #include "mainwindow.h"
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
@@ -26,6 +28,8 @@
 #include "schematic_context.h"
 #include "draw_actions.h"
 #include "view/canvas.h"
+#include "view/renderer.h"
+#include "include/core/core_basic_types.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
 
@@ -33,7 +37,6 @@
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
     , m_context(new SCHEMATIC_CONTEXT(this))
-    , m_draw_actions(new DRAW_ACTIONS(this))
 {
     init_ui();
 }
@@ -41,7 +44,6 @@ MainWindow::MainWindow(QWidget* parent)
 MainWindow::~MainWindow()
 {
     delete m_context;
-    delete m_draw_actions;
 }
 
 void MainWindow::init_ui()
@@ -177,11 +179,16 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("Draw"));
     DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+    LOG_INFO("draw_actions instance created");
 
     // Draw line action
     QAction* action_draw_line = draw_actions->get_action_draw_line();
-    connect(action_draw_line, &QAction::triggered, this, &MainWindow::on_action_draw_line_triggered);
-    panel->addLargeAction(action_draw_line);
+    LOG_INFO("action_draw_line obtained");
+    if (action_draw_line) {
+        connect(action_draw_line, &QAction::triggered, this, &MainWindow::on_action_draw_line_triggered);
+        LOG_INFO("Connected action_draw_line to on_action_draw_line_triggered");
+        panel->addLargeAction(action_draw_line);
+    }
 
     // Draw circle action
     QAction* action_draw_circle = draw_actions->get_action_draw_circle();
@@ -271,7 +278,33 @@ void MainWindow::on_action_center_view_triggered()
 void MainWindow::on_action_draw_line_triggered()
 {
     LOG_INFO("Draw line action triggered");
-    // TODO: Implement draw line functionality
+    
+    // Get renderer from schematic context
+    if (m_context) {
+        LOG_INFO("m_context is valid");
+        RENDERER* renderer = m_context->get_renderer();
+        if (renderer) {
+            LOG_INFO("Renderer is valid, adding line");
+            // Define line points in world coordinates - 使用较小的值，确保在正交投影范围内
+            POINT2D start(0, 0);
+            POINT2D end(1.0, 1.0);
+            
+            // Add line to renderer
+            renderer->add_line(start, end, Qt::red, 2.0f);
+            LOG_INFO("Line added");
+            
+            // Update canvas to show the line
+            CANVAS_SHOW* canvas = m_context->get_canvas();
+            if (canvas) {
+                canvas->update();
+                LOG_INFO("Canvas updated");
+            }
+        } else {
+            LOG_INFO("Renderer is null");
+        }
+    } else {
+        LOG_INFO("m_context is null");
+    }
 }
 
 void MainWindow::on_action_draw_circle_triggered()

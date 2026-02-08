@@ -18,12 +18,10 @@ cmake_minimum_required(VERSION 3.16)
 
 
 set( VIEW_MANAGER_SRC
-        ../view/canvas.h
         ../view/canvas.cpp
-        ../view/schematic_grid.h
         ../view/schematic_grid.cpp
-        ../view/view_manager.h
         ../view/view_manager.cpp
+        ../view/renderer.cpp
         schematic_context.cpp
 
 )

@@ -67,8 +67,6 @@ private Q_SLOTS:
 private:
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
-    // Draw actions
-    DRAW_ACTIONS* m_draw_actions;
 
 };
 

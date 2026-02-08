@@ -16,10 +16,12 @@
 #include "schematic_context.h"
 #include "view/canvas.h"
 #include "view/view_manager.h"
+#include "view/renderer.h"
 
 SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
     : m_canvas(nullptr)
     , m_view_manager(new VIEW_MANAGER())
+    , m_renderer(new RENDERER())
 {
     if (parent) {
         create_canvas(parent);
@@ -29,6 +31,7 @@ SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
 SCHEMATIC_CONTEXT::~SCHEMATIC_CONTEXT()
 {
     delete m_view_manager;
+    delete m_renderer;
     // Don't delete m_canvas here because it's parented to the main window
 }
 
@@ -141,6 +144,11 @@ VIEW_MANAGER* SCHEMATIC_CONTEXT::get_view_manager() const
     return m_view_manager;
 }
 
+RENDERER* SCHEMATIC_CONTEXT::get_renderer() const
+{
+    return m_renderer;
+}
+
 // Get view parameters
 double SCHEMATIC_CONTEXT::get_scale() const
 {
@@ -163,5 +171,14 @@ void SCHEMATIC_CONTEXT::set_view_parameters_to_canvas()
 {
     if (m_canvas && m_view_manager) {
         m_canvas->set_view_parameters(m_view_manager->get_scale(), m_view_manager->get_offset());
+    }
+}
+
+// Render all elements
+void SCHEMATIC_CONTEXT::render_all()
+{
+    if (m_renderer) {
+        // Draw all lines
+        m_renderer->draw_all_lines();
     }
 }

@@ -21,6 +21,7 @@
 class QWidget;
 class CANVAS_SHOW;
 class VIEW_MANAGER;
+class RENDERER;
 
 class SCHEMATIC_CONTEXT
 {
@@ -52,12 +53,18 @@ public:
     // Get view manager
     VIEW_MANAGER* get_view_manager() const;
 
+    // Get renderer
+    RENDERER* get_renderer() const;
+
     // Get view parameters
     double get_scale() const;
     POINT2D get_offset() const;
 
     // Set view parameters to canvas
     void set_view_parameters_to_canvas();
+
+    // Render all elements
+    void render_all();
 
 private:
     // Create and initialize canvas
@@ -69,6 +76,9 @@ private:
 
     // View manager for handling pan/zoom
     VIEW_MANAGER* m_view_manager;
+
+    // Renderer for drawing operations
+    RENDERER* m_renderer;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

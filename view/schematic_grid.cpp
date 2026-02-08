@@ -59,13 +59,13 @@ void SCHEMATIC_GRID::draw() const
     // 计算网格大小
     double grid_size = calculate_grid_size();
     
-    // 计算可见范围
-    float view_size = calculate_view_size();
+    // 计算可见范围 - 使用足够大的固定大小，确保在任何窗口大小下都能覆盖整个画布
+    float view_size = 100.0f; // 足够大的固定大小，确保覆盖整个画布
     float half_view_size = view_size / 2.0f;
     
     // 计算网格原点，确保网格点对齐
-    float origin_x = fmod(m_offset.x(), grid_size);
-    float origin_y = fmod(m_offset.y(), grid_size);
+    float origin_x = 0.0f;
+    float origin_y = 0.0f;
     
     // 绘制精细网格点
     glBegin(GL_POINTS);
@@ -124,11 +124,11 @@ double SCHEMATIC_GRID::calculate_grid_size() const
     }
     
     // Fallback to default values if config not available
-    double grid_size_mm = 0.1;  // 默认0.1mm
+    double grid_size_mm = 0.5;  // 默认0.5mm，与RENDER_CONFIG中的grid_size_default一致
     if (m_scale > 2.0) {
-        grid_size_mm = 0.05;  // 放大时0.05mm
+        grid_size_mm = 0.1;  // 放大时0.1mm
     } else if (m_scale < 0.5) {
-        grid_size_mm = 0.2;  // 缩小时0.2mm
+        grid_size_mm = 1.0;  // 缩小时1.0mm
     }
     // 将毫米转换为相对单位（假设1单位=1mm）
     return grid_size_mm;

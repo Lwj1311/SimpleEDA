@@ -16,6 +16,8 @@
 #include "canvas.h"
 #include "schematic_grid.h"
 #include "../schematic/schematic_context.h"
+#include "renderer.h"
+#include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
 
@@ -48,56 +50,110 @@ void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
 
 void CANVAS_SHOW::initializeGL()
 {
+    LOG_INFO("Initializing OpenGL in CANVAS_SHOW");
     initializeOpenGLFunctions();
+    LOG_INFO("OpenGL functions initialized successfully in CANVAS_SHOW");
     // Set modern light gray background for better visual appeal
     glClearColor(0.92f, 0.94f, 0.96f, 1.0f);
+    LOG_INFO("Set OpenGL clear color to light gray");
+    
+    // Get Context 里的 renderer 并初始化
+    if(m_context && m_context->get_renderer()) {
+        LOG_INFO("Initializing renderer from context");
+        m_context->get_renderer()->initialize();
+        LOG_INFO("Renderer initialized successfully");
+    }
     
     // Check for OpenGL errors
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
-        qDebug() << "OpenGL error in initializeGL:" << err;
+        LOG_ERROR(QString("OpenGL error in initializeGL: %1").arg(err).toStdString());
+    } else {
+        LOG_INFO("No OpenGL errors in initializeGL");
     }
+    LOG_INFO("Finished initializing OpenGL in CANVAS_SHOW");
 }
+
+
 
 void CANVAS_SHOW::paintGL()
 {
+    LOG_INFO("Starting paintGL in CANVAS_SHOW");
+    // 1. 清屏
+    glClearColor(0.98f, 0.96f, 0.90f, 1.0f); // 浅暖色背景
     glClear(GL_COLOR_BUFFER_BIT);
+    LOG_INFO("Cleared OpenGL color buffer with light warm background");
     
     // Check for OpenGL errors
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
-        qDebug() << "OpenGL error after clear:" << err;
+        LOG_ERROR(QString("OpenGL error after clear: %1").arg(err).toStdString());
+    } else {
+        LOG_INFO("No OpenGL errors after clear");
     }
     
-    // Set up modelview matrix for transformations
+    // 保存当前 OpenGL 状态
+    glPushMatrix();
+    LOG_INFO("Pushed current OpenGL matrix");
+    
+    // 设置模型视图矩阵
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
+    LOG_INFO("Set up modelview matrix with identity");
     
-    // Apply scaling and offset
-    glTranslatef(m_offset.x(), m_offset.y(), 0.0f);
-    glScalef(m_scale, m_scale, 1.0f);
+    // 应用缩放和偏移
+    glTranslatef(static_cast<float>(m_offset.x()), static_cast<float>(m_offset.y()), 0.0f);
+    glScalef(static_cast<float>(m_scale), static_cast<float>(m_scale), 1.0f);
+    LOG_INFO(QString("Applied transformation: translate (%1, %2), scale (%3, %3)").arg(m_offset.x()).arg(m_offset.y()).arg(m_scale).toStdString());
     
     // Check for OpenGL errors
     err = glGetError();
     if (err != GL_NO_ERROR) {
-        qDebug() << "OpenGL error after matrix setup:" << err;
+        LOG_ERROR(QString("OpenGL error after matrix setup: %1").arg(err).toStdString());
+    } else {
+        LOG_INFO("No OpenGL errors after matrix setup");
     }
     
-    // Update grid properties and draw
+    // 绘制网格
     if (m_grid) {
-        qDebug() << "Drawing grid...";
+        LOG_INFO("Drawing grid...");
         m_grid->set_scale(m_scale);
         m_grid->set_offset(m_offset);
         m_grid->draw();
+        LOG_INFO("Grid drawn");
         
         // Check for OpenGL errors
         err = glGetError();
         if (err != GL_NO_ERROR) {
-            qDebug() << "OpenGL error after grid draw:" << err;
+            LOG_ERROR(QString("OpenGL error after grid draw: %1").arg(err).toStdString());
+        } else {
+            LOG_INFO("No OpenGL errors after grid draw");
         }
+    } else {
+        LOG_INFO("No grid to draw");
     }
     
-    // TODO: Add EDA drawing code here
+    // 2. 核心：让 Context 调用逻辑绘制
+    if(m_context) {
+        LOG_INFO("Schematic context is valid, calling render_all()");
+        m_context->render_all();
+        LOG_INFO("render_all() completed");
+    } else {
+        LOG_INFO("Schematic context is null");
+    }
+    
+    // 恢复之前的 OpenGL 状态
+    glPopMatrix();
+    LOG_INFO("Popped OpenGL matrix");
+    
+    // Check for OpenGL errors
+    err = glGetError();
+    if (err != GL_NO_ERROR) {
+        LOG_ERROR(QString("OpenGL error after drawing: %1").arg(err).toStdString());
+    } else {
+        LOG_INFO("No OpenGL errors after drawing");
+    }
+    LOG_INFO("Finished paintGL in CANVAS_SHOW");
 }
 
 void CANVAS_SHOW::resizeGL(int w, int h)
@@ -109,7 +165,7 @@ void CANVAS_SHOW::resizeGL(int w, int h)
     
     // Set up orthographic projection with appropriate scale
     float aspect_ratio = static_cast<float>(w) / static_cast<float>(h);
-    const float base_size = 1.0f; // 基础大小为1单位
+    const float base_size = 5.0f; // 增加基础大小，使线段显示更加合理
     
     if (aspect_ratio > 1.0f) {
         glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
@@ -132,7 +188,8 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
     if (m_is_panning && m_context) {
         QPoint delta = event->pos() - m_last_mouse_pos;
         // 调整平移因子，使鼠标移动和视图平移更加匹配
-        m_context->pan(POINT2D(delta.x() * 0.002 / m_scale, -delta.y() * 0.002 / m_scale));
+        // 使用固定的平移因子，确保在不同缩放级别下平移速度一致
+        m_context->pan(POINT2D(delta.x() * 0.005, -delta.y() * 0.005));
         m_last_mouse_pos = event->pos();
     }
 }

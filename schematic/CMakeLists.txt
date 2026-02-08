@@ -24,6 +24,7 @@ set( VIEW_MANAGER_SRC
         ../view/schematic_grid.cpp
         ../view/view_manager.h
         ../view/view_manager.cpp
+        schematic_context.cpp
 
 )
 
@@ -31,11 +32,15 @@ set( QRC_SRC
     ../resource/resource.qrc
 )
 
+set( ACTIONS_SRC
+        draw_actions.cpp
+)
+
+
 add_executable(SimpleEDA
                     ${VIEW_MANAGER_SRC}
                     ${QRC_SRC}
-                    schematic_context.h
-                    schematic_context.cpp
+                    ${ACTIONS_SRC}
                     mainwindow.h
                     mainwindow.cpp
                     main.cpp

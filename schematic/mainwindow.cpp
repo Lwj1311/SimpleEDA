@@ -24,6 +24,7 @@
 #include "actions/actions_manager.h"
 #include "log/log_manager.h"
 #include "schematic_context.h"
+#include "draw_actions.h"
 #include "view/canvas.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
@@ -32,6 +33,7 @@
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
     , m_context(new SCHEMATIC_CONTEXT(this))
+    , m_draw_actions(new DRAW_ACTIONS(this))
 {
     init_ui();
 }
@@ -39,6 +41,7 @@ MainWindow::MainWindow(QWidget* parent)
 MainWindow::~MainWindow()
 {
     delete m_context;
+    delete m_draw_actions;
 }
 
 void MainWindow::init_ui()
@@ -80,6 +83,11 @@ void MainWindow::create_ribbon_tabs()
     SARibbonCategory* category_view = ribbon->addCategoryPage(tr("&View"));
     category_view->setObjectName("categoryView");
     create_view_panel(category_view);
+
+    // Create Draw tab
+    SARibbonCategory* category_draw = ribbon->addCategoryPage(tr("&Draw"));
+    category_draw->setObjectName("categoryDraw");
+    create_draw_panel(category_draw);
 }
 
 void MainWindow::create_ribbon_applicationButton()
@@ -165,6 +173,37 @@ void MainWindow::create_view_panel(SARibbonCategory* category)
     panel->addLargeAction(action_center_view);
 }
 
+void MainWindow::create_draw_panel(SARibbonCategory* category)
+{
+    SARibbonPanel* panel = category->addPanel(tr("Draw"));
+    DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+
+    // Draw line action
+    QAction* action_draw_line = draw_actions->get_action_draw_line();
+    connect(action_draw_line, &QAction::triggered, this, &MainWindow::on_action_draw_line_triggered);
+    panel->addLargeAction(action_draw_line);
+
+    // Draw circle action
+    QAction* action_draw_circle = draw_actions->get_action_draw_circle();
+    connect(action_draw_circle, &QAction::triggered, this, &MainWindow::on_action_draw_circle_triggered);
+    panel->addLargeAction(action_draw_circle);
+
+    // Draw arc action
+    QAction* action_draw_arc = draw_actions->get_action_draw_arc();
+    connect(action_draw_arc, &QAction::triggered, this, &MainWindow::on_action_draw_arc_triggered);
+    panel->addLargeAction(action_draw_arc);
+
+    // Draw polyline action
+    QAction* action_draw_polyline = draw_actions->get_action_draw_polyline();
+    connect(action_draw_polyline, &QAction::triggered, this, &MainWindow::on_action_draw_polyline_triggered);
+    panel->addLargeAction(action_draw_polyline);
+
+    // Draw spline action
+    QAction* action_draw_spline = draw_actions->get_action_draw_spline();
+    connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
+    panel->addLargeAction(action_draw_spline);
+}
+
 
 
 // ========== File Panel Slots ==========
@@ -225,5 +264,37 @@ void MainWindow::on_action_center_view_triggered()
     if (m_context) {
         m_context->reset_view();
     }
+}
+
+// ========== Draw Panel Slots ==========
+
+void MainWindow::on_action_draw_line_triggered()
+{
+    LOG_INFO("Draw line action triggered");
+    // TODO: Implement draw line functionality
+}
+
+void MainWindow::on_action_draw_circle_triggered()
+{
+    LOG_INFO("Draw circle action triggered");
+    // TODO: Implement draw circle functionality
+}
+
+void MainWindow::on_action_draw_arc_triggered()
+{
+    LOG_INFO("Draw arc action triggered");
+    // TODO: Implement draw arc functionality
+}
+
+void MainWindow::on_action_draw_polyline_triggered()
+{
+    LOG_INFO("Draw polyline action triggered");
+    // TODO: Implement draw polyline functionality
+}
+
+void MainWindow::on_action_draw_spline_triggered()
+{
+    LOG_INFO("Draw spline action triggered");
+    // TODO: Implement draw spline functionality
 }
 

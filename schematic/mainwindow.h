@@ -21,6 +21,7 @@
 #include "SARibbonMainWindow.h"
 
 class SCHEMATIC_CONTEXT;
+class DRAW_ACTIONS;
 // class QAction;
 
 class MainWindow : public SARibbonMainWindow
@@ -36,6 +37,7 @@ private:
     void create_file_panel(SARibbonCategory* category);
     void create_edit_panel(SARibbonCategory* category);
     void create_view_panel(SARibbonCategory* category);
+    void create_draw_panel(SARibbonCategory* category);
     void create_ribbon_applicationButton();
     
     
@@ -54,10 +56,19 @@ private Q_SLOTS:
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
+    
+    // Slots for Draw panel actions
+    void on_action_draw_line_triggered();
+    void on_action_draw_circle_triggered();
+    void on_action_draw_arc_triggered();
+    void on_action_draw_polyline_triggered();
+    void on_action_draw_spline_triggered();
 
 private:
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
+    // Draw actions
+    DRAW_ACTIONS* m_draw_actions;
 
 };
 

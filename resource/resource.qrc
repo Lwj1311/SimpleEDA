@@ -28,5 +28,12 @@
         <file>icon/zoom_in.svg</file>
         <file>icon/zoom_out.svg</file>
         <file>icon/center_view.svg</file>
+        
+        <!-- Icons for Draw operations -->
+        <file>icon/line.svg</file>
+        <file>icon/circle.svg</file>
+        <file>icon/arc.svg</file>
+        <file>icon/polyline.svg</file>
+        <file>icon/spline.svg</file>
     </qresource>
 </RCC>

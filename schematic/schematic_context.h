@@ -25,6 +25,10 @@ class VIEW_MANAGER;
 }
 using eda::graphics::VIEW_MANAGER;
 class RENDERER;
+namespace eda::core {
+class SCHEMATIC_SCENE;
+}
+using eda::core::SCHEMATIC_SCENE;
 
 class SCHEMATIC_CONTEXT
 {
@@ -59,6 +63,9 @@ public:
     // Get renderer
     RENDERER* get_renderer() const;
 
+    // Get scene
+    SCHEMATIC_SCENE* get_scene() const;
+
     // Get view parameters
     double get_scale() const;
     POINT2D get_offset() const;
@@ -68,6 +75,9 @@ public:
 
     // Render all elements
     void render_all();
+
+    // Get current viewport in world coordinates
+    RECT_BOX get_current_viewport_world() const;
 
 private:
     // Create and initialize canvas
@@ -82,6 +92,9 @@ private:
 
     // Renderer for drawing operations
     RENDERER* m_renderer;
+
+    // Scene manager for handling graphics items
+    SCHEMATIC_SCENE* m_scene;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

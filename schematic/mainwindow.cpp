@@ -39,12 +39,14 @@
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
     , m_context(new SCHEMATIC_CONTEXT(this))
+    , m_test_line_item(nullptr)
 {
     init_ui();
 }
 
 MainWindow::~MainWindow()
 {
+    delete m_test_line_item;
     delete m_context;
 }
 
@@ -289,8 +291,10 @@ void MainWindow::on_action_draw_line_triggered()
             LOG_INFO("Renderer is valid, adding line");
             
             // Test LINE_VIEW_ITEM functionality
-            // Create a LINE_VIEW_ITEM object
-            eda::graphics::LINE_VIEW_ITEM lineItem;
+            // Create a LINE_VIEW_ITEM object if it doesn't exist
+            if (!m_test_line_item) {
+                m_test_line_item = new eda::graphics::LINE_VIEW_ITEM();
+            }
             
             // Define line points in physical units (mm) and convert to internal units
             // 1mm = 1,000,000 internal units
@@ -298,18 +302,21 @@ void MainWindow::on_action_draw_line_triggered()
             POINT2D end(Units::mm_to_internal(1.0), Units::mm_to_internal(1.0));
             
             // Set line endpoints
-            lineItem.setLineEndpoints(start, end);
+            m_test_line_item->setLineEndpoints(start, end);
             
             // Set line properties
-            lineItem.setLineWidth(2.0);
-            lineItem.setStrokeColor(0xFF0000); // Red color
+            m_test_line_item->setLineWidth(2.0);
+            m_test_line_item->setStrokeColor(0xFF0000FF); // Red color with full opacity
             
-            // Use LINE_VIEW_ITEM properties with renderer->add_line()
-            // This ensures the line is added to the render queue and will be drawn in render_all()
-            QColor color = Qt::red;
-            float width = lineItem.getLineWidth();
-            renderer->add_line(lineItem.getStartPoint(), lineItem.getEndPoint(), color, width);
-            LOG_INFO("Line added to render queue via LINE_VIEW_ITEM properties");
+            // Use LINE_VIEW_ITEM with scene->insert_item()
+            // This ensures the line is added to the scene and will be drawn in render_all()
+            SCHEMATIC_SCENE* scene = m_context->get_scene();
+            if (scene) {
+                scene->insert_item(m_test_line_item);
+                LOG_INFO("Line added to scene via LINE_VIEW_ITEM");
+            } else {
+                LOG_INFO("Scene is null");
+            }
             
             // Update canvas to show the line
             CANVAS_SHOW* canvas = m_context->get_canvas();

@@ -28,7 +28,7 @@ public:
     // 返回从 世界坐标 到 屏幕坐标 的变换矩阵
     MATRIX3D get_view_matrix() const {
         // 变换顺序：1. 缩放 -> 2. 平移 (Eigen 的乘法顺序是从右往左应用)
-        Eigen::Transform<REAL, 2, Eigen::Affine> t;
+        TRANSFORM2D t;
         t = Eigen::Translation<REAL, 2>(m_offset) * Eigen::Scaling(m_scale);
         return t.matrix();
     }

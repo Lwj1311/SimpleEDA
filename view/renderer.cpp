@@ -97,6 +97,9 @@ void RENDERER::begin_frame(const MATRIX3D& view_matrix)
     
     m_current_matrix = view_matrix;
     
+    // Save current OpenGL state
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    
     // Set up projection matrix
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -118,6 +121,7 @@ void RENDERER::begin_frame(const MATRIX3D& view_matrix)
     
     // Set up modelview matrix
     glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
     
     // 将 Eigen 的 3x3 矩阵转换为 OpenGL 的 4x4 矩阵
     // Eigen 的矩阵默认就是列优先存储，可以直接用 .data()
@@ -130,35 +134,42 @@ void RENDERER::begin_frame(const MATRIX3D& view_matrix)
     
     glLoadMatrixd(m44);
     
+    // Enable necessary OpenGL states
+    glEnable(GL_BLEND);
+    glEnable(GL_LINE_SMOOTH);
+    glEnable(GL_POINT_SMOOTH);
+    
     LOG_INFO("Frame setup completed with matrix transformations");
 }
 
 
 
-void RENDERER::add_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width)
+void RENDERER::render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& viewport)
 {
-    LOG_INFO("Adding line to RENDERER");
-    LOG_INFO(QString("Line start: (%1, %2), end: (%3, %4), color: %5, width: %6").arg(start.x()).arg(start.y()).arg(end.x()).arg(end.y()).arg(color.name()).arg(width).toStdString());
-    eda::graphics::LINE_VIEW_ITEM line_item;
-    line_item.setLineEndpoints(start, end);
-    line_item.setStrokeColor(color.rgba());
-    line_item.setLineWidth(width);
-    m_lines.push_back(line_item);
-    LOG_INFO(QString("Number of lines in RENDERER: %1").arg(m_lines.size()).toStdString());
-}
-
-void RENDERER::draw_all_lines()
-{
-    LOG_INFO("Drawing all lines in RENDERER");
+    LOG_INFO("Rendering scene with viewport culling");
     if (!is_initialized()) {
-        LOG_INFO("RENDERER not initialized, skipping draw_all_lines");
+        LOG_INFO("RENDERER not initialized, skipping render_scene");
         return;
     }
-    LOG_INFO(QString("Number of lines to draw: %1").arg(m_lines.size()).toStdString());
-    for (const eda::graphics::LINE_VIEW_ITEM& line_item : m_lines) {
-        line_item.draw(*this);
+    
+    if (!scene) {
+        LOG_INFO("Scene is null, skipping render_scene");
+        return;
     }
-    LOG_INFO("Finished drawing all lines in RENDERER");
+
+    // 1. 空间查询：只获取当前视口（viewport）内的图元
+    std::vector<eda::graphics::VIEW_ITEM*> visible_items;
+    scene->query_visible_items(viewport, visible_items);
+
+    LOG_INFO(QString("Number of visible items: %1").arg(visible_items.size()).toStdString());
+
+    // 2. 遍历并渲染
+    for (auto* item : visible_items) {
+        // 调用 VIEW_ITEM 的 draw 方法进行渲染
+        item->draw(*this);
+    }
+    
+    LOG_INFO("Finished rendering scene");
 }
 
 void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width)
@@ -214,6 +225,9 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
         return;
     }
 
+    // Save current OpenGL state
+    glPushAttrib(GL_LIGHTING_BIT | GL_LINE_BIT | GL_COLOR_BUFFER_BIT);
+
     // Set line width
     glLineWidth(style.width);
     LOG_INFO(QString("Set line width to: %1").arg(style.width).toStdString());
@@ -264,6 +278,10 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
     // Reset line properties
     glLineWidth(1.0f);
     glDisable(GL_LINE_STIPPLE);
+    
+    // Restore OpenGL state
+    glPopAttrib();
+    
     LOG_INFO("Finished drawing line with style in RENDERER");
 }
 

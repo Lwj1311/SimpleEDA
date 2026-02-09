@@ -23,6 +23,10 @@
 class SCHEMATIC_CONTEXT;
 class DRAW_ACTIONS;
 // class QAction;
+namespace eda::graphics {
+class LINE_VIEW_ITEM;
+}
+using eda::graphics::LINE_VIEW_ITEM;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -67,6 +71,9 @@ private Q_SLOTS:
 private:
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
+
+    // Test line item
+    LINE_VIEW_ITEM* m_test_line_item;
 
 };
 

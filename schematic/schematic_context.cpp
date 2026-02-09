@@ -17,6 +17,8 @@
 #include "view/canvas.h"
 #include "view/view_manager.h"
 #include "view/renderer.h"
+#include "view/schematic_scene.h"
+#include "view/units.h"
 
 // Include OpenGL headers for rendering
 #ifdef _WIN32
@@ -29,6 +31,7 @@ SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
     : m_canvas(nullptr)
     , m_view_manager(new eda::graphics::VIEW_MANAGER())
     , m_renderer(new RENDERER())
+    , m_scene(new eda::core::SCHEMATIC_SCENE())
 {
     if (parent) {
         create_canvas(parent);
@@ -39,6 +42,7 @@ SCHEMATIC_CONTEXT::~SCHEMATIC_CONTEXT()
 {
     delete m_view_manager;
     delete m_renderer;
+    delete m_scene;
     // Don't delete m_canvas here because it's parented to the main window
 }
 
@@ -156,6 +160,42 @@ RENDERER* SCHEMATIC_CONTEXT::get_renderer() const
     return m_renderer;
 }
 
+// Get scene
+SCHEMATIC_SCENE* SCHEMATIC_CONTEXT::get_scene() const
+{
+    return m_scene;
+}
+
+// Get current viewport in world coordinates
+RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
+{
+    if (!m_canvas || !m_view_manager) {
+        return RECT_BOX(); // 返回空
+    }
+
+    // 1. 获取屏幕的两个对角点 (屏幕空间坐标)
+    POINT2D screen_min(0, 0);
+    POINT2D screen_max(m_canvas->width(), m_canvas->height());
+
+    // 2. 转换为世界坐标
+    POINT2D world_min = m_view_manager->screen_to_world(screen_min);
+    POINT2D world_max = m_view_manager->screen_to_world(screen_max);
+
+    // 3. 将世界坐标转换为内部单位
+    // 注意：这里假设世界坐标的单位是毫米
+    POINT2D internal_min(Units::mm_to_internal(world_min.x()), Units::mm_to_internal(world_min.y()));
+    POINT2D internal_max(Units::mm_to_internal(world_max.x()), Units::mm_to_internal(world_max.y()));
+
+    // 4. 构造 RECT_BOX
+    // 注意：如果坐标系有翻转（如 Y 轴向上），internal_min 的 y 可能会大于 internal_max 的 y
+    // Eigen::AlignedBox 会自动处理 min/max 的顺序
+    RECT_BOX viewport;
+    viewport.extend(internal_min);
+    viewport.extend(internal_max);
+
+    return viewport;
+}
+
 // Get view parameters
 double SCHEMATIC_CONTEXT::get_scale() const
 {
@@ -199,8 +239,11 @@ void SCHEMATIC_CONTEXT::render_all()
         m_canvas->draw_grid(view_matrix);
     }
     
-    // 绘制所有线条
-    m_renderer->draw_all_lines();
+    // 绘制场景中的所有可见图元
+    // 使用SCHEMATIC_SCENE对象管理图元
+    // 获取当前视口（世界坐标）
+    RECT_BOX viewport = get_current_viewport_world();
+    m_renderer->render_scene(m_scene, viewport);
     
     // 如果你有其他图层，也可以在这里调用
     // m_renderer->draw_components();

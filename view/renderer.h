@@ -18,8 +18,8 @@
 #define RENDERER_H
 
 #include "../include/core/core_basic_types.h"
-#include "../include/items/line_view_item.h"
 #include "../include/items/item_style.h"
+#include "schematic_scene.h"
 #include <QOpenGLFunctions>
 #include <QColor>
 
@@ -51,11 +51,8 @@ public:
     // Begin a new frame with the given view matrix
     void begin_frame(const MATRIX3D& view_matrix);
     
-    // Add line to draw
-    void add_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width);
-    
-    // Draw all lines
-    void draw_all_lines();
+    // Render a scene with viewport culling
+    void render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& viewport);
 
 private:
     // Check if OpenGL functions are initialized
@@ -68,9 +65,6 @@ private:
     // Window size for proper orthographic projection
     int m_window_width;
     int m_window_height;
-    
-    // Lines to draw
-    std::vector<eda::graphics::LINE_VIEW_ITEM> m_lines;
 };
 
 #endif // RENDERER_H

@@ -40,6 +40,7 @@ using REAL = double;
 using POINT2D = Eigen::Vector2<REAL>;    // 2D坐标点
 using VECTOR2D = Eigen::Vector2<REAL>;   // 2D向量
 using SIZE2D = Eigen::Vector2<REAL>;     // 2D尺寸
+using RECT_BOX = Eigen::AlignedBox<REAL, 2>;  // 2D轴对齐包围盒 (AABB)
 
 // 2D几何变换相关（全大写别名）
 using TRANSFORM2D = Eigen::Transform<REAL, 2, Eigen::Affine>;
@@ -50,6 +51,7 @@ using TRANSLATION2D = Eigen::Translation<REAL, 2>;  // 2D平移
 using POINT3D = Eigen::Vector3<REAL>;
 using VECTOR3D = Eigen::Vector3<REAL>;
 using TRANSFORM3D = Eigen::Transform<REAL, 3, Eigen::Affine>;
+using BOX3D = Eigen::AlignedBox<REAL, 3>;    // 3D轴对齐包围盒
 
 // 颜色类型（全大写别名）
 using COLOR4D = Eigen::Vector4<REAL>;  // RGBA颜色
@@ -57,5 +59,7 @@ using COLOR4D = Eigen::Vector4<REAL>;  // RGBA颜色
 // 矩阵类型（全大写别名）
 using MATRIX2D = Eigen::Matrix<REAL, 2, 2>;  // 2x2矩阵
 using MATRIX3D = Eigen::Matrix<REAL, 3, 3>;  // 3x3矩阵
+
+
 
 #endif // CORE_BASIC_TYPES_H

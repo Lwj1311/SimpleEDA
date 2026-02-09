@@ -20,6 +20,9 @@
 #include <memory>
 #include <vector>
 #include <cstdint>
+#include <string>
+#include <random>
+#include <array>
 #include "../core/core_basic_types.h"
 #include "../core/eda_defs.h"
 
@@ -28,6 +31,22 @@ class RENDERER;
 
 // ========== 图形渲染层命名空间 ==========
 namespace eda::graphics {
+
+// UUID结构体定义
+struct UUID {
+    uint64_t data[2]; // 仅占用16字节内存
+    
+    bool operator<(const UUID& other) const {
+        return data[0] < other.data[0] || (data[0] == other.data[0] && data[1] < other.data[1]);
+    }
+    
+    bool operator==(const UUID& other) const {
+        return data[0] == other.data[0] && data[1] == other.data[1];
+    }
+    
+    // 转换为字符串（仅在需要时使用）
+    std::string to_string() const;
+};
 
 /**
  * @brief 基础视图项类
@@ -47,6 +66,11 @@ public:
 
     uint32_t getId() const { return m_itemId; }
     void setId(uint32_t id) { m_itemId = id; }
+
+    // ===== UUID 唯一标识 =====
+    const UUID& getUuid() const { return m_uuid; }
+    std::string getUuidString() const { return m_uuid.to_string(); }
+    void generateNewUuid();
 
     // ===== 状态管理 =====
     unsigned int getState() const { return m_state; }
@@ -90,6 +114,27 @@ public:
     REAL getLineWidth() const { return m_lineWidth; }
     void setLineWidth(REAL width) { m_lineWidth = width; }
 
+    // ===== 颜色转换辅助方法 =====
+    COLOR4D strokeColorToColor4D() const {
+        uint32_t color = m_strokeColor;
+        return COLOR4D(
+            ((color >> 16) & 0xFF) / 255.0,  // Red
+            ((color >> 8) & 0xFF) / 255.0,   // Green
+            (color & 0xFF) / 255.0,          // Blue
+            ((color >> 24) & 0xFF) / 255.0   // Alpha
+        );
+    }
+
+    COLOR4D fillColorToColor4D() const {
+        uint32_t color = m_fillColor;
+        return COLOR4D(
+            ((color >> 16) & 0xFF) / 255.0,  // Red
+            ((color >> 8) & 0xFF) / 255.0,   // Green
+            (color & 0xFF) / 255.0,          // Blue
+            ((color >> 24) & 0xFF) / 255.0   // Alpha
+        );
+    }
+
     // ===== 虚函数接口 =====
     virtual void draw(RENDERER& renderer) const = 0;
     virtual bool containsPoint(const POINT2D& point) const = 0;
@@ -105,6 +150,9 @@ protected:
     uint32_t m_strokeColor = 0x000000FF;  // 黑色
     uint32_t m_fillColor = 0x00000000;    // 透明
     REAL m_lineWidth = 1.0;
+
+    // UUID 唯一标识
+    UUID m_uuid;
 };
 
 } // namespace eda::graphics

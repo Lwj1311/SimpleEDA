@@ -22,6 +22,7 @@ set( VIEW_MANAGER_SRC
         ../view/schematic_grid.cpp
         ../view/view_manager.cpp
         ../view/renderer.cpp
+        ../view/schematic_scene.cpp
         schematic_context.cpp
 
 )

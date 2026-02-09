@@ -16,15 +16,29 @@
 
 #include "renderer.h"
 #include <QOpenGLFunctions_3_3_Core>
+#include <QScreen>
+#include <QGuiApplication>
 #include "log/log_manager.h"
 #include "units.h"
 
 RENDERER::RENDERER()
     : m_initialized(false)
     , m_current_matrix(MATRIX3D::Identity())
-    , m_window_width(800)
-    , m_window_height(600)
-{}
+    , m_window_width(0)
+    , m_window_height(0)
+{
+    // Get current screen resolution
+    QScreen *screen = QGuiApplication::primaryScreen();
+    if (screen) {
+        QRect screenGeometry = screen->geometry();
+        m_window_width = screenGeometry.width();
+        m_window_height = screenGeometry.height();
+    } else {
+        // Default values if no screen found
+        m_window_width = 800;
+        m_window_height = 600;
+    }
+}
 
 RENDERER::~RENDERER()
 {}

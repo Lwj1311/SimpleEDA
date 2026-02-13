@@ -23,20 +23,20 @@
 
 RENDERER::RENDERER()
     : m_initialized(false)
-    , m_current_matrix(MATRIX3D::Identity())
-    , m_window_width(0)
-    , m_window_height(0)
+    // , m_current_matrix(MATRIX3D::Identity())
+    // , m_window_width(0)
+    // , m_window_height(0)
 {
     // Get current screen resolution
     QScreen *screen = QGuiApplication::primaryScreen();
     if (screen) {
         QRect screenGeometry = screen->geometry();
-        m_window_width = screenGeometry.width();
-        m_window_height = screenGeometry.height();
+        m_screenSize.x() = screenGeometry.width();
+        m_screenSize.y() = screenGeometry.height();
     } else {
         // Default values if no screen found
-        m_window_width = 800;
-        m_window_height = 600;
+        m_screenSize.x() = 800;
+        m_screenSize.y() = 600;
     }
 }
 
@@ -46,7 +46,7 @@ RENDERER::~RENDERER()
 void RENDERER::initialize()
 {
     if (!m_initialized) {
-        LOG_INFO("Initializing OpenGL functions in RENDERER");
+        // LOG_INFO("Initializing OpenGL functions in RENDERER");
         initializeOpenGLFunctions();
         
         // 启用混合和抗锯齿
@@ -61,9 +61,9 @@ void RENDERER::initialize()
         glLineWidth(1.0f);
         
         m_initialized = true;
-        LOG_INFO("OpenGL functions initialized successfully in RENDERER");
+        // LOG_INFO("OpenGL functions initialized successfully in RENDERER");
     } else {
-        LOG_INFO("OpenGL functions already initialized in RENDERER");
+        // LOG_INFO("OpenGL functions already initialized in RENDERER");
     }
 }
 
@@ -72,30 +72,32 @@ bool RENDERER::is_initialized() const
     return m_initialized;
 }
 
-void RENDERER::set_view_parameters(double scale, const POINT2D& offset)
-{
-    // Create a view matrix from scale and offset
-    Eigen::Transform<REAL, 2, Eigen::Affine> t;
-    t = Eigen::Translation<REAL, 2>(offset) * Eigen::Scaling(scale);
-    m_current_matrix = t.matrix();
-}
+// void RENDERER::set_view_parameters(double scale, const POINT2D& offset)
+// {
+//     // Create a view matrix from scale and offset
+//     Eigen::Transform<REAL, 2, Eigen::Affine> t;
+//     t = Eigen::Translation<REAL, 2>(offset) * Eigen::Scaling(scale);
+//     m_current_matrix = t.matrix();
+// }
 
 void RENDERER::set_window_size(int width, int height)
 {
-    m_window_width = width;
-    m_window_height = height;
+    // m_window_width = width;
+    // m_window_height = height;
+    m_screenSize.x() = width;
+    m_screenSize.y() = height;
 }
 
 void RENDERER::begin_frame(const MATRIX3D& view_matrix)
 {
-    LOG_INFO("Beginning new frame with view matrix");
+    // LOG_INFO("Beginning new frame with view matrix");
     
     if (!is_initialized()) {
         LOG_INFO("RENDERER not initialized, skipping begin_frame");
         return;
     }
     
-    m_current_matrix = view_matrix;
+    // m_current_matrix = view_matrix;
     
     // Save current OpenGL state
     glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -103,22 +105,27 @@ void RENDERER::begin_frame(const MATRIX3D& view_matrix)
     // Set up projection matrix
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    
+
+    glOrtho(0, (GLint)m_screenSize.x(), 0, (GLint)m_screenSize.y(), -1.0f, 1.0f);
     // Set up orthographic projection with proper aspect ratio
-    if (m_window_width > 0 && m_window_height > 0) {
-        float aspect_ratio = static_cast<float>(m_window_width) / static_cast<float>(m_window_height);
-        const float base_size = 5.0f;
+    // if (m_screenSize.x() > 0 && m_screenSize.y() > 0)
+    // {
+    //     glOrtho(0, (GLint)m_screenSize.x(), (GLint)m_screenSize.y(), 0, -1.0f, 1.0f);
+    //     float aspect_ratio = static_cast<float>(m_screenSize.x()) / static_cast<float>(m_screenSize.y());
+    //     const float base_size = 5.0f;
         
-        if (aspect_ratio > 1.0f) {
-            glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
-        } else {
-            glOrtho(-base_size, base_size, -base_size / aspect_ratio, base_size / aspect_ratio, -1.0f, 1.0f);
-        }
-    } else {
-        // Default orthographic projection
-        glOrtho(-5.0f, 5.0f, -5.0f, 5.0f, -1.0f, 1.0f);
-    }
-    
+    //     if (aspect_ratio > 1.0f) {
+    //         // glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
+    //     } else {
+    //         // glOrtho(-base_size, base_size, -base_size / aspect_ratio, base_size / aspect_ratio, -1.0f, 1.0f);
+    //     }
+    // }
+    // else
+    // {
+    //     // Default orthographic projection
+    //     glOrtho(-5.0f, 5.0f, -5.0f, 5.0f, -1.0f, 1.0f);
+    // }
+
     // Set up modelview matrix
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();

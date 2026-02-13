@@ -79,6 +79,7 @@ target_link_libraries(SimpleEDA PUBLIC
                                        nlohmann_json::nlohmann_json  # link nlohmann_json 这里不能删除，因为删除以后，会导致找不到json头文件
                                        #只有链接了，CMake 才会把 -I[vcpkg_path]/include 传给 cl.exe
                                        spdlog::spdlog
+                                       SimpleEDA_headers
                                        )
                                            
 message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")

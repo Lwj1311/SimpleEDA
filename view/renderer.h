@@ -17,8 +17,8 @@
 #ifndef RENDERER_H
 #define RENDERER_H
 
-#include "../include/core/core_basic_types.h"
-#include "../include/items/item_style.h"
+#include <core/core_basic_types.h>
+#include <items/item_style.h>
 #include "schematic_scene.h"
 #include <QOpenGLFunctions>
 #include <QColor>
@@ -43,7 +43,7 @@ public:
 
 public:
     // Set view parameters for coordinate transformation
-    void set_view_parameters(double scale, const POINT2D& offset);
+    // void set_view_parameters(double scale, const POINT2D& offset);
     
     // Set window size for proper orthographic projection
     void set_window_size(int width, int height);
@@ -60,11 +60,12 @@ private:
 
 private:
     bool m_initialized;
-    MATRIX3D m_current_matrix; // Current view matrix
+    // MATRIX3D m_current_matrix; // Current view matrix
     
     // Window size for proper orthographic projection
-    int m_window_width;
-    int m_window_height;
+    // int m_window_width;
+    // int m_window_height;
+    POINT2D m_screenSize;
 };
 
 #endif // RENDERER_H

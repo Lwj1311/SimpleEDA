@@ -95,4 +95,5 @@ target_link_libraries(common_lib PRIVATE
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Widgets
     spdlog::spdlog
+    SimpleEDA_headers
 )

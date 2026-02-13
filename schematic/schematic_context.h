@@ -43,16 +43,16 @@ public:
     void initialize(CANVAS_SHOW* canvas);
 
     // View manipulation functions
-    void zoom_in();
-    void zoom_out();
+    void zoom_in(const POINT2D& screen_pos);
+    void zoom_out(const POINT2D& screen_pos);
     void reset_view();
     void pan(const POINT2D& delta);
 
     // Update view parameters
-    void update_view(double scale, const POINT2D& offset);
+    // void update_view(double scale, const POINT2D& offset);
 
-    // 当 UI 触发缩放动作时（例如点击了按钮）
-    void perform_zoom_in();
+    // // 当 UI 触发缩放动作时（例如点击了按钮）
+    // void perform_zoom_in();
 
     // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
     void on_canvas_panned(const POINT2D& delta);

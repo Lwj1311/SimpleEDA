@@ -16,7 +16,7 @@
 #ifndef SCHEMATIC_GRID_H
 #define SCHEMATIC_GRID_H
 
-#include "core/core_basic_types.h"
+#include <core/core_basic_types.h>
 #include "config/general_property.h"
 #include "settings/manager_json_setting.h"
 
@@ -43,11 +43,13 @@ private:
     // Get render config
     const RENDER_CONFIG* get_render_config() const;
 
-    // Calculate grid spacing based on scale
-    double calculate_grid_size() const;
+    // // Calculate grid spacing based on scale
+    // double calculate_grid_size() const;
 
-    // Calculate visible range
-    float calculate_view_size() const;
+    // // Calculate visible range
+    // float calculate_view_size() const;
+
+    POINT2D m_screenSize; // 屏幕尺寸
 };
 
 #endif // SCHEMATIC_GRID_H

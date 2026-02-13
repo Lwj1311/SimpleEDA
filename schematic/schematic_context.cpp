@@ -19,6 +19,7 @@
 #include "view/renderer.h"
 #include "view/schematic_scene.h"
 #include "view/units.h"
+#include "log/log_manager.h"
 
 // Include OpenGL headers for rendering
 #ifdef _WIN32
@@ -65,10 +66,10 @@ void SCHEMATIC_CONTEXT::initialize(CANVAS_SHOW* canvas)
     }
 }
 
-void SCHEMATIC_CONTEXT::zoom_in()
+void SCHEMATIC_CONTEXT::zoom_in(const POINT2D& screen_pos)
 {
     if (m_view_manager) {
-        m_view_manager->zoom_in();
+        m_view_manager->zoom_in(screen_pos);
     }
     
     if (m_canvas) {
@@ -76,10 +77,10 @@ void SCHEMATIC_CONTEXT::zoom_in()
     }
 }
 
-void SCHEMATIC_CONTEXT::zoom_out()
+void SCHEMATIC_CONTEXT::zoom_out(const POINT2D& screen_pos)
 {
     if (m_view_manager) {
-        m_view_manager->zoom_out();
+        m_view_manager->zoom_out(screen_pos);
     }
     
     if (m_canvas) {
@@ -109,29 +110,29 @@ void SCHEMATIC_CONTEXT::pan(const POINT2D& delta)
     }
 }
 
-void SCHEMATIC_CONTEXT::update_view(double scale, const POINT2D& offset)
-{
-    if (m_view_manager) {
-        m_view_manager->set_scale(scale);
-        m_view_manager->set_offset(offset);
-    }
+// void SCHEMATIC_CONTEXT::update_view(double scale, const POINT2D& offset)
+// {
+//     if (m_view_manager) {
+//         m_view_manager->set_scale(scale);
+//         m_view_manager->set_offset(offset);
+//     }
     
-    if (m_canvas) {
-        m_canvas->update();
-    }
-}
+//     if (m_canvas) {
+//         m_canvas->update();
+//     }
+// }
 
 // 当 UI 触发缩放动作时（例如点击了按钮）
-void SCHEMATIC_CONTEXT::perform_zoom_in()
-{
-    if (m_view_manager) {
-        m_view_manager->zoom_in();
-    }
+// void SCHEMATIC_CONTEXT::perform_zoom_in()
+// {
+//     if (m_view_manager) {
+//         m_view_manager->zoom_in();
+//     }
     
-    if (m_canvas) {
-        m_canvas->update(); // 在这里统一触发刷新
-    }
-}
+//     if (m_canvas) {
+//         m_canvas->update(); // 在这里统一触发刷新
+//     }
+// }
 
 // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
 void SCHEMATIC_CONTEXT::on_canvas_panned(const POINT2D& delta)
@@ -176,15 +177,27 @@ RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
     // 1. 获取屏幕的两个对角点 (屏幕空间坐标)
     POINT2D screen_min(0, 0);
     POINT2D screen_max(m_canvas->width(), m_canvas->height());
+    LOG_INFO(QString("Screen min: (%1, %2), Screen max: (%3, %4)")
+             .arg(screen_min.x()).arg(screen_min.y())
+             .arg(screen_max.x()).arg(screen_max.y()).toStdString());
 
     // 2. 转换为世界坐标
     POINT2D world_min = m_view_manager->screen_to_world(screen_min);
     POINT2D world_max = m_view_manager->screen_to_world(screen_max);
+    LOG_INFO(QString("world_min min: (%1, %2), world_max max: (%3, %4)")
+                 .arg(world_min.x())
+                 .arg(world_min.y())
+                 .arg(world_max.x())
+                 .arg(world_max.y())
+                 .toStdString());
+    LOG_INFO(m_view_manager->get_view_matrix());
 
-    // 3. 将世界坐标转换为内部单位
-    // 注意：这里假设世界坐标的单位是毫米
+    // // 3. 将世界坐标转换为内部单位
+    // // 注意：这里假设世界坐标的单位是毫米
     POINT2D internal_min(Units::mm_to_internal(world_min.x()), Units::mm_to_internal(world_min.y()));
     POINT2D internal_max(Units::mm_to_internal(world_max.x()), Units::mm_to_internal(world_max.y()));
+
+
 
     // 4. 构造 RECT_BOX
     // 注意：如果坐标系有翻转（如 Y 轴向上），internal_min 的 y 可能会大于 internal_max 的 y
@@ -244,10 +257,4 @@ void SCHEMATIC_CONTEXT::render_all()
     // 获取当前视口（世界坐标）
     RECT_BOX viewport = get_current_viewport_world();
     m_renderer->render_scene(m_scene, viewport);
-    
-    // 如果你有其他图层，也可以在这里调用
-    // m_renderer->draw_components();
-    
-    // 4. 如果是 Qt 环境，可能需要触发 Canvas 的更新
-    // m_canvas->update();
 }

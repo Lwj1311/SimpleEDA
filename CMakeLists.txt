@@ -150,10 +150,15 @@ set_target_properties(SARibbonBarLib PROPERTIES
     INTERFACE_SARIBBON_DLL "$<TARGET_FILE:SARibbonBarLib>"
 )
 
+find_package(Eigen3 REQUIRED CONFIG)
 # Create an INTERFACE target for project headers so subtargets can opt-in
 # to the public include directory instead of using a global include_directories().
 add_library(SimpleEDA_headers INTERFACE)
 target_include_directories(SimpleEDA_headers INTERFACE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(SimpleEDA_headers INTERFACE 
+    Eigen3::Eigen  # Eigen3 的命名空间目标（find_package 后自动生成）
+)
+
 # Optional alias so subprojects can use the canonical namespaced form
 add_library(SimpleEDA::headers ALIAS SimpleEDA_headers)
 

@@ -18,7 +18,7 @@
 
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
-#include "../include/core/core_basic_types.h"
+#include <core/core_basic_types.h>
 
 class SCHEMATIC_GRID;
 class SCHEMATIC_CONTEXT;
@@ -67,6 +67,8 @@ private:
 
     // Grid
     SCHEMATIC_GRID* m_grid;
+
+    double  mouse_move_sensitivity = 0.5; // Adjust this value to control panning speed
 };
 
 #endif // CANVAS_H

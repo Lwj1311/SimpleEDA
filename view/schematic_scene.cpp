@@ -16,6 +16,7 @@
 
 #include "schematic_scene.h"
 #include <algorithm>
+#include "log/log_manager.h"
 
 namespace eda {
 namespace core {
@@ -24,9 +25,9 @@ SCHEMATIC_SCENE::SCHEMATIC_SCENE() {
     // 初始化根节点，使用一个较大的初始边界
     // 使用内部单位（纳米），相当于-10毫米到10毫米
     RECT_BOX initial_boundary;
-    initial_boundary.min() = POINT2D(-10000000.0, -10000000.0);
-    initial_boundary.max() = POINT2D(10000000.0, 10000000.0);
-    
+    initial_boundary.min() = POINT2D(-10e9, -10e9);
+    initial_boundary.max() = POINT2D(10e9, 10e9);
+
     m_root = std::make_unique<SceneNode>();
     m_root->boundary = initial_boundary;
 }

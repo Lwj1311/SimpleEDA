@@ -18,6 +18,52 @@
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/sinks/daily_file_sink.h>
+// #include <Eigen/Core>
+
+// template <typename REAL>
+// std::ostream &operator<<(std::ostream &os, const Eigen::Matrix<REAL, 3, 3> &mat)
+// {
+//     // 设置输出格式：保留6位小数，对齐显示，更易读
+//     os << std::fixed << std::setprecision(6);
+//     os << "[" << std::endl;
+//     // 逐行输出矩阵的3行
+//     for (int i = 0; i < 3; ++i)
+//     {
+//         os << "  [" << mat(i, 0) << ", " << mat(i, 1) << ", " << mat(i, 2) << "]," << std::endl;
+//     }
+//     os << "]";
+//     return os;
+// }
+
+namespace LOG_INTERNAL
+{
+    std::string format_matrix(const MATRIX3D &mat)
+    {
+        // 适配你的矩阵访问方式（比如mat(i,j)、mat.m[i][j]）
+        // 这里以4x4矩阵为例，你可根据实际维度调整
+        return fmt::format(fmt::runtime(
+                               "\n[[{:.2f}, {:.2f}, {:.2f}],\n " // 第0行：0,0 | 0,1 | 0,2
+                               "[{:.2f}, {:.2f}, {:.2f}],\n "    // 第1行：1,0 | 1,1 | 1,2
+                               "[{:.2f}, {:.2f}, {:.2f}]]\n"),   // 第2行：2,0 | 2,1 | 2,2
+                           mat(0, 0), mat(0, 1), mat(0, 2),      // 无mat(0,3)！
+                           mat(1, 0), mat(1, 1), mat(1, 2),      // 无mat(1,3)！
+                           mat(2, 0), mat(2, 1), mat(2, 2));     // 无mat(2,3)、mat(3,x)！
+    }
+
+    void do_log(int level, const MATRIX3D &value)
+    {
+        try
+        {
+            // 直接格式化单个值（比如矩阵）
+            std::string s = format_matrix(value);
+            LOG_MANAGER::instance().log_message(level, s);
+        }
+        catch (...)
+        {
+            LOG_MANAGER::instance().log_message(level, "[LOG ERROR] Format failed!");
+        }
+    }
+}
 
 LOG_MANAGER& LOG_MANAGER::instance() {
     static LOG_MANAGER inst;

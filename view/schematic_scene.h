@@ -20,8 +20,8 @@
 #include <map>
 #include <memory>
 #include <vector>
-#include "../include/items/view_item.h"
-#include "../include/core/core_basic_types.h"
+#include <items/view_item.h>
+#include <core/core_basic_types.h>
 
 namespace eda {
 namespace core {

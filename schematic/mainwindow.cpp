@@ -257,7 +257,7 @@ void MainWindow::on_action_zoom_in_triggered()
 {
     LOG_INFO("Zoom in action triggered");
     if (m_context) {
-        m_context->zoom_in();
+        m_context->zoom_in(POINT2D(0,0));
     }
 }
 
@@ -265,7 +265,7 @@ void MainWindow::on_action_zoom_out_triggered()
 {
     LOG_INFO("Zoom out action triggered");
     if (m_context) {
-        m_context->zoom_out();
+        m_context->zoom_out(POINT2D(0, 0));
     }
 }
 
@@ -298,8 +298,8 @@ void MainWindow::on_action_draw_line_triggered()
             
             // Define line points in physical units (mm) and convert to internal units
             // 1mm = 1,000,000 internal units
-            POINT2D start(Units::mm_to_internal(0.0), Units::mm_to_internal(0.0));
-            POINT2D end(Units::mm_to_internal(1.0), Units::mm_to_internal(1.0));
+            POINT2D start(Units::mm_to_internal(30.0), Units::mm_to_internal(40.0));
+            POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
             
             // Set line endpoints
             m_test_line_item->setLineEndpoints(start, end);

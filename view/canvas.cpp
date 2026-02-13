@@ -43,6 +43,7 @@ void CANVAS_SHOW::set_view_parameters(double scale, const POINT2D& offset)
     m_offset = offset;
 }
 
+
 void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
 {
     m_context = context;
@@ -59,53 +60,49 @@ void CANVAS_SHOW::draw_grid(const MATRIX3D& view_matrix)
 
 void CANVAS_SHOW::initializeGL()
 {
-    LOG_INFO("Initializing OpenGL in CANVAS_SHOW");
+    // LOG_INFO("Initializing OpenGL in CANVAS_SHOW");
     initializeOpenGLFunctions();
-    LOG_INFO("OpenGL functions initialized successfully in CANVAS_SHOW");
+    // LOG_INFO("OpenGL functions initialized successfully in CANVAS_SHOW");
     // Set modern light gray background for better visual appeal
     glClearColor(0.92f, 0.94f, 0.96f, 1.0f);
-    LOG_INFO("Set OpenGL clear color to light gray");
+    // LOG_INFO("Set OpenGL clear color to light gray");
     
     // Get Context 里的 renderer 并初始化
     if(m_context && m_context->get_renderer()) {
-        LOG_INFO("Initializing renderer from context");
+        // LOG_INFO("Initializing renderer from context");
         m_context->get_renderer()->initialize();
-        LOG_INFO("Renderer initialized successfully");
+        // LOG_INFO("Renderer initialized successfully");
     }
     
     // Check for OpenGL errors
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
-        LOG_ERROR(QString("OpenGL error in initializeGL: %1").arg(err).toStdString());
-    } else {
-        LOG_INFO("No OpenGL errors in initializeGL");
+        // LOG_ERROR(QString("OpenGL error in initializeGL: %1").arg(err).toStdString());
     }
-    LOG_INFO("Finished initializing OpenGL in CANVAS_SHOW");
 }
 
 
 
 void CANVAS_SHOW::paintGL()
 {
-    LOG_INFO("Starting paintGL in CANVAS_SHOW");
+    // LOG_INFO("Starting paintGL in CANVAS_SHOW");
     // 1. 清屏
     glClearColor(0.98f, 0.96f, 0.90f, 1.0f); // 浅暖色背景
     glClear(GL_COLOR_BUFFER_BIT);
-    LOG_INFO("Cleared OpenGL color buffer with light warm background");
+    // LOG_INFO("Cleared OpenGL color buffer with light warm background");
     
     // Check for OpenGL errors
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
         LOG_ERROR(QString("OpenGL error after clear: %1").arg(err).toStdString());
     } else {
-        LOG_INFO("No OpenGL errors after clear");
+        // LOG_INFO("No OpenGL errors after clear");
     }
     
-    // 2. 绘制网格的操作已经移到schematic_context.cpp的render_all方法中
     
     // 3. 核心：让 Context 调用逻辑绘制
     if(m_context) {
-        LOG_INFO("Schematic context is valid, calling render_all()");
+        // LOG_INFO("Schematic context is valid, calling render_all()");
         m_context->render_all();
         LOG_INFO("render_all() completed");
     } else {
@@ -147,7 +144,7 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         QPoint delta = event->pos() - m_last_mouse_pos;
         // 调整平移因子，使鼠标移动和视图平移更加匹配
         // 使用固定的平移因子，确保在不同缩放级别下平移速度一致
-        m_context->pan(POINT2D(delta.x() * 0.01, -delta.y() * 0.01));
+        m_context->pan(POINT2D(delta.x() * mouse_move_sensitivity, -delta.y() * mouse_move_sensitivity));
         m_last_mouse_pos = event->pos();
     }
 }
@@ -163,11 +160,13 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
 void CANVAS_SHOW::wheelEvent(QWheelEvent *event)
 {
     // Zoom in or out based on wheel direction
+    POINT2D pos(event->position().x(), event->position().y());
     if (m_context) {
         if (event->angleDelta().y() > 0) {
-            m_context->zoom_in();
+            
+            m_context->zoom_in(pos);
         } else {
-            m_context->zoom_out();
+            m_context->zoom_out(pos);
         }
     }
 }

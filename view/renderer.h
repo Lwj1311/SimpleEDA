@@ -34,7 +34,6 @@ public:
 
     // Drawing functions
     void draw_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width);
-    void draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, const QColor& color, float width);
     void draw_line(const POINT2D& start, const POINT2D& end, const eda::graphics::LINE_STYLE_DATA& style);
     void draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill);
     void draw_circle(const POINT2D& center, float radius, const QColor& color, bool fill);

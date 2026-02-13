@@ -213,16 +213,6 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
     LOG_INFO("Finished drawing line in RENDERER");
 }
 
-// Draw line using physical units (mm)
-void RENDERER::draw_line_mm(const POINT2D& start_mm, const POINT2D& end_mm, const QColor& color, float width)
-{
-    LOG_INFO("Drawing line in millimeters");
-    // 直接使用原始逻辑坐标！
-    // 因为 glLoadMatrix 已经把变换矩阵注入了管线
-    draw_line(start_mm, end_mm, color, width);
-    LOG_INFO("Finished drawing line in millimeters");
-}
-
 // Draw line with style
 void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::graphics::LINE_STYLE_DATA& style)
 {

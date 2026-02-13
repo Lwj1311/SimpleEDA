@@ -16,13 +16,13 @@
 #ifndef VIEW_MANAGER_H
 #define VIEW_MANAGER_H
 
-#include "../include/core/core_basic_types.h"
+#include "core/core_basic_types.h"
 
 namespace eda::graphics {
 
 class VIEW_MANAGER {
 public:
-    explicit VIEW_MANAGER() : m_scale(1.0), m_offset(0, 0) {}
+    explicit VIEW_MANAGER();// : m_scale(1.0), m_offset(0, 0) {}
 
     // --- 核心矩阵获取 ---
     // 返回从 世界坐标 到 屏幕坐标 的变换矩阵
@@ -43,6 +43,10 @@ public:
 
     // 以特定点为中心缩放 (例如鼠标所在位置)
     void zoom_at(const POINT2D &screen_pos, REAL factor);
+
+    POINT2D world_to_screen_new(const POINT2D &world_pos, const TRANSFORM2D &view_matrix);
+
+    void zoom_at_old(const POINT2D &screen_pos, REAL factor);
 
     void reset_view();
 
@@ -81,8 +85,8 @@ private:
     REAL m_scale;
     VECTOR2D m_offset;
 
-    const REAL m_min_scale = 0.01;
-    const REAL m_max_scale = 100.0;
+    const REAL m_min_scale = 0.5;
+    const REAL m_max_scale = 10.0;
 };
 
 } // namespace eda::graphics

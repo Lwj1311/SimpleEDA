@@ -49,7 +49,7 @@
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
                 "CMAKE_BUILD_TYPE": "Debug",
                 "QA_TESTS": "OFF",
-                "SARIBBON_BUILD_EXAMPLES": "ON",
+                "SARIBBON_BUILD_EXAMPLES": "OFF",
                 "PowerShell_EXECUTABLE": {
                     "type": "FILEPATH",
                     "value": "C:/Program Files/PowerShell/7/pwsh.exe"

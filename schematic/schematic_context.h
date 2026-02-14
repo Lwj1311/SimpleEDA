@@ -22,8 +22,10 @@ class QWidget;
 class CANVAS_SHOW;
 namespace eda::graphics {
 class VIEW_MANAGER;
+class SELECTION_MANAGER;
 }
 using eda::graphics::VIEW_MANAGER;
+using eda::graphics::SELECTION_MANAGER;
 class RENDERER;
 namespace eda::core {
 class SCHEMATIC_SCENE;
@@ -40,19 +42,13 @@ public:
     CANVAS_SHOW* get_canvas() const;
 
     // Initialize with canvas (deprecated)
-    void initialize(CANVAS_SHOW* canvas);
+    // void initialize(CANVAS_SHOW* canvas);
 
     // View manipulation functions
     void zoom_in(const POINT2D& screen_pos);
     void zoom_out(const POINT2D& screen_pos);
     void reset_view();
     void pan(const POINT2D& delta);
-
-    // Update view parameters
-    // void update_view(double scale, const POINT2D& offset);
-
-    // // 当 UI 触发缩放动作时（例如点击了按钮）
-    // void perform_zoom_in();
 
     // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
     void on_canvas_panned(const POINT2D& delta);
@@ -66,6 +62,9 @@ public:
     // Get scene
     SCHEMATIC_SCENE* get_scene() const;
 
+    // Get selection manager
+    SELECTION_MANAGER* get_selection_manager() const;
+
     // Get view parameters
     double get_scale() const;
     POINT2D get_offset() const;
@@ -78,6 +77,7 @@ public:
 
     // Get current viewport in world coordinates
     RECT_BOX get_current_viewport_world() const;
+
 
 private:
     // Create and initialize canvas
@@ -95,6 +95,9 @@ private:
 
     // Scene manager for handling graphics items
     SCHEMATIC_SCENE* m_scene;
+
+    // Selection manager for handling item selection
+    SELECTION_MANAGER* m_selection_manager;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

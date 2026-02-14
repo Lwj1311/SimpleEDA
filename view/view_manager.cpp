@@ -54,33 +54,33 @@ MATRIX3D VIEW_MANAGER::get_inverse_view_matrix() const
     return get_view_matrix().inverse();
 }
 
-POINT2D VIEW_MANAGER::screen_to_world(const POINT2D &screen_pos) const
-{
-    // 强制双精度计算
-    using Scalar = double;
-    Eigen::Vector2d screen_vec(screen_pos.x(), screen_pos.y());
-    // 视图矩阵的逆矩阵（双精度）
-    TRANSFORM2D view = get_view_transform();
-    Eigen::Transform<Scalar, 2, Eigen::Affine> view_d;
-    view_d.matrix() = view.matrix().cast<Scalar>();
-    Eigen::Transform<Scalar, 2, Eigen::Affine> view_inv = view_d.inverse();
-    // 屏幕→世界（双精度转换）
-    Eigen::Vector2d world_vec = view_inv * screen_vec;
-    // 四舍五入减少误差
-    return POINT2D(
-        static_cast<REAL>(std::round(world_vec.x() * 1000) / 1000),
-        static_cast<REAL>(std::round(world_vec.y() * 1000) / 1000)
-    );
-}
+// POINT2D VIEW_MANAGER::screen_to_world(const POINT2D &screen_pos) const
+// {
+//     // 强制双精度计算
+//     using Scalar = double;
+//     Eigen::Vector2d screen_vec(screen_pos.x(), screen_pos.y());
+//     // 视图矩阵的逆矩阵（双精度）
+//     TRANSFORM2D view = get_view_transform();
+//     Eigen::Transform<Scalar, 2, Eigen::Affine> view_d;
+//     view_d.matrix() = view.matrix().cast<Scalar>();
+//     Eigen::Transform<Scalar, 2, Eigen::Affine> view_inv = view_d.inverse();
+//     // 屏幕→世界（双精度转换）
+//     Eigen::Vector2d world_vec = view_inv * screen_vec;
+//     // 四舍五入减少误差
+//     return POINT2D(
+//         static_cast<REAL>(std::round(world_vec.x() * 1000) / 1000),
+//         static_cast<REAL>(std::round(world_vec.y() * 1000) / 1000)
+//     );
+// }
 
 // // --- 坐标转换辅助函数 ---
-// POINT2D VIEW_MANAGER::screen_to_world(const POINT2D &screen_pt) const
-// {
-//     // 计算齐次坐标的结果
-//     Eigen::Vector3<REAL> result = get_inverse_view_matrix() * screen_pt.homogeneous();
-//     // 转换回非齐次坐标
-//     return POINT2D(result.x() / result.z(), result.y() / result.z());
-// }
+POINT2D VIEW_MANAGER::screen_to_world(const POINT2D &screen_pt) const
+{
+    // 计算齐次坐标的结果
+    Eigen::Vector3<REAL> result = get_inverse_view_matrix() * screen_pt.homogeneous();
+    // 转换回非齐次坐标
+    return POINT2D(result.x() / result.z(), result.y() / result.z());
+}
 
 POINT2D VIEW_MANAGER::world_to_screen(const POINT2D &world_pt) const
 {
@@ -124,13 +124,13 @@ void VIEW_MANAGER::zoom_at_old(const POINT2D &screen_pos, REAL factor)
 }
 
 
-POINT2D VIEW_MANAGER::world_to_screen_new(const POINT2D &world_pos, const TRANSFORM2D &view_matrix)
-{
-    // 世界坐标 → 屏幕坐标：应用视图矩阵
-    Eigen::Vector2d world_vec(world_pos.x(), world_pos.y());
-    Eigen::Vector2d screen_vec = view_matrix * world_vec;
-    return POINT2D(screen_vec.x(), screen_vec.y());
-}
+// POINT2D VIEW_MANAGER::world_to_screen_new(const POINT2D &world_pos, const TRANSFORM2D &view_matrix)
+// {
+//     // 世界坐标 → 屏幕坐标：应用视图矩阵
+//     Eigen::Vector2d world_vec(world_pos.x(), world_pos.y());
+//     Eigen::Vector2d screen_vec = view_matrix * world_vec;
+//     return POINT2D(screen_vec.x(), screen_vec.y());
+// }
 
 
 

@@ -25,6 +25,8 @@ set( VIEW_MANAGER_SRC
         ../view/schematic_scene.cpp
         schematic_context.cpp
 
+        ../view/selection_manager.cpp
+
 )
 
 set( QRC_SRC

@@ -29,7 +29,7 @@ namespace core {
 // 定义树节点
 struct SceneNode {
     RECT_BOX boundary;        // 节点覆盖的物理范围
-    std::vector<eda::graphics::VIEW_ITEM*> items; // 落在该区域的图元
+    std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>> items; // 落在该区域的图元
     std::unique_ptr<SceneNode> children[4]; // 四个子象限
     
     bool is_leaf() const { return children[0] == nullptr; }
@@ -41,21 +41,21 @@ public:
     ~SCHEMATIC_SCENE();
     
     // 快速检索：只返回当前视图窗口（ViewPort）内的物体
-    void query_visible_items(const RECT_BOX& viewport, std::vector<eda::graphics::VIEW_ITEM*>& out_results);
+    void query_visible_items(const RECT_BOX& viewport, std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>>& out_results);
     
     // 插入物体时自动更新树结构
-    void insert_item(eda::graphics::VIEW_ITEM* item);
+    void insert_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item);
     
     // 移除物体
-    void remove_item(eda::graphics::VIEW_ITEM* item);
+    void remove_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item);
 
 private:
     std::unique_ptr<SceneNode> m_root;
     
     // 私有辅助方法
-    void insert_item_recursive(SceneNode* node, eda::graphics::VIEW_ITEM* item);
-    void remove_item_recursive(SceneNode* node, eda::graphics::VIEW_ITEM* item);
-    void query_items_recursive(SceneNode* node, const RECT_BOX& viewport, std::vector<eda::graphics::VIEW_ITEM*>& out_results);
+    void insert_item_recursive(SceneNode* node, std::shared_ptr<eda::graphics::VIEW_ITEM> item);
+    void remove_item_recursive(SceneNode* node, std::shared_ptr<eda::graphics::VIEW_ITEM> item);
+    void query_items_recursive(SceneNode* node, const RECT_BOX& viewport, std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>>& out_results);
     void split_node(SceneNode* node);
     bool should_split(const SceneNode* node) const;
 };

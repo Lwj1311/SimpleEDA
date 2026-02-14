@@ -20,6 +20,7 @@
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include "selection_manager.h"
 
 CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
@@ -136,6 +137,14 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
         m_last_mouse_pos = event->pos();
         setCursor(Qt::ClosedHandCursor);
     }
+    else if (event->button() == Qt::LeftButton) {
+        // 左键用于选择
+        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
+        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+        if (m_context) {
+            m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
+        }
+    }
 }
 
 void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
@@ -147,6 +156,15 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         m_context->pan(POINT2D(delta.x() * mouse_move_sensitivity, -delta.y() * mouse_move_sensitivity));
         m_last_mouse_pos = event->pos();
     }
+    else 
+    {
+        // 其他情况，传递给选择管理器处理选择框更新
+        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
+        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+        if (m_context) {
+            m_context->get_selection_manager()->handle_mouse_move(mouse_pos);
+        }
+    }
 }
 
 void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
@@ -155,6 +173,16 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
         m_is_panning = false;
         setCursor(Qt::ArrowCursor);
     }
+    else if (event->button() == Qt::LeftButton) {
+        // 结束选择操作
+        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
+        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+        if (m_context) {
+            m_context->get_selection_manager()->handle_mouse_release(mouse_pos, event->button());
+        }
+    }
+
+    update();
 }
 
 void CANVAS_SHOW::wheelEvent(QWheelEvent *event)

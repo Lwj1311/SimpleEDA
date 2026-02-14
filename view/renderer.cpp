@@ -165,13 +165,13 @@ void RENDERER::render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& v
     }
 
     // 1. 空间查询：只获取当前视口（viewport）内的图元
-    std::vector<eda::graphics::VIEW_ITEM*> visible_items;
+    std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> visible_items;
     scene->query_visible_items(viewport, visible_items);
 
     LOG_INFO(QString("Number of visible items: %1").arg(visible_items.size()).toStdString());
 
     // 2. 遍历并渲染
-    for (auto* item : visible_items) {
+    for (auto& item : visible_items) {
         // 调用 VIEW_ITEM 的 draw 方法进行渲染
         item->draw(*this);
     }

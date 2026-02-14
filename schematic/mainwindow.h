@@ -73,7 +73,7 @@ private:
     SCHEMATIC_CONTEXT* m_context;
 
     // Test line item
-    LINE_VIEW_ITEM* m_test_line_item;
+    std::shared_ptr<eda::graphics::LINE_VIEW_ITEM>   m_ptr_test_line;
 
 };
 

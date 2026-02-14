@@ -44,7 +44,7 @@ public:
     // 以特定点为中心缩放 (例如鼠标所在位置)
     void zoom_at(const POINT2D &screen_pos, REAL factor);
 
-    POINT2D world_to_screen_new(const POINT2D &world_pos, const TRANSFORM2D &view_matrix);
+    // POINT2D world_to_screen_new(const POINT2D &world_pos, const TRANSFORM2D &view_matrix);
 
     void zoom_at_old(const POINT2D &screen_pos, REAL factor);
 

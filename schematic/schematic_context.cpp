@@ -18,6 +18,7 @@
 #include "view/view_manager.h"
 #include "view/renderer.h"
 #include "view/schematic_scene.h"
+#include "view/selection_manager.h"
 #include "view/units.h"
 #include "log/log_manager.h"
 
@@ -33,6 +34,7 @@ SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
     , m_view_manager(new eda::graphics::VIEW_MANAGER())
     , m_renderer(new RENDERER())
     , m_scene(new eda::core::SCHEMATIC_SCENE())
+    , m_selection_manager(new SELECTION_MANAGER())
 {
     if (parent) {
         create_canvas(parent);
@@ -44,6 +46,7 @@ SCHEMATIC_CONTEXT::~SCHEMATIC_CONTEXT()
     delete m_view_manager;
     delete m_renderer;
     delete m_scene;
+    delete m_selection_manager;
     // Don't delete m_canvas here because it's parented to the main window
 }
 
@@ -56,15 +59,24 @@ void SCHEMATIC_CONTEXT::create_canvas(QWidget* parent)
     // Initialize canvas with this context
     m_canvas = canvas;
     canvas->set_schematic_context(this);
+    
+    // Set canvas and context for selection manager
+    // m_selection_manager->set_canvas(canvas);
+    m_selection_manager->set_context(this);
 }
 
-void SCHEMATIC_CONTEXT::initialize(CANVAS_SHOW* canvas)
-{
-    m_canvas = canvas;
-    if (canvas) {
-        canvas->set_schematic_context(this);
-    }
-}
+// void SCHEMATIC_CONTEXT::initialize(CANVAS_SHOW* canvas)
+// {
+//     m_canvas = canvas;
+//     if (canvas) {
+//         canvas->set_schematic_context(this);
+        
+//         // Set canvas and context for selection manager
+//         // m_selection_manager->set_canvas(canvas);
+       
+//     }
+//      m_selection_manager->set_context(this);
+// }
 
 void SCHEMATIC_CONTEXT::zoom_in(const POINT2D& screen_pos)
 {
@@ -165,6 +177,12 @@ RENDERER* SCHEMATIC_CONTEXT::get_renderer() const
 SCHEMATIC_SCENE* SCHEMATIC_CONTEXT::get_scene() const
 {
     return m_scene;
+}
+
+// Get selection manager
+SELECTION_MANAGER* SCHEMATIC_CONTEXT::get_selection_manager() const
+{
+    return m_selection_manager;
 }
 
 // Get current viewport in world coordinates

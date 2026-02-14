@@ -35,14 +35,16 @@ SCHEMATIC_SCENE::SCHEMATIC_SCENE() {
 SCHEMATIC_SCENE::~SCHEMATIC_SCENE() {
 }
 
-void SCHEMATIC_SCENE::insert_item(eda::graphics::VIEW_ITEM* item) {
+void SCHEMATIC_SCENE::insert_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     if (!item) return;
     
     insert_item_recursive(m_root.get(), item);
 }
 
-void SCHEMATIC_SCENE::insert_item_recursive(SceneNode* node, eda::graphics::VIEW_ITEM* item) {
+void SCHEMATIC_SCENE::insert_item_recursive(SceneNode* node, std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     // 检查item是否在当前节点的边界内
+    if( item == nullptr) return;
+
     RECT_BOX item_boundary;
     item_boundary.min() = item->getBoundingBoxMin();
     item_boundary.max() = item->getBoundingBoxMax();
@@ -67,19 +69,25 @@ void SCHEMATIC_SCENE::insert_item_recursive(SceneNode* node, eda::graphics::VIEW
     }
 }
 
-void SCHEMATIC_SCENE::remove_item(eda::graphics::VIEW_ITEM* item) {
+void SCHEMATIC_SCENE::remove_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     if (!item) return;
     
     remove_item_recursive(m_root.get(), item);
 }
 
-void SCHEMATIC_SCENE::remove_item_recursive(SceneNode* node, eda::graphics::VIEW_ITEM* item) {
+void SCHEMATIC_SCENE::remove_item_recursive(SceneNode* node, std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     if (!node) return;
     
     // 检查item是否在当前节点中
-    auto it = std::find(node->items.begin(), node->items.end(), item);
-    if (it != node->items.end()) {
-        node->items.erase(it);
+    auto it = node->items.begin();
+    while (it != node->items.end()) {
+        if (auto shared_item = it->lock()) {
+            if (shared_item == item) {
+                it = node->items.erase(it);
+                continue;
+            }
+        }
+        ++it;
     }
     
     // 如果不是叶节点，递归删除
@@ -90,11 +98,11 @@ void SCHEMATIC_SCENE::remove_item_recursive(SceneNode* node, eda::graphics::VIEW
     }
 }
 
-void SCHEMATIC_SCENE::query_visible_items(const RECT_BOX& viewport, std::vector<eda::graphics::VIEW_ITEM*>& out_results) {
+void SCHEMATIC_SCENE::query_visible_items(const RECT_BOX& viewport, std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>>& out_results) {
     query_items_recursive(m_root.get(), viewport, out_results);
 }
 
-void SCHEMATIC_SCENE::query_items_recursive(SceneNode* node, const RECT_BOX& viewport, std::vector<eda::graphics::VIEW_ITEM*>& out_results) {
+void SCHEMATIC_SCENE::query_items_recursive(SceneNode* node, const RECT_BOX& viewport, std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>>& out_results) {
     if (!node) return;
     
     // 检查当前节点是否与视口相交
@@ -104,13 +112,15 @@ void SCHEMATIC_SCENE::query_items_recursive(SceneNode* node, const RECT_BOX& vie
     
     // 如果是叶节点，检查其中的每个item
     if (node->is_leaf()) {
-        for (eda::graphics::VIEW_ITEM* item : node->items) {
-            RECT_BOX item_boundary;
-            item_boundary.min() = item->getBoundingBoxMin();
-            item_boundary.max() = item->getBoundingBoxMax();
-            
-            if (item_boundary.intersects(viewport)) {
-                out_results.push_back(item);
+        for (auto& weak_item : node->items) {
+            if (auto item = weak_item.lock()) {
+                RECT_BOX item_boundary;
+                item_boundary.min() = item->getBoundingBoxMin();
+                item_boundary.max() = item->getBoundingBoxMax();
+                
+                if (item_boundary.intersects(viewport)) {
+                    out_results.push_back(item);
+                }
             }
         }
     } else {
@@ -148,14 +158,16 @@ void SCHEMATIC_SCENE::split_node(SceneNode* node) {
     node->children[3]->boundary.max() = POINT2D(node->boundary.max().x(), node->boundary.max().y());
     
     // 将当前节点的item重新分配到子节点
-    for (eda::graphics::VIEW_ITEM* item : node->items) {
-        RECT_BOX item_boundary;
-        item_boundary.min() = item->getBoundingBoxMin();
-        item_boundary.max() = item->getBoundingBoxMax();
-        
-        for (int i = 0; i < 4; ++i) {
-            if (node->children[i]->boundary.intersects(item_boundary)) {
-                node->children[i]->items.push_back(item);
+    for (auto& weak_item : node->items) {
+        if (auto item = weak_item.lock()) {
+            RECT_BOX item_boundary;
+            item_boundary.min() = item->getBoundingBoxMin();
+            item_boundary.max() = item->getBoundingBoxMax();
+            
+            for (int i = 0; i < 4; ++i) {
+                if (node->children[i]->boundary.intersects(item_boundary)) {
+                    node->children[i]->items.push_back(item);
+                }
             }
         }
     }

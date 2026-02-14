@@ -39,14 +39,13 @@
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
     , m_context(new SCHEMATIC_CONTEXT(this))
-    , m_test_line_item(nullptr)
+    , m_ptr_test_line(nullptr)
 {
     init_ui();
 }
 
 MainWindow::~MainWindow()
 {
-    delete m_test_line_item;
     delete m_context;
 }
 
@@ -292,8 +291,8 @@ void MainWindow::on_action_draw_line_triggered()
             
             // Test LINE_VIEW_ITEM functionality
             // Create a LINE_VIEW_ITEM object if it doesn't exist
-            if (!m_test_line_item) {
-                m_test_line_item = new eda::graphics::LINE_VIEW_ITEM();
+            if (!m_ptr_test_line) {
+                m_ptr_test_line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
             }
             
             // Define line points in physical units (mm) and convert to internal units
@@ -302,17 +301,17 @@ void MainWindow::on_action_draw_line_triggered()
             POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
             
             // Set line endpoints
-            m_test_line_item->setLineEndpoints(start, end);
+            m_ptr_test_line->setLineEndpoints(start, end);
             
             // Set line properties
-            m_test_line_item->setLineWidth(2.0);
-            m_test_line_item->setStrokeColor(0xFF0000FF); // Red color with full opacity
+            m_ptr_test_line->setLineWidth(2.0);
+            m_ptr_test_line->setStrokeColor(0xFF0000FF); // Red color with full opacity
             
             // Use LINE_VIEW_ITEM with scene->insert_item()
             // This ensures the line is added to the scene and will be drawn in render_all()
             SCHEMATIC_SCENE* scene = m_context->get_scene();
             if (scene) {
-                scene->insert_item(m_test_line_item);
+                scene->insert_item(m_ptr_test_line);
                 LOG_INFO("Line added to scene via LINE_VIEW_ITEM");
             } else {
                 LOG_INFO("Scene is null");

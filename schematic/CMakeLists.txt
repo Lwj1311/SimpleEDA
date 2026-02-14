@@ -24,6 +24,7 @@ set( VIEW_MANAGER_SRC
         ../view/renderer.cpp
         ../view/schematic_scene.cpp
         schematic_context.cpp
+        status_bar_manager.cpp
 
         ../view/selection_manager.cpp
         # ../view/canvas_coroutine_manager.cpp

@@ -22,6 +22,7 @@
 #include <vector>
 #include <items/view_item.h>
 #include <core/core_basic_types.h>
+#include <unordered_set>
 
 namespace eda {
 namespace core {
@@ -49,8 +50,14 @@ public:
     // 移除物体
     void remove_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item);
 
+    std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> get_all_items();
+
+    void clear_all_items();
+
 private:
     std::unique_ptr<SceneNode> m_root;
+
+    std::unordered_set<std::shared_ptr<eda::graphics::VIEW_ITEM>> m_all_items;
     
     // 私有辅助方法
     void insert_item_recursive(SceneNode* node, std::shared_ptr<eda::graphics::VIEW_ITEM> item);

@@ -15,6 +15,10 @@
  */
 
 #include "draw_actions.h"
+#include "log/log_manager.h"
+#include "schematic_context.h"
+#include "./items/line_view_item.h"
+#include "./view/units.h"
 
 // Initialize the static singleton instance
 DRAW_ACTIONS* DRAW_ACTIONS::s_instance = nullptr;
@@ -104,4 +108,114 @@ QAction* DRAW_ACTIONS::get_action_draw_polyline() const
 QAction* DRAW_ACTIONS::get_action_draw_spline() const
 {
     return m_action_draw_spline;
+}
+
+void DRAW_ACTIONS::set_action_connection()
+{
+
+    if( m_action_draw_line)
+    {
+        connect(m_action_draw_line, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_line_triggered);
+    }
+
+    if( m_action_draw_circle )
+    {
+        connect(m_action_draw_circle, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_circle_triggered);
+    }
+    
+    if( m_action_draw_arc)
+    {
+        connect(m_action_draw_arc, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_arc_triggered);
+    }
+
+    if( m_action_draw_polyline)
+    {
+        connect(m_action_draw_polyline, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_polyline_triggered);
+    }
+
+    if( m_action_draw_spline )
+    {
+        connect(m_action_draw_spline, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_spline_triggered);
+    }
+}
+
+void DRAW_ACTIONS::on_action_draw_line_triggered()
+{
+    LOG_INFO("Draw line action triggered");
+    
+    // Get renderer from schematic context
+    if (m_context) {
+        LOG_INFO("m_context is valid");
+        RENDERER* renderer = m_context->get_renderer();
+        if (renderer) {
+            LOG_INFO("Renderer is valid, adding line");
+            
+            // Test LINE_VIEW_ITEM functionality
+            // Create a LINE_VIEW_ITEM object if it doesn't exist
+            // if (!m_ptr_test_line) {
+            //     m_ptr_test_line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
+            // }
+            auto line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
+            
+            // Define line points in physical units (mm) and convert to internal units
+            // 1mm = 1,000,000 internal units
+            POINT2D start(Units::mm_to_internal(30.0), Units::mm_to_internal(40.0));
+            POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
+            
+            // Set line endpoints
+            line->setLineEndpoints(start, end);
+            
+            // Set line properties
+            line->setLineWidth(2.0);
+            line->setStrokeColor(0xFF0000FF); // Red color with full opacity
+            
+            // Use LINE_VIEW_ITEM with scene->insert_item()
+            // This ensures the line is added to the scene and will be drawn in render_all()
+            // SCHEMATIC_SCENE* scene = m_context->get_scene();
+            // if (scene) {
+            //     scene->insert_item(m_ptr_test_line);
+            //     LOG_INFO("Line added to scene via LINE_VIEW_ITEM");
+            // } else {
+            //     LOG_INFO("Scene is null");
+            // }
+            m_context->insert_items_to_scene(line);
+            
+            // Update canvas to show the line
+            // CANVAS_SHOW* canvas = m_context->get_canvas();
+            // if (canvas) {
+            //     canvas->update();
+            // }
+            m_context->update_canvas();
+            LOG_INFO("LINE_VIEW_ITEM test completed");
+        } else {
+            LOG_INFO("Renderer is null");
+        }
+    } else {
+        LOG_INFO("m_context is null");
+    }
+}
+
+
+void DRAW_ACTIONS::on_action_draw_circle_triggered()
+{
+    LOG_INFO("Draw circle action triggered");
+    // TODO: Implement draw circle functionality
+}
+
+void DRAW_ACTIONS::on_action_draw_arc_triggered()
+{
+    LOG_INFO("Draw arc action triggered");
+    // TODO: Implement draw arc functionality
+}
+
+void DRAW_ACTIONS::on_action_draw_polyline_triggered()
+{
+    LOG_INFO("Draw polyline action triggered");
+    // TODO: Implement draw polyline functionality
+}
+
+void DRAW_ACTIONS::on_action_draw_spline_triggered()
+{
+    LOG_INFO("Draw spline action triggered");
+    // TODO: Implement draw spline functionality
 }

@@ -17,6 +17,7 @@
 #define SCHEMATIC_CONTEXT_H
 
 #include "include/core/core_basic_types.h"
+#include <QString>
 
 class QWidget;
 class CANVAS_SHOW;
@@ -31,6 +32,12 @@ namespace eda::core {
 class SCHEMATIC_SCENE;
 }
 using eda::core::SCHEMATIC_SCENE;
+
+namespace eda::graphics {
+class VIEW_ITEM;
+}
+
+class STATUS_BAR_MANAGER;
 
 class SCHEMATIC_CONTEXT
 {
@@ -84,6 +91,18 @@ public:
     // Get parent widget
     QWidget* parent() const;
 
+    // 更新状态提示信息
+    void update_status_message(const QString& message);
+
+    // 更新坐标显示
+    void update_coordinates(const POINT2D& pos);
+
+    //canvas update
+    void update_canvas();
+
+    //insert item to scene
+    void insert_items_to_scene(std::shared_ptr<eda::graphics::VIEW_ITEM> item);
+
 private:
     // Create and initialize canvas
     void create_canvas(QWidget* parent);
@@ -106,6 +125,8 @@ private:
 
     // Selection manager for handling item selection
     SELECTION_MANAGER* m_selection_manager;
+
+    STATUS_BAR_MANAGER* m_status_bar_manager;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

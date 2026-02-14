@@ -35,9 +35,22 @@ SCHEMATIC_SCENE::SCHEMATIC_SCENE() {
 SCHEMATIC_SCENE::~SCHEMATIC_SCENE() {
 }
 
+ void SCHEMATIC_SCENE::clear_all_items() {
+    m_all_items.clear(); // 释放所有所有权
+        // 重建根节点（清空四叉树索引）
+    m_root = std::make_unique<SceneNode>();
+    RECT_BOX initial_boundary;
+    initial_boundary.min() = POINT2D(-10e9, -10e9);
+    initial_boundary.max() = POINT2D(10e9, 10e9);
+    m_root->boundary = initial_boundary;
+}
+
 void SCHEMATIC_SCENE::insert_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     if (!item) return;
     
+     // 1. 先加入总仓库（掌控所有权）
+    m_all_items.insert(item);
+
     insert_item_recursive(m_root.get(), item);
 }
 
@@ -72,6 +85,8 @@ void SCHEMATIC_SCENE::insert_item_recursive(SceneNode* node, std::shared_ptr<eda
 void SCHEMATIC_SCENE::remove_item(std::shared_ptr<eda::graphics::VIEW_ITEM> item) {
     if (!item) return;
     
+     m_all_items.erase(item);
+
     remove_item_recursive(m_root.get(), item);
 }
 
@@ -181,6 +196,11 @@ bool SCHEMATIC_SCENE::should_split(const SceneNode* node) const {
     const int MAX_ITEMS_PER_NODE = 4;
     return node->items.size() > MAX_ITEMS_PER_NODE;
 }
+
+std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> SCHEMATIC_SCENE::get_all_items() {
+        return {m_all_items.begin(), m_all_items.end()};
+    }
+
 
 } // namespace core
 } // namespace eda

@@ -25,7 +25,9 @@ class SCHEMATIC_CONTEXT;
 class DRAW_ACTIONS;
 class QStatusBar;
 class QLabel;
-// class QAction;
+// class STATUS_BAR_MANAGER;
+
+
 namespace eda::graphics {
 class LINE_VIEW_ITEM;
 }
@@ -46,10 +48,6 @@ private:
     void create_view_panel(SARibbonCategory* category);
     void create_draw_panel(SARibbonCategory* category);
     void create_ribbon_applicationButton();
-    
-    // Status bar related methods
-    void init_status_bar();
-    void update_status_bar_message(const QString& message);
     
 public:
     // Status bar public methods
@@ -73,11 +71,11 @@ private Q_SLOTS:
     void on_action_center_view_triggered();
     
     // Slots for Draw panel actions
-    void on_action_draw_line_triggered();
-    void on_action_draw_circle_triggered();
-    void on_action_draw_arc_triggered();
-    void on_action_draw_polyline_triggered();
-    void on_action_draw_spline_triggered();
+    // void on_action_draw_line_triggered();
+    // // void on_action_draw_circle_triggered();
+    // void on_action_draw_arc_triggered();
+    // void on_action_draw_polyline_triggered();
+    // void on_action_draw_spline_triggered();
 
 private:
     // Schematic context
@@ -87,8 +85,10 @@ private:
     std::shared_ptr<eda::graphics::LINE_VIEW_ITEM>   m_ptr_test_line;
     
     // Status bar related variables
-    QLabel* m_status_message_label;
-    QLabel* m_coordinates_label;
+    // QLabel* m_status_message_label;
+    // QLabel* m_coordinates_label;
+
+    // STATUS_BAR_MANAGER*     m_statusBarManager;
 
 };
 

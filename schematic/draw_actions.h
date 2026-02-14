@@ -20,6 +20,8 @@
 #include <QObject>
 #include <QAction>
 
+class SCHEMATIC_CONTEXT;
+
 class DRAW_ACTIONS : public QObject
 {
     Q_OBJECT
@@ -38,6 +40,20 @@ public:
     QAction* get_action_draw_polyline() const;
     QAction* get_action_draw_spline() const;
 
+    void set_action_connection();
+
+    void set_schematic_context(SCHEMATIC_CONTEXT* context) {
+        m_context = context;
+    }
+        
+
+private Q_SLOTS:
+    void on_action_draw_line_triggered();
+    void on_action_draw_circle_triggered();
+    void on_action_draw_arc_triggered();
+    void on_action_draw_polyline_triggered();
+    void on_action_draw_spline_triggered();
+
 private:
     // Initialize all drawing actions
     void init_actions();
@@ -51,6 +67,9 @@ private:
 
     // Singleton instance
     static DRAW_ACTIONS* s_instance;
+
+
+    SCHEMATIC_CONTEXT* m_context;
 };
 
 #endif // DRAW_ACTIONS_H

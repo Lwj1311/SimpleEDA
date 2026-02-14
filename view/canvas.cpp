@@ -16,7 +16,7 @@
 #include "canvas.h"
 #include "schematic_grid.h"
 #include "../schematic/schematic_context.h"
-#include "../schematic/mainwindow.h"
+// #include "../schematic/mainwindow.h"
 #include "renderer.h"
 #include "log/log_manager.h"
 #include <QMouseEvent>
@@ -174,11 +174,7 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
         POINT2D world_pos = m_context->screen_to_world(screen_pos);
         
-        // 获取 MainWindow 指针并更新状态栏
-        MainWindow* main_window = dynamic_cast<MainWindow*>(m_context->parent());
-        if (main_window) {
-            main_window->update_coordinates(world_pos);
-        }
+        m_context->update_coordinates(world_pos);
     }
 }
 

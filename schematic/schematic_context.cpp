@@ -21,7 +21,8 @@
 #include "view/selection_manager.h"
 #include "view/units.h"
 #include "log/log_manager.h"
-
+#include "status_bar_manager.h"
+#include "./items/view_item.h"
 // Include OpenGL headers for rendering
 #ifdef _WIN32
 #include <windows.h>
@@ -36,6 +37,7 @@ SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
     , m_renderer(new RENDERER())
     , m_scene(new eda::core::SCHEMATIC_SCENE())
     , m_selection_manager(new SELECTION_MANAGER())
+    , m_status_bar_manager( new STATUS_BAR_MANAGER(parent))
 {
     if (parent) {
         create_canvas(parent);
@@ -66,18 +68,6 @@ void SCHEMATIC_CONTEXT::create_canvas(QWidget* parent)
     m_selection_manager->set_context(this);
 }
 
-// void SCHEMATIC_CONTEXT::initialize(CANVAS_SHOW* canvas)
-// {
-//     m_canvas = canvas;
-//     if (canvas) {
-//         canvas->set_schematic_context(this);
-        
-//         // Set canvas and context for selection manager
-//         // m_selection_manager->set_canvas(canvas);
-       
-//     }
-//      m_selection_manager->set_context(this);
-// }
 
 void SCHEMATIC_CONTEXT::zoom_in(const POINT2D& screen_pos)
 {
@@ -123,30 +113,22 @@ void SCHEMATIC_CONTEXT::pan(const POINT2D& delta)
     }
 }
 
-// void SCHEMATIC_CONTEXT::update_view(double scale, const POINT2D& offset)
-// {
-//     if (m_view_manager) {
-//         m_view_manager->set_scale(scale);
-//         m_view_manager->set_offset(offset);
-//     }
-    
-//     if (m_canvas) {
-//         m_canvas->update();
-//     }
-// }
+void SCHEMATIC_CONTEXT::update_canvas()
+{
+    if( m_canvas )
+    {
+        m_canvas->update();
+    }
+}
 
-// 当 UI 触发缩放动作时（例如点击了按钮）
-// void SCHEMATIC_CONTEXT::perform_zoom_in()
-// {
-//     if (m_view_manager) {
-//         m_view_manager->zoom_in();
-//     }
-    
-//     if (m_canvas) {
-//         m_canvas->update(); // 在这里统一触发刷新
-//     }
-// }
 
+void SCHEMATIC_CONTEXT::insert_items_to_scene(std::shared_ptr<eda::graphics::VIEW_ITEM> item)
+{
+    if( m_scene)
+    {
+        m_scene->insert_item(item);
+    }
+}
 // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
 void SCHEMATIC_CONTEXT::on_canvas_panned(const POINT2D& delta)
 {
@@ -291,4 +273,21 @@ POINT2D SCHEMATIC_CONTEXT::screen_to_world(const POINT2D& screen_pos) const
 QWidget* SCHEMATIC_CONTEXT::parent() const
 {
     return m_parent;
+}
+
+void SCHEMATIC_CONTEXT::update_status_message(const QString& message)
+{
+    if( m_status_bar_manager)
+    {
+        m_status_bar_manager->update_status_message(message);
+    }
+}
+
+
+void SCHEMATIC_CONTEXT::update_coordinates(const POINT2D& pos)
+{
+    if( m_status_bar_manager)
+    {
+        m_status_bar_manager->update_coordinates(pos);
+    }
 }

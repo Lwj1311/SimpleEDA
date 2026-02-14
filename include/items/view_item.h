@@ -33,14 +33,14 @@ class RENDERER;
 namespace eda::graphics {
 
 // UUID结构体定义
-struct UUID {
+struct KKID {
     uint64_t data[2]; // 仅占用16字节内存
     
-    bool operator<(const UUID& other) const {
+    bool operator<(const KKID& other) const {
         return data[0] < other.data[0] || (data[0] == other.data[0] && data[1] < other.data[1]);
     }
     
-    bool operator==(const UUID& other) const {
+    bool operator==(const KKID& other) const {
         return data[0] == other.data[0] && data[1] == other.data[1];
     }
     
@@ -68,8 +68,8 @@ public:
     void setId(uint32_t id) { m_itemId = id; }
 
     // ===== UUID 唯一标识 =====
-    const UUID& getUuid() const { return m_uuid; }
-    std::string getUuidString() const { return m_uuid.to_string(); }
+    const KKID& getKkid() const { return m_uuid; }
+    std::string getKkidString() const { return m_uuid.to_string(); }
     void generateNewUuid();
 
     // ===== 状态管理 =====
@@ -152,7 +152,7 @@ protected:
     REAL m_lineWidth = 1.0;
 
     // UUID 唯一标识
-    UUID m_uuid;
+    KKID m_uuid;
 };
 
 } // namespace eda::graphics

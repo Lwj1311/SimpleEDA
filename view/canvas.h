@@ -20,8 +20,16 @@
 #include <QOpenGLFunctions>
 #include <core/core_basic_types.h>
 
+
 class SCHEMATIC_GRID;
 class SCHEMATIC_CONTEXT;
+
+namespace eda {
+namespace graphics {
+    class CANVAS_COROUTINE_MANAGER;
+}}
+
+using namespace eda::graphics;
 
 class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions
 {
@@ -42,6 +50,12 @@ public:
     // Draw grid
     void draw_grid(const MATRIX3D& view_matrix);
 
+    //获取协程管理器
+    eda::graphics::CANVAS_COROUTINE_MANAGER* get_corouting_manager() const
+    {
+        return m_coroutine_manager;
+    }
+
 protected:
     void initializeGL() override;
     void paintGL() override;
@@ -52,6 +66,12 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+
+    
+
+//协程
+private:
+    eda::graphics::CANVAS_COROUTINE_MANAGER*  m_coroutine_manager;
 
 private:
     // View properties

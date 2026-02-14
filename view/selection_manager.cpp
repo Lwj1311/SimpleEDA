@@ -16,7 +16,7 @@
 #include "schematic_scene.h"
 #include "view_manager.h"
 #include "units.h"
-
+#include "log/log_manager.h"
 namespace eda::graphics {
 
 SELECTION_MANAGER::SELECTION_MANAGER() {
@@ -107,6 +107,7 @@ bool SELECTION_MANAGER::handle_mouse_press(const POINT2D& mouse_pos, Qt::MouseBu
 bool SELECTION_MANAGER::handle_mouse_move(const POINT2D& mouse_pos) {
     if (m_is_drawing_selection_box) {
         // 更新选择框
+        LOG_INFO("update_selection_box mouse_pos : {:.2f} {:.2f}", mouse_pos.x(), mouse_pos.y());
         update_selection_box(mouse_pos);
         return true;
     }
@@ -153,7 +154,7 @@ void SELECTION_MANAGER::update_selection_box(const POINT2D& current_pos) {
     POINT2D internal_current(world_current.x() * Units::MM_TO_INTERNAL_UNIT, world_current.y() * Units::MM_TO_INTERNAL_UNIT);
     
     m_selection_box.extend(internal_start);
-    m_selection_box.extend(world_current);
+    m_selection_box.extend(internal_current);
 }
 
 void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos) {

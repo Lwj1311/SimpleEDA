@@ -24,12 +24,12 @@
 class SCHEMATIC_GRID;
 class SCHEMATIC_CONTEXT;
 
-namespace eda {
-namespace graphics {
-    class CANVAS_COROUTINE_MANAGER;
-}}
+// namespace eda {
+// namespace graphics {
+//     class CANVAS_COROUTINE_MANAGER;
+// }}
 
-using namespace eda::graphics;
+// using namespace eda::graphics;
 
 class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions
 {
@@ -51,10 +51,10 @@ public:
     void draw_grid(const MATRIX3D& view_matrix);
 
     //获取协程管理器
-    eda::graphics::CANVAS_COROUTINE_MANAGER* get_corouting_manager() const
-    {
-        return m_coroutine_manager;
-    }
+    // eda::graphics::CANVAS_COROUTINE_MANAGER* get_corouting_manager() const
+    // {
+    //     return m_coroutine_manager;
+    // }
 
 protected:
     void initializeGL() override;
@@ -69,9 +69,9 @@ protected:
 
     
 
-//协程
-private:
-    eda::graphics::CANVAS_COROUTINE_MANAGER*  m_coroutine_manager;
+// //协程
+// private:
+//     eda::graphics::CANVAS_COROUTINE_MANAGER*  m_coroutine_manager;
 
 private:
     // View properties

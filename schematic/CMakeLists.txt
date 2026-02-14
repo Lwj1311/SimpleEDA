@@ -26,7 +26,7 @@ set( VIEW_MANAGER_SRC
         schematic_context.cpp
 
         ../view/selection_manager.cpp
-        ../view/canvas_coroutine_manager.cpp
+        # ../view/canvas_coroutine_manager.cpp
 
 )
 

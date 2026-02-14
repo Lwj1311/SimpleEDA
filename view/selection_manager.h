@@ -20,12 +20,9 @@
 #include <QMouseEvent>
 
 class SCHEMATIC_CONTEXT;
-
-namespace eda::graphics {
-
 class CANVAS_SHOW;
 
-
+namespace eda::graphics {
 /**
  * @brief 选择管理器类
  * 用于管理画布中的图元选择，处理鼠标事件，实现选中功能

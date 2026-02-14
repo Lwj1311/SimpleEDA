@@ -21,6 +21,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include "selection_manager.h"
+#include "canvas_coroutine_manager.h"
 
 CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
@@ -28,6 +29,7 @@ CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_is_panning(false)
     , m_context(nullptr)
     , m_grid(new SCHEMATIC_GRID())
+    , m_coroutine_manager(new CANVAS_COROUTINE_MANAGER(this))
 {
     setObjectName("canvas");
     setMouseTracking(true);

@@ -30,7 +30,8 @@
 #include <GL/gl.h>
 
 SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
-    : m_canvas(nullptr)
+    : m_parent(parent)
+    , m_canvas(nullptr)
     , m_view_manager(new eda::graphics::VIEW_MANAGER())
     , m_renderer(new RENDERER())
     , m_scene(new eda::core::SCHEMATIC_SCENE())
@@ -275,4 +276,19 @@ void SCHEMATIC_CONTEXT::render_all()
     // 获取当前视口（世界坐标）
     RECT_BOX viewport = get_current_viewport_world();
     m_renderer->render_scene(m_scene, viewport);
+}
+
+// Coordinate conversion: screen to world
+POINT2D SCHEMATIC_CONTEXT::screen_to_world(const POINT2D& screen_pos) const
+{
+    if (m_view_manager) {
+        return m_view_manager->screen_to_world(screen_pos);
+    }
+    return screen_pos;
+}
+
+// Get parent widget
+QWidget* SCHEMATIC_CONTEXT::parent() const
+{
+    return m_parent;
 }

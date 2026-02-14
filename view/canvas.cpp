@@ -16,11 +16,13 @@
 #include "canvas.h"
 #include "schematic_grid.h"
 #include "../schematic/schematic_context.h"
+#include "../schematic/mainwindow.h"
 #include "renderer.h"
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include "selection_manager.h"
+#include "units.h"
 
 CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
@@ -163,6 +165,19 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
         if (m_context) {
             m_context->get_selection_manager()->handle_mouse_move(mouse_pos);
+        }
+    }
+    
+    // 更新状态栏中的坐标信息
+    if (m_context) {
+        // 将屏幕坐标转换为世界坐标
+        POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
+        POINT2D world_pos = m_context->screen_to_world(screen_pos);
+        
+        // 获取 MainWindow 指针并更新状态栏
+        MainWindow* main_window = dynamic_cast<MainWindow*>(m_context->parent());
+        if (main_window) {
+            main_window->update_coordinates(world_pos);
         }
     }
 }

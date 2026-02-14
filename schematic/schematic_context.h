@@ -78,12 +78,20 @@ public:
     // Get current viewport in world coordinates
     RECT_BOX get_current_viewport_world() const;
 
+    // Coordinate conversion
+    POINT2D screen_to_world(const POINT2D& screen_pos) const;
+
+    // Get parent widget
+    QWidget* parent() const;
 
 private:
     // Create and initialize canvas
     void create_canvas(QWidget* parent);
 
 private:
+    // Parent widget
+    QWidget* m_parent;
+
     // Canvas for rendering
     CANVAS_SHOW* m_canvas;
 

@@ -19,6 +19,8 @@
 #include <QDebug>
 #include <QColor>
 #include <QMessageBox>
+#include <QStatusBar>
+#include <QLabel>
 #include "mainwindow.h"
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
@@ -53,6 +55,7 @@ void MainWindow::init_ui()
 {
     setWindowTitle(tr("SimpleEDA"));
     create_ribbon_tabs();
+    init_status_bar();
     
     // Get Canvas from schematic context
     CANVAS_SHOW* canvas = m_context->get_canvas();
@@ -354,5 +357,52 @@ void MainWindow::on_action_draw_spline_triggered()
 {
     LOG_INFO("Draw spline action triggered");
     // TODO: Implement draw spline functionality
+}
+
+
+// ========== Status Bar Methods ==========
+
+void MainWindow::init_status_bar()
+{
+    // Create status bar
+    QStatusBar* status_bar = statusBar();
+    if (!status_bar) {
+        status_bar = new QStatusBar(this);
+        setStatusBar(status_bar);
+    }
+    
+    // Create status message label
+    m_status_message_label = new QLabel(tr("Ready"), this);
+    m_status_message_label->setAlignment(Qt::AlignLeft);
+    m_status_message_label->setMinimumWidth(200);
+    
+    // Create coordinates label
+    m_coordinates_label = new QLabel(tr("X: 0.00 mm, Y: 0.00 mm"), this);
+    m_coordinates_label->setAlignment(Qt::AlignRight);
+    m_coordinates_label->setMinimumWidth(200);
+    
+    // Add labels to status bar
+    status_bar->addWidget(m_status_message_label, 1);
+    status_bar->addWidget(m_coordinates_label);
+}
+
+void MainWindow::update_status_bar_message(const QString& message)
+{
+    if (m_status_message_label) {
+        m_status_message_label->setText(message);
+    }
+}
+
+void MainWindow::update_coordinates(const POINT2D& pos)
+{
+    if (m_coordinates_label) {
+        // Convert internal units to mm
+        // double x_mm = Units::internal_to_mm(pos.x());
+        // double y_mm = Units::internal_to_mm(pos.y());
+        
+        // Update coordinates label
+        QString coordinates_text = QString(tr("X: %1 mm, Y: %2 mm")).arg(pos.x(), 0, 'f', 2).arg(pos.y(), 0, 'f', 2);
+        m_coordinates_label->setText(coordinates_text);
+    }
 }
 

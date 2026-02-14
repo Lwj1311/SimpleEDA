@@ -19,9 +19,12 @@
 
 #include "SARibbonBar.h"
 #include "SARibbonMainWindow.h"
+#include "core/core_basic_types.h"
 
 class SCHEMATIC_CONTEXT;
 class DRAW_ACTIONS;
+class QStatusBar;
+class QLabel;
 // class QAction;
 namespace eda::graphics {
 class LINE_VIEW_ITEM;
@@ -43,6 +46,14 @@ private:
     void create_view_panel(SARibbonCategory* category);
     void create_draw_panel(SARibbonCategory* category);
     void create_ribbon_applicationButton();
+    
+    // Status bar related methods
+    void init_status_bar();
+    void update_status_bar_message(const QString& message);
+    
+public:
+    // Status bar public methods
+    void update_coordinates(const POINT2D& pos);
     
     
 
@@ -74,6 +85,10 @@ private:
 
     // Test line item
     std::shared_ptr<eda::graphics::LINE_VIEW_ITEM>   m_ptr_test_line;
+    
+    // Status bar related variables
+    QLabel* m_status_message_label;
+    QLabel* m_coordinates_label;
 
 };
 

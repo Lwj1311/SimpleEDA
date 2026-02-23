@@ -226,18 +226,6 @@ std::shared_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item(const POINT2D& 
         return nullptr;
     }
     
-    // // 获取视图管理器，用于坐标转换
-    // eda::graphics::VIEW_MANAGER* view_manager = m_context->get_view_manager();
-    // if (!view_manager) {
-    //     return nullptr;
-    // }
-    
-    // // 将屏幕坐标转换为世界坐标
-    // POINT2D world_pos = view_manager->screen_to_world(mouse_pos);
-    
-    // // 将世界坐标转换为内部坐标（假设世界坐标是毫米）
-    // POINT2D internal_pos(world_pos.x() * Units::MM_TO_INTERNAL_UNIT, world_pos.y() * Units::MM_TO_INTERNAL_UNIT);
-    
     // 获取场景
     eda::core::SCHEMATIC_SCENE* scene = m_context->get_scene();
     if (!scene) {

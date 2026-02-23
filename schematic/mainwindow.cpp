@@ -41,7 +41,7 @@
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
     , m_context(new SCHEMATIC_CONTEXT(this))
-    , m_ptr_test_line(nullptr)
+    // , m_ptr_test_line(nullptr)
 {
     init_ui();
 }
@@ -188,6 +188,7 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("Draw"));
     DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+    //提供上下文
     draw_actions->set_schematic_context(m_context);
     LOG_INFO("draw_actions instance created");
 
@@ -220,6 +221,7 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     // connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
     panel->addLargeAction(action_draw_spline);
 
+    //设置响应函数
     draw_actions->set_action_connection();
 }
 
@@ -284,131 +286,3 @@ void MainWindow::on_action_center_view_triggered()
         m_context->reset_view();
     }
 }
-
-// ========== Draw Panel Slots ==========
-
-// void MainWindow::on_action_draw_line_triggered()
-// {
-//     LOG_INFO("Draw line action triggered");
-    
-//     // Get renderer from schematic context
-//     if (m_context) {
-//         LOG_INFO("m_context is valid");
-//         RENDERER* renderer = m_context->get_renderer();
-//         if (renderer) {
-//             LOG_INFO("Renderer is valid, adding line");
-            
-//             // Test LINE_VIEW_ITEM functionality
-//             // Create a LINE_VIEW_ITEM object if it doesn't exist
-//             if (!m_ptr_test_line) {
-//                 m_ptr_test_line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
-//             }
-            
-//             // Define line points in physical units (mm) and convert to internal units
-//             // 1mm = 1,000,000 internal units
-//             POINT2D start(Units::mm_to_internal(30.0), Units::mm_to_internal(40.0));
-//             POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
-            
-//             // Set line endpoints
-//             m_ptr_test_line->setLineEndpoints(start, end);
-            
-//             // Set line properties
-//             m_ptr_test_line->setLineWidth(2.0);
-//             m_ptr_test_line->setStrokeColor(0xFF0000FF); // Red color with full opacity
-            
-//             // Use LINE_VIEW_ITEM with scene->insert_item()
-//             // This ensures the line is added to the scene and will be drawn in render_all()
-//             SCHEMATIC_SCENE* scene = m_context->get_scene();
-//             if (scene) {
-//                 scene->insert_item(m_ptr_test_line);
-//                 LOG_INFO("Line added to scene via LINE_VIEW_ITEM");
-//             } else {
-//                 LOG_INFO("Scene is null");
-//             }
-            
-//             // Update canvas to show the line
-//             CANVAS_SHOW* canvas = m_context->get_canvas();
-//             if (canvas) {
-//                 canvas->update();
-//             }
-            
-//             LOG_INFO("LINE_VIEW_ITEM test completed");
-//         } else {
-//             LOG_INFO("Renderer is null");
-//         }
-//     } else {
-//         LOG_INFO("m_context is null");
-//     }
-// }
-
-// void MainWindow::on_action_draw_circle_triggered()
-// {
-//     LOG_INFO("Draw circle action triggered");
-//     // TODO: Implement draw circle functionality
-// }
-
-// void MainWindow::on_action_draw_arc_triggered()
-// {
-//     LOG_INFO("Draw arc action triggered");
-//     // TODO: Implement draw arc functionality
-// }
-
-// void MainWindow::on_action_draw_polyline_triggered()
-// {
-//     LOG_INFO("Draw polyline action triggered");
-//     // TODO: Implement draw polyline functionality
-// }
-
-// void MainWindow::on_action_draw_spline_triggered()
-// {
-//     LOG_INFO("Draw spline action triggered");
-//     // TODO: Implement draw spline functionality
-// }
-
-
-// ========== Status Bar Methods ==========
-
-// void MainWindow::init_status_bar()
-// {
-//     // Create status bar
-//     QStatusBar* status_bar = statusBar();
-//     if (!status_bar) {
-//         status_bar = new QStatusBar(this);
-//         setStatusBar(status_bar);
-//     }
-    
-//     // Create status message label
-//     m_status_message_label = new QLabel(tr("Ready"), this);
-//     m_status_message_label->setAlignment(Qt::AlignLeft);
-//     m_status_message_label->setMinimumWidth(200);
-    
-//     // Create coordinates label
-//     m_coordinates_label = new QLabel(tr("X: 0.00 mm, Y: 0.00 mm"), this);
-//     m_coordinates_label->setAlignment(Qt::AlignRight);
-//     m_coordinates_label->setMinimumWidth(200);
-    
-//     // Add labels to status bar
-//     status_bar->addWidget(m_status_message_label, 1);
-//     status_bar->addWidget(m_coordinates_label);
-// }
-
-// void MainWindow::update_status_bar_message(const QString& message)
-// {
-//     if (m_status_message_label) {
-//         m_status_message_label->setText(message);
-//     }
-// }
-
-// void MainWindow::update_coordinates(const POINT2D& pos)
-// {
-//     if (m_coordinates_label) {
-//         // Convert internal units to mm
-//         // double x_mm = Units::internal_to_mm(pos.x());
-//         // double y_mm = Units::internal_to_mm(pos.y());
-        
-//         // Update coordinates label
-//         QString coordinates_text = QString(tr("X: %1 mm, Y: %2 mm")).arg(pos.x(), 0, 'f', 2).arg(pos.y(), 0, 'f', 2);
-//         m_coordinates_label->setText(coordinates_text);
-//     }
-// }
-

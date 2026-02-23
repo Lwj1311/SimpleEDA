@@ -23,15 +23,6 @@
 
 class SCHEMATIC_CONTEXT;
 class DRAW_ACTIONS;
-class QStatusBar;
-class QLabel;
-// class STATUS_BAR_MANAGER;
-
-
-namespace eda::graphics {
-class LINE_VIEW_ITEM;
-}
-using eda::graphics::LINE_VIEW_ITEM;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -69,26 +60,10 @@ private Q_SLOTS:
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
-    
-    // Slots for Draw panel actions
-    // void on_action_draw_line_triggered();
-    // // void on_action_draw_circle_triggered();
-    // void on_action_draw_arc_triggered();
-    // void on_action_draw_polyline_triggered();
-    // void on_action_draw_spline_triggered();
 
 private:
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
-
-    // Test line item
-    std::shared_ptr<eda::graphics::LINE_VIEW_ITEM>   m_ptr_test_line;
-    
-    // Status bar related variables
-    // QLabel* m_status_message_label;
-    // QLabel* m_coordinates_label;
-
-    // STATUS_BAR_MANAGER*     m_statusBarManager;
 
 };
 

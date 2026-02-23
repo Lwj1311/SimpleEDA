@@ -90,7 +90,7 @@ void CANVAS_SHOW::paintGL()
 {
     // LOG_INFO("Starting paintGL in CANVAS_SHOW");
     // 1. 清屏
-    glClearColor(0.98f, 0.96f, 0.90f, 1.0f); // 浅暖色背景
+    glClearColor(0.9f, 0.9f, 0.9f, 1.0f); 
     glClear(GL_COLOR_BUFFER_BIT);
     // LOG_INFO("Cleared OpenGL color buffer with light warm background");
     

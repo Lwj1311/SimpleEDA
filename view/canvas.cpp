@@ -154,8 +154,13 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
             // 将世界坐标（毫米单位）转换为内部单位（1nm）
             POINT2D internal_pos(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
             point->setPosition(internal_pos);
-            point->setPointSize(5.0);
-            point->setFillColor(0xFF0000FF); // Red color with full opacity
+            
+            // 设置点样式
+            eda::graphics::POINT_STYLE_DATA point_style;
+            point_style.color = COLOR4D(0.3, 0.8, 0.2, 1.0); // Red color with full opacity
+            point_style.size = 2.0;
+            point_style.style = eda::graphics::POINT_STYLE::Circle;
+            point->setPointStyle(point_style);
             
             // 添加到场景
             m_context->insert_items_to_scene(point);

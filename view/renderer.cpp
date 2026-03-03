@@ -443,3 +443,56 @@ void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color, const
     // Reset point size
     glPointSize(1.0f);
 }
+
+void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_DATA& style, const MATRIX3D& view_matrix)
+{
+    if (!is_initialized()) {
+        return;
+    }
+
+    // Extract color components from COLOR4D
+    COLOR4D color = style.color;
+    float r = static_cast<float>(color(0));
+    float g = static_cast<float>(color(1));
+    float b = static_cast<float>(color(2));
+    float a = static_cast<float>(color(3));
+
+    // Set color
+    glColor4f(r, g, b, a);
+
+    // 将内部单位转换为物理单位（mm）
+    double x = Units::internal_to_mm(pos.x());
+    double y = Units::internal_to_mm(pos.y());
+    double size = style.size;
+
+    // Draw point based on style
+    switch (style.style) {
+    case eda::graphics::POINT_STYLE::Circle:
+        // Draw circle point
+        draw_circle(POINT2D(x, y), static_cast<float>(size / 2.0), QColor(r * 255, g * 255, b * 255, a * 255), true);
+        break;
+    case eda::graphics::POINT_STYLE::Square:
+        // Draw square point
+        draw_rectangle(
+            POINT2D(x - size / 2.0, y - size / 2.0),
+            POINT2D(x + size / 2.0, y + size / 2.0),
+            QColor(r * 255, g * 255, b * 255, a * 255),
+            true
+        );
+        break;
+    case eda::graphics::POINT_STYLE::Cross:
+        // Draw cross point
+        glLineWidth(1.0f);
+        glBegin(GL_LINES);
+        glVertex2d(x - size / 2.0, y);
+        glVertex2d(x + size / 2.0, y);
+        glVertex2d(x, y - size / 2.0);
+        glVertex2d(x, y + size / 2.0);
+        glEnd();
+        break;
+    default:
+        // Default to circle point
+        draw_circle(POINT2D(x, y), static_cast<float>(size / 2.0), QColor(r * 255, g * 255, b * 255, a * 255), true);
+        break;
+    }
+}

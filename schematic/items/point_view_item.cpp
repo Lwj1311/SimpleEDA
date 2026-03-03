@@ -18,9 +18,13 @@ namespace eda::graphics {
 
 POINT_VIEW_ITEM::POINT_VIEW_ITEM()
     : m_position(0.0, 0.0)
-    , m_pointSize(5.0)
-    , m_fillColor(0xFF0000FF) // Red color with full opacity
-{}
+    , m_pointStyle()
+{
+    // Set default point style
+    m_pointStyle.color = COLOR4D(1.0, 0.0, 0.0, 1.0); // Red color with full opacity
+    m_pointStyle.size = 5.0;
+    m_pointStyle.style = POINT_STYLE::Circle;
+}
 
 POINT_VIEW_ITEM::~POINT_VIEW_ITEM()
 {}
@@ -35,24 +39,47 @@ POINT2D POINT_VIEW_ITEM::getPosition() const
     return m_position;
 }
 
+void POINT_VIEW_ITEM::setPointStyle(const POINT_STYLE_DATA& style)
+{
+    m_pointStyle = style;
+}
+
+POINT_STYLE_DATA POINT_VIEW_ITEM::getPointStyle() const
+{
+    return m_pointStyle;
+}
+
 void POINT_VIEW_ITEM::setPointSize(double size)
 {
-    m_pointSize = size;
+    m_pointStyle.size = size;
 }
 
 double POINT_VIEW_ITEM::getPointSize() const
 {
-    return m_pointSize;
+    return m_pointStyle.size;
 }
 
 void POINT_VIEW_ITEM::setFillColor(uint32_t color)
 {
-    m_fillColor = color;
+    // Convert uint32_t color to COLOR4D
+    m_pointStyle.color = COLOR4D(
+        ((color >> 16) & 0xFF) / 255.0,
+        ((color >> 8) & 0xFF) / 255.0,
+        (color & 0xFF) / 255.0,
+        ((color >> 24) & 0xFF) / 255.0
+    );
 }
 
 uint32_t POINT_VIEW_ITEM::getFillColor() const
 {
-    return m_fillColor;
+    // Convert COLOR4D to uint32_t color
+    const COLOR4D& color = m_pointStyle.color;
+    return (
+        (static_cast<uint32_t>(color(0) * 255) << 16) |
+        (static_cast<uint32_t>(color(1) * 255) << 8) |
+        static_cast<uint32_t>(color(2) * 255) |
+        (static_cast<uint32_t>(color(3) * 255) << 24)
+    );
 }
 
 void POINT_VIEW_ITEM::draw(RENDERER& renderer) const
@@ -61,27 +88,29 @@ void POINT_VIEW_ITEM::draw(RENDERER& renderer) const
     // Get the current view matrix from the renderer
     // For now, we'll create a default view matrix
     MATRIX3D view_matrix = MATRIX3D::Identity();
-    renderer.draw_point(m_position, m_pointSize, m_fillColor, view_matrix);
+    
+    // Use the new draw_point function with point style
+    renderer.draw_point(m_position, m_pointStyle, view_matrix);
 }
 
 POINT2D POINT_VIEW_ITEM::getBoundingBoxMin() const
 {
     // Calculate bounding box around the point
-    double halfSize = m_pointSize / 2.0;
+    double halfSize = m_pointStyle.size / 2.0;
     return POINT2D(m_position.x() - halfSize, m_position.y() - halfSize);
 }
 
 POINT2D POINT_VIEW_ITEM::getBoundingBoxMax() const
 {
     // Calculate bounding box around the point
-    double halfSize = m_pointSize / 2.0;
+    double halfSize = m_pointStyle.size / 2.0;
     return POINT2D(m_position.x() + halfSize, m_position.y() + halfSize);
 }
 
 bool POINT_VIEW_ITEM::containsPoint(const POINT2D& point) const
 {
     // Check if the point is within the bounding box of this point
-    double halfSize = m_pointSize / 2.0;
+    double halfSize = m_pointStyle.size / 2.0;
     return point.x() >= m_position.x() - halfSize &&
            point.x() <= m_position.x() + halfSize &&
            point.y() >= m_position.y() - halfSize &&

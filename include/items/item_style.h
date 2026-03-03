@@ -41,6 +41,15 @@ enum class LINE_CAP {
 };
 
 /**
+ * @brief 点样式枚举
+ */
+enum class POINT_STYLE {
+    Circle,     // 圆形点
+    Square,     // 方形点
+    Cross       // 十字点
+};
+
+/**
  * @brief 线样式结构体
  */
 struct LINE_STYLE_DATA {
@@ -48,6 +57,15 @@ struct LINE_STYLE_DATA {
     REAL width = 1.0;                     // 线宽 (单位通常是像素或逻辑单位)
     LINE_STYLE style = LINE_STYLE::Solid;   // 线型
     LINE_CAP cap = LINE_CAP::Round;         // 端点样式
+};
+
+/**
+ * @brief 点样式结构体
+ */
+struct POINT_STYLE_DATA {
+    COLOR4D color = {1.0, 1.0, 1.0, 1.0}; // 颜色 (RGBA)
+    REAL size = 5.0;                      // 点大小 (单位通常是像素或逻辑单位)
+    POINT_STYLE style = POINT_STYLE::Circle; // 点样式
 };
 
 } // namespace eda::graphics

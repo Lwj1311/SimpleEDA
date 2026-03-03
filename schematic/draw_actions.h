@@ -39,6 +39,10 @@ public:
     QAction* get_action_draw_arc() const;
     QAction* get_action_draw_polyline() const;
     QAction* get_action_draw_spline() const;
+    QAction* get_action_draw_point() const;
+    
+    // Get drawing mode state
+    bool is_drawing_point() const { return m_is_drawing_point; }
 
     void set_action_connection();
 
@@ -53,6 +57,7 @@ private Q_SLOTS:
     void on_action_draw_arc_triggered();
     void on_action_draw_polyline_triggered();
     void on_action_draw_spline_triggered();
+    void on_action_draw_point_triggered();
 
 private:
     // Initialize all drawing actions
@@ -64,10 +69,13 @@ private:
     QAction* m_action_draw_arc;     // Draw arc action
     QAction* m_action_draw_polyline;// Draw polyline action
     QAction* m_action_draw_spline;  // Draw spline action
+    QAction* m_action_draw_point;   // Draw point action
 
     // Singleton instance
     static DRAW_ACTIONS* s_instance;
 
+    // Drawing mode state
+    bool m_is_drawing_point;  // Flag to indicate if we're in point drawing mode
 
     SCHEMATIC_CONTEXT* m_context;
 };

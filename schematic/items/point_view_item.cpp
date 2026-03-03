@@ -1,0 +1,101 @@
+/*
+ * point_view_item.cpp
+ *
+ * Author: Liu Weijian
+ * Date: 2026-03-03
+ * Email: lweijian210@gmail.com
+ *
+ * Description: Implementation of POINT_VIEW_ITEM class for SimpleEDA application,
+ *              responsible for rendering points on the canvas.
+ *
+ * Copyright (c) 2026 SimpleEDA. All rights reserved.
+ */
+
+#include "items/point_view_item.h"
+#include "../view/renderer.h"
+
+namespace eda::graphics {
+
+POINT_VIEW_ITEM::POINT_VIEW_ITEM()
+    : m_position(0.0, 0.0)
+    , m_pointSize(5.0)
+    , m_fillColor(0xFF0000FF) // Red color with full opacity
+{}
+
+POINT_VIEW_ITEM::~POINT_VIEW_ITEM()
+{}
+
+void POINT_VIEW_ITEM::setPosition(const POINT2D& pos)
+{
+    m_position = pos;
+}
+
+POINT2D POINT_VIEW_ITEM::getPosition() const
+{
+    return m_position;
+}
+
+void POINT_VIEW_ITEM::setPointSize(double size)
+{
+    m_pointSize = size;
+}
+
+double POINT_VIEW_ITEM::getPointSize() const
+{
+    return m_pointSize;
+}
+
+void POINT_VIEW_ITEM::setFillColor(uint32_t color)
+{
+    m_fillColor = color;
+}
+
+uint32_t POINT_VIEW_ITEM::getFillColor() const
+{
+    return m_fillColor;
+}
+
+void POINT_VIEW_ITEM::draw(RENDERER& renderer) const
+{
+    // Use the renderer to draw the point
+    // Get the current view matrix from the renderer
+    // For now, we'll create a default view matrix
+    MATRIX3D view_matrix = MATRIX3D::Identity();
+    renderer.draw_point(m_position, m_pointSize, m_fillColor, view_matrix);
+}
+
+POINT2D POINT_VIEW_ITEM::getBoundingBoxMin() const
+{
+    // Calculate bounding box around the point
+    double halfSize = m_pointSize / 2.0;
+    return POINT2D(m_position.x() - halfSize, m_position.y() - halfSize);
+}
+
+POINT2D POINT_VIEW_ITEM::getBoundingBoxMax() const
+{
+    // Calculate bounding box around the point
+    double halfSize = m_pointSize / 2.0;
+    return POINT2D(m_position.x() + halfSize, m_position.y() + halfSize);
+}
+
+bool POINT_VIEW_ITEM::containsPoint(const POINT2D& point) const
+{
+    // Check if the point is within the bounding box of this point
+    double halfSize = m_pointSize / 2.0;
+    return point.x() >= m_position.x() - halfSize &&
+           point.x() <= m_position.x() + halfSize &&
+           point.y() >= m_position.y() - halfSize &&
+           point.y() <= m_position.y() + halfSize;
+}
+
+bool POINT_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max) const
+{
+    // Check if the bounding box of this point intersects with the given rectangle
+    POINT2D boxMin = getBoundingBoxMin();
+    POINT2D boxMax = getBoundingBoxMax();
+    
+    return boxMin.x() <= max.x() && boxMax.x() >= min.x() &&
+           boxMin.y() <= max.y() && boxMax.y() >= min.y();
+}
+
+} // namespace eda::graphics

@@ -50,12 +50,6 @@ public:
     // Draw grid
     void draw_grid(const MATRIX3D& view_matrix);
 
-    //获取协程管理器
-    // eda::graphics::CANVAS_COROUTINE_MANAGER* get_corouting_manager() const
-    // {
-    //     return m_coroutine_manager;
-    // }
-
 protected:
     void initializeGL() override;
     void paintGL() override;

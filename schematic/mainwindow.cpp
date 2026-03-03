@@ -218,8 +218,13 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
 
     // Draw spline action
     QAction* action_draw_spline = draw_actions->get_action_draw_spline();
-    // connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
+    //connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
     panel->addLargeAction(action_draw_spline);
+    
+    // Draw point action
+    QAction* action_draw_point = draw_actions->get_action_draw_point();
+    //connect(action_draw_point, &QAction::triggered, this, &MainWindow::on_action_draw_point_triggered);
+    panel->addLargeAction(action_draw_point);
 
     //设置响应函数
     draw_actions->set_action_connection();

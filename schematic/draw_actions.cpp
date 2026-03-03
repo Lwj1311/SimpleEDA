@@ -18,6 +18,7 @@
 #include "log/log_manager.h"
 #include "schematic_context.h"
 #include "./items/line_view_item.h"
+#include "./items/point_view_item.h"
 #include "./view/units.h"
 
 // Initialize the static singleton instance
@@ -30,6 +31,8 @@ DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent)
     , m_action_draw_arc(nullptr)
     , m_action_draw_polyline(nullptr)
     , m_action_draw_spline(nullptr)
+    , m_action_draw_point(nullptr)
+    , m_is_drawing_point(false)
 {
     init_actions();
 }
@@ -42,6 +45,7 @@ DRAW_ACTIONS::~DRAW_ACTIONS()
     delete m_action_draw_arc;
     delete m_action_draw_polyline;
     delete m_action_draw_spline;
+    delete m_action_draw_point;
 }
 
 DRAW_ACTIONS* DRAW_ACTIONS::instance()
@@ -83,6 +87,12 @@ void DRAW_ACTIONS::init_actions()
     m_action_draw_spline->setObjectName("actionDrawSpline");
     m_action_draw_spline->setToolTip(tr("Draw a spline"));
     m_action_draw_spline->setIcon(QIcon(":/icon/spline.svg"));
+    
+    // Create draw point action
+    m_action_draw_point = new QAction(tr("Point"), this);
+    m_action_draw_point->setObjectName("actionDrawPoint");
+    m_action_draw_point->setToolTip(tr("Draw a point"));
+    m_action_draw_point->setIcon(QIcon(":/icon/point.svg"));
 }
 
 QAction* DRAW_ACTIONS::get_action_draw_line() const
@@ -108,6 +118,11 @@ QAction* DRAW_ACTIONS::get_action_draw_polyline() const
 QAction* DRAW_ACTIONS::get_action_draw_spline() const
 {
     return m_action_draw_spline;
+}
+
+QAction* DRAW_ACTIONS::get_action_draw_point() const
+{
+    return m_action_draw_point;
 }
 
 void DRAW_ACTIONS::set_action_connection()
@@ -137,28 +152,26 @@ void DRAW_ACTIONS::set_action_connection()
     {
         connect(m_action_draw_spline, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_spline_triggered);
     }
+
+    if( m_action_draw_point )
+    {
+        connect(m_action_draw_point, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_point_triggered);
+    }
 }
 
 void DRAW_ACTIONS::on_action_draw_line_triggered()
 {
     LOG_INFO("Draw line action triggered");
     
-    // Get renderer from schematic context
     if (m_context) {
         LOG_INFO("m_context is valid");
         RENDERER* renderer = m_context->get_renderer();
         if (renderer) {
             LOG_INFO("Renderer is valid, adding line");
-            
-            // Test LINE_VIEW_ITEM functionality
-            // Create a LINE_VIEW_ITEM object if it doesn't exist
-            // if (!m_ptr_test_line) {
-            //     m_ptr_test_line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
-            // }
+    
             auto line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
             
             // Define line points in physical units (mm) and convert to internal units
-            // 1mm = 1,000,000 internal units
             POINT2D start(Units::mm_to_internal(30.0), Units::mm_to_internal(40.0));
             POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
             
@@ -169,22 +182,8 @@ void DRAW_ACTIONS::on_action_draw_line_triggered()
             line->setLineWidth(2.0);
             line->setStrokeColor(0xFF0000FF); // Red color with full opacity
             
-            // Use LINE_VIEW_ITEM with scene->insert_item()
-            // This ensures the line is added to the scene and will be drawn in render_all()
-            // SCHEMATIC_SCENE* scene = m_context->get_scene();
-            // if (scene) {
-            //     scene->insert_item(m_ptr_test_line);
-            //     LOG_INFO("Line added to scene via LINE_VIEW_ITEM");
-            // } else {
-            //     LOG_INFO("Scene is null");
-            // }
             m_context->insert_items_to_scene(line);
             
-            // Update canvas to show the line
-            // CANVAS_SHOW* canvas = m_context->get_canvas();
-            // if (canvas) {
-            //     canvas->update();
-            // }
             m_context->update_canvas();
             LOG_INFO("LINE_VIEW_ITEM test completed");
         } else {
@@ -218,4 +217,19 @@ void DRAW_ACTIONS::on_action_draw_spline_triggered()
 {
     LOG_INFO("Draw spline action triggered");
     // TODO: Implement draw spline functionality
+}
+
+void DRAW_ACTIONS::on_action_draw_point_triggered()
+{
+    LOG_INFO("Draw point action triggered");
+    
+    // Toggle point drawing mode
+    m_is_drawing_point = !m_is_drawing_point;
+    
+    if (m_is_drawing_point) {
+        LOG_INFO("Entering point drawing mode");
+        // TODO: Set cursor to crosshair or other appropriate cursor
+    } else {
+        LOG_INFO("Exiting point drawing mode");
+    }
 }

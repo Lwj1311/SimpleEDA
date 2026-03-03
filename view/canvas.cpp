@@ -18,6 +18,8 @@
 #include "../schematic/schematic_context.h"
 // #include "../schematic/mainwindow.h"
 #include "renderer.h"
+#include "../schematic/draw_actions.h"
+#include "../include/items/point_view_item.h"
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -140,11 +142,30 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
         setCursor(Qt::ClosedHandCursor);
     }
     else if (event->button() == Qt::LeftButton) {
-        // 左键用于选择
-        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
-        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-        if (m_context) {
-            m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
+        // 检查是否处于点绘制模式
+        DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+        if (draw_actions && draw_actions->is_drawing_point()) {
+            // 点绘制模式：创建点
+            POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
+            POINT2D world_pos = m_context->screen_to_world(screen_pos);
+            
+            // 创建点并设置位置
+            auto point = std::make_shared<eda::graphics::POINT_VIEW_ITEM>();
+            // 将世界坐标（毫米单位）转换为内部单位（1nm）
+            POINT2D internal_pos(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
+            point->setPosition(internal_pos);
+            point->setPointSize(5.0);
+            point->setFillColor(0xFF0000FF); // Red color with full opacity
+            
+            // 添加到场景
+            m_context->insert_items_to_scene(point);
+            m_context->update_canvas();
+        } else {
+            // 正常模式：选择
+            POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+            if (m_context) {
+                m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
+            }
         }
     }
 }

@@ -412,3 +412,34 @@ void RENDERER::draw_spline(const std::vector<POINT2D>& points, const QColor& col
     // Reset line width
     glLineWidth(1.0f);
 }
+
+void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color, const MATRIX3D& view_matrix)
+{
+    if (!is_initialized()) {
+        return;
+    }
+
+    // Set point size
+    glPointSize(static_cast<float>(size));
+
+    // Extract color components from uint32_t
+    float r = ((color >> 24) & 0xFF) / 255.0f;
+    float g = ((color >> 16) & 0xFF) / 255.0f;
+    float b = ((color >> 8) & 0xFF) / 255.0f;
+    float a = (color & 0xFF) / 255.0f;
+
+    // Set color
+    glColor4f(r, g, b, a);
+
+    // 将内部单位转换为物理单位（mm）
+    double x = Units::internal_to_mm(pos.x());
+    double y = Units::internal_to_mm(pos.y());
+
+    // Draw point
+    glBegin(GL_POINTS);
+    glVertex2d(x, y);
+    glEnd();
+
+    // Reset point size
+    glPointSize(1.0f);
+}

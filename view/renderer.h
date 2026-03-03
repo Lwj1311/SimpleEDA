@@ -39,6 +39,7 @@ public:
     void draw_circle(const POINT2D& center, float radius, const QColor& color, bool fill);
     void draw_arc(const POINT2D& center, float radius, float start_angle, float end_angle, const QColor& color, bool fill);
     void draw_spline(const std::vector<POINT2D>& points, const QColor& color, float width);
+    void draw_point(const POINT2D& pos, double size, uint32_t color, const MATRIX3D& view_matrix);
 
 public:
     // Set view parameters for coordinate transformation

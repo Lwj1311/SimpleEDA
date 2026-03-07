@@ -85,10 +85,13 @@ public:
     // 获取选择框
     const RECT_BOX& get_selection_box() const;
 
+    // 根据外部mm坐标，判断是否选中
+    std::vector<std::weak_ptr<VIEW_ITEM>> get_select_checked_items(const POINT2D& mouse_pos) const;
+
 private:
     // ===== 私有方法 =====
     // 选择单个图元
-    std::shared_ptr<VIEW_ITEM> select_single_item(const POINT2D& mouse_pos) const;
+    std::weak_ptr<VIEW_ITEM> select_single_item_internal(const POINT2D& internal_pos) const;
 
     // 选择框内的所有图元
     void select_items_in_box(const RECT_BOX& box);
@@ -101,7 +104,6 @@ private:
     SCHEMATIC_CONTEXT* m_context = nullptr;
 
     // 选中的图元列表
-    // std::vector<VIEW_ITEM*> m_selected_items;
     std::vector<std::weak_ptr<VIEW_ITEM>> m_selected_items;
 
     // 选择框状态

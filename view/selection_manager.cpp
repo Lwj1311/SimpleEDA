@@ -193,12 +193,12 @@ void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos) {
     double box_height = m_selection_box.max().y() - m_selection_box.min().y();
     if (box_width < m_selection_threshold && box_height < m_selection_threshold) {
         // 选择单个图元
-        auto selected_item_ptr = select_single_item(internal_start);
-        if (selected_item_ptr) {
+        auto selected_item_ptr = select_single_item_internal(internal_start);
+        if (selected_item_ptr.lock()) {
             // 清除之前的选择
             clear_selection();
             // 添加新选择
-            add_to_selection(selected_item_ptr);
+            add_to_selection(selected_item_ptr.lock());
         } else {
             // 如果没有选择到图元，清除之前的选择
             clear_selection();
@@ -225,16 +225,51 @@ const RECT_BOX& SELECTION_MANAGER::get_selection_box() const {
     return m_selection_box;
 }
 
+std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_items(const POINT2D& mouse_pos) const
+{
+    POINT2D world_delta = m_context->screen_to_world(mouse_pos);
+    POINT2D internal_pos(world_delta.x() * Units::MM_TO_INTERNAL_UNIT, world_delta.y() * Units::MM_TO_INTERNAL_UNIT);
+    std::vector<std::weak_ptr<VIEW_ITEM>>  checked_items;
+    for (auto weak_item : m_selected_items) 
+      {
+        auto item = weak_item.lock();
+        if ( !item ) {
+            continue;
+        }
+        
+        // 获取图元的边界框
+        POINT2D min_pos = item->getBoundingBoxMin();
+        POINT2D max_pos = item->getBoundingBoxMax();
+        RECT_BOX item_box;
+        item_box.min() = min_pos;
+        item_box.max() = max_pos;
+        
+        // 扩展边界框，增加选择阈值
+        double threshold = m_selection_threshold;
+        item_box.min().x() -= threshold;
+        item_box.min().y() -= threshold;
+        item_box.max().x() += threshold;
+        item_box.max().y() += threshold;
+        
+        // 检查内部坐标是否在边界框内
+        if (item_box.contains(internal_pos)) {
+            checked_items.push_back(weak_item);
+        }
+    }
+    return checked_items;
+}
+
 // ===== 私有方法 =====
-std::shared_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item(const POINT2D& internal_pos) const {
+std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const POINT2D& internal_pos) const 
+{
     if (!m_context) {
-        return nullptr;
+        return {};
     }
     
     // 获取场景
     eda::core::SCHEMATIC_SCENE* scene = m_context->get_scene();
     if (!scene) {
-        return nullptr;
+        return {};
     }
     
     // 获取视口
@@ -270,7 +305,7 @@ std::shared_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item(const POINT2D& 
         }
     }
     
-    return nullptr;
+    return {};
 }
 
 void SELECTION_MANAGER::select_items_in_box(const RECT_BOX& box) {

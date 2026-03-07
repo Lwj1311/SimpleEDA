@@ -78,6 +78,7 @@ private:
     // Mouse interaction
     bool m_is_panning;
     QPoint m_last_mouse_pos;
+    bool m_is_dragging; // Whether we're dragging selected items
 
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;

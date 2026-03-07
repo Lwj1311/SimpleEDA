@@ -20,6 +20,7 @@
 #include "renderer.h"
 #include "../schematic/draw_actions.h"
 #include "../include/items/point_view_item.h"
+#include "../include/items/line_view_item.h"
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -31,6 +32,7 @@ CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
     , m_offset(POINT2D(0.0, 0.0))
     , m_is_panning(false)
+    , m_is_dragging(false)
     , m_context(nullptr)
     , m_grid(new SCHEMATIC_GRID())
 {
@@ -168,11 +170,23 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
             m_context->insert_items_to_scene(point);
             m_context->update_canvas();
         } else {
-            // 正常模式：选择
+            // 正常模式：选择或拖动
             POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
             if (m_context && m_context->get_selection_manager()) 
             {
-                m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
+                // 检查是否有选中的图元
+                auto manager = m_context->get_selection_manager();
+                auto selected_items = manager->get_select_checked_items(mouse_pos);
+                if (!selected_items.empty()) 
+                {
+                    // 有选中的图元，进入拖动模式
+                    m_is_dragging = true;
+                    m_last_mouse_pos = event->pos();
+                    setCursor(Qt::SizeAllCursor);
+                } else {
+                    // 没有选中的图元，执行选择操作
+                    m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
+                }
             }
         }
     }
@@ -186,6 +200,40 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         // 使用固定的平移因子，确保在不同缩放级别下平移速度一致
         m_context->pan(POINT2D(delta.x() * mouse_move_sensitivity, -delta.y() * mouse_move_sensitivity));
         m_last_mouse_pos = event->pos();
+    }
+    else if (m_is_dragging && m_context) {
+        // 拖动模式：移动选中的图元
+        QPoint delta = event->pos() - m_last_mouse_pos;
+        
+        // 计算屏幕坐标的变化
+        POINT2D screen_delta(delta.x(), -delta.y());
+        
+        // 将屏幕坐标转换为世界坐标
+        POINT2D world_delta = m_context->screen_to_world(screen_delta) - m_context->screen_to_world(POINT2D(0, 0));
+        
+        // 将世界坐标转换为内部单位
+        POINT2D internal_delta(Units::mm_to_internal(world_delta.x()), Units::mm_to_internal(world_delta.y()));
+        
+        // 移动所有选中的图元
+        auto& selected_items = m_context->get_selection_manager()->get_selected_items();
+        for (auto& weak_item : selected_items) {
+            if (auto item = weak_item.lock()) {
+                // 移动点
+                if (auto point_item = std::dynamic_pointer_cast<eda::graphics::POINT_VIEW_ITEM>(item)) {
+                    POINT2D new_pos = point_item->getPosition() + internal_delta;
+                    point_item->setPosition(new_pos);
+                }
+                // 移动线段
+                else if (auto line_item = std::dynamic_pointer_cast<eda::graphics::LINE_VIEW_ITEM>(item)) {
+                    POINT2D start = line_item->getStartPoint() + internal_delta;
+                    POINT2D end = line_item->getEndPoint() + internal_delta;
+                    line_item->setLineEndpoints(start, end);
+                }
+            }
+        }
+        
+        m_last_mouse_pos = event->pos();
+        m_context->update_canvas();
     }
     else 
     {
@@ -214,16 +262,22 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
         setCursor(Qt::ArrowCursor);
     }
     else if (event->button() == Qt::LeftButton) {
-        // 结束选择操作
-        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
-        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-        LOG_INFO(QString("CANVAS_SHOW mouseReleaseEvent mouse_pos : (%1, %2)")
-                 .arg(mouse_pos.x())
-                 .arg(mouse_pos.y())
-                 .toStdString());
-        if (m_context && m_context->get_selection_manager()) 
-        {
-            m_context->get_selection_manager()->handle_mouse_release(mouse_pos, event->button());
+        if (m_is_dragging) {
+            // 结束拖动操作
+            m_is_dragging = false;
+            setCursor(Qt::ArrowCursor);
+        } else {
+            // 结束选择操作
+            // POINT2D mouse_pos(event->pos().x(), event->pos().y());
+            POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+            LOG_INFO(QString("CANVAS_SHOW mouseReleaseEvent mouse_pos : (%1, %2)")
+                     .arg(mouse_pos.x())
+                     .arg(mouse_pos.y())
+                     .toStdString());
+            if (m_context && m_context->get_selection_manager()) 
+            {
+                m_context->get_selection_manager()->handle_mouse_release(mouse_pos, event->button());
+            }
         }
     }
 

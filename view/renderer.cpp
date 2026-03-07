@@ -177,6 +177,9 @@ void RENDERER::render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& v
     }
     
     LOG_INFO("Finished rendering scene");
+    
+    // 恢复 OpenGL 状态
+    glPopAttrib();
 }
 
 void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width)
@@ -413,7 +416,7 @@ void RENDERER::draw_spline(const std::vector<POINT2D>& points, const QColor& col
     glLineWidth(1.0f);
 }
 
-void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color, const MATRIX3D& view_matrix)
+void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color)
 {
     if (!is_initialized()) {
         return;
@@ -444,7 +447,7 @@ void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color, const
     glPointSize(1.0f);
 }
 
-void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_DATA& style, const MATRIX3D& view_matrix)
+void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_DATA& style)
 {
     if (!is_initialized()) {
         return;

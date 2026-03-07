@@ -43,6 +43,9 @@ public:
     
     // Get drawing mode state
     bool is_drawing_point() const { return m_is_drawing_point; }
+    
+    // Set drawing mode state
+    void set_drawing_point(bool state) { m_is_drawing_point = state; }
 
     void set_action_connection();
 

@@ -236,12 +236,12 @@ void SCHEMATIC_GRID::draw() const
     
 
     
-    // 恢复OpenGL状态
-    glPopAttrib();
-    
     // 恢复矩阵状态
     glMatrixMode(GL_MODELVIEW);
     glPopMatrix();
+    
+    // 恢复OpenGL状态
+    glPopAttrib();
     
     // 检查OpenGL错误
     GLenum err = glGetError();

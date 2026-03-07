@@ -15,7 +15,7 @@
 #include "../schematic/schematic_context.h"
 #include "schematic_scene.h"
 #include "view_manager.h"
-#include "units.h"
+
 #include "log/log_manager.h"
 namespace eda::graphics {
 
@@ -114,7 +114,12 @@ bool SELECTION_MANAGER::handle_mouse_move(const POINT2D& mouse_pos) {
     return false;
 }
 
-bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button) {
+bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button) 
+{
+    LOG_INFO(QString("handle_mouse_release mouse_pos : (%1, %2)")
+                 .arg(mouse_pos.x())
+                 .arg(mouse_pos.y())
+                 .toStdString());
     if (button == Qt::LeftButton && m_is_drawing_selection_box) {
         // 结束绘制选择框并选择框内的图元
         end_selection_box(mouse_pos);

@@ -23,6 +23,7 @@
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <QKeyEvent>
 #include "selection_manager.h"
 #include "units.h"
 
@@ -35,6 +36,7 @@ CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
 {
     setObjectName("canvas");
     setMouseTracking(true);
+    setFocusPolicy(Qt::StrongFocus); // Enable keyboard focus to receive key events
 }
 
 CANVAS_SHOW::~CANVAS_SHOW()
@@ -168,7 +170,8 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
         } else {
             // 正常模式：选择
             POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-            if (m_context) {
+            if (m_context && m_context->get_selection_manager()) 
+            {
                 m_context->get_selection_manager()->handle_mouse_press(mouse_pos, event->button());
             }
         }
@@ -214,7 +217,12 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
         // 结束选择操作
         // POINT2D mouse_pos(event->pos().x(), event->pos().y());
         POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-        if (m_context) {
+        LOG_INFO(QString("CANVAS_SHOW mouseReleaseEvent mouse_pos : (%1, %2)")
+                 .arg(mouse_pos.x())
+                 .arg(mouse_pos.y())
+                 .toStdString());
+        if (m_context && m_context->get_selection_manager()) 
+        {
             m_context->get_selection_manager()->handle_mouse_release(mouse_pos, event->button());
         }
     }
@@ -244,6 +252,27 @@ void CANVAS_SHOW::update()
     }
     
     QOpenGLWidget::update();
+}
+
+void CANVAS_SHOW::keyPressEvent(QKeyEvent *event)
+{
+    if (!m_context) return;
+
+    // Check if ESC key is pressed
+    if (event->key() == Qt::Key_Escape) {
+        // Get draw actions
+        DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+        if (draw_actions) {
+            // Cancel point drawing state
+            draw_actions->set_drawing_point(false);
+            
+            // Update canvas
+            m_context->update_canvas();
+        }
+    }
+
+    // Call parent class implementation for other keys
+    QOpenGLWidget::keyPressEvent(event);
 }
 
 

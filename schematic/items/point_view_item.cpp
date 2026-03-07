@@ -85,12 +85,17 @@ uint32_t POINT_VIEW_ITEM::getFillColor() const
 void POINT_VIEW_ITEM::draw(RENDERER& renderer) const
 {
     // Use the renderer to draw the point
-    // Get the current view matrix from the renderer
-    // For now, we'll create a default view matrix
-    MATRIX3D view_matrix = MATRIX3D::Identity();
     
-    // Use the new draw_point function with point style
-    renderer.draw_point(m_position, m_pointStyle, view_matrix);
+    if (isSelected()) {
+        // Create a modified style for selected state
+        eda::graphics::POINT_STYLE_DATA selected_style = m_pointStyle;
+        selected_style.color = COLOR4D(0.0, 1.0, 1.0, 1.0); // Cyan color
+        selected_style.size = m_pointStyle.size * 1.5; // Increase size
+        renderer.draw_point(m_position, selected_style);
+    } else {
+        // Use the normal style
+        renderer.draw_point(m_position, m_pointStyle);
+    }
 }
 
 POINT2D POINT_VIEW_ITEM::getBoundingBoxMin() const

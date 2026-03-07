@@ -18,6 +18,7 @@
 #include <core/core_basic_types.h>
 #include <items/view_item.h>
 #include <QMouseEvent>
+#include "units.h"
 
 class SCHEMATIC_CONTEXT;
 class CANVAS_SHOW;
@@ -110,7 +111,7 @@ private:
     RECT_BOX m_selection_box;
 
     // 选择阈值（像素）
-    const double m_selection_threshold = 5.0;
+    const double m_selection_threshold = 1.0 * Units::MM_TO_INTERNAL_UNIT;
 };
 
 } // namespace eda::graphics

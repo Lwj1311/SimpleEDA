@@ -28,6 +28,12 @@
 #include "selection_manager.h"
 #include "units.h"
 
+// 直线绘制相关的静态变量
+static POINT2D g_line_start;
+static POINT2D g_line_end;
+static bool g_is_drawing_line = false;
+static std::shared_ptr<eda::graphics::LINE_VIEW_ITEM> g_line_item;
+
 CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
     , m_scale(1.0)
     , m_offset(POINT2D(0.0, 0.0))
@@ -114,6 +120,7 @@ void CANVAS_SHOW::paintGL()
         // LOG_INFO("Schematic context is valid, calling render_all()");
         m_context->render_all();
         LOG_INFO("render_all() completed");
+
     } else {
         LOG_INFO("Schematic context is null");
     }
@@ -169,7 +176,33 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
             // 添加到场景
             m_context->insert_items_to_scene(point);
             m_context->update_canvas();
-        } else {
+        }
+        // 检查是否处于直线绘制模式
+        else if (draw_actions && draw_actions->is_drawing_line()) {
+            // 直线绘制模式：确定起点
+            POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
+            POINT2D world_pos = m_context->screen_to_world(screen_pos);
+            POINT2D internal_pos(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
+            
+            // 设置起点
+            g_line_start = internal_pos;
+            g_line_end = internal_pos;
+            g_is_drawing_line = true;
+            
+            // 创建直线对象并添加到场景中
+            g_line_item = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
+            g_line_item->setLineEndpoints(g_line_start, g_line_end);
+            g_line_item->setLineWidth(2.0);
+            g_line_item->setStrokeColor(0xFF0000FF); // Red color with full opacity
+            
+            // 添加到场景
+            m_context->insert_items_to_scene(g_line_item);
+            m_context->update_canvas();
+            
+            LOG_INFO("Line start point set: " + std::to_string(internal_pos.x()) + ", " + std::to_string(internal_pos.y()));
+            LOG_INFO("Line item created and added to scene");
+        }
+        else {
             // 正常模式：选择或拖动
             POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
             if (m_context && m_context->get_selection_manager()) 
@@ -237,11 +270,27 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
     }
     else 
     {
-        // 其他情况，传递给选择管理器处理选择框更新
-        // POINT2D mouse_pos(event->pos().x(), event->pos().y());
-        POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-        if (m_context) {
-            m_context->get_selection_manager()->handle_mouse_move(mouse_pos);
+        // 检查是否处于直线绘制模式
+        if (g_is_drawing_line) {
+            // 直线绘制模式：更新预览直线
+            POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
+            POINT2D world_pos = m_context->screen_to_world(screen_pos);
+            g_line_end = POINT2D(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
+            
+            // 更新直线对象的终点位置
+            if (g_line_item) {
+                g_line_item->setLineEndpoints(g_line_start, g_line_end);
+            }
+            
+            m_context->update_canvas(); // 触发重绘以显示预览
+        }
+        else {
+            // 其他情况，传递给选择管理器处理选择框更新
+            // POINT2D mouse_pos(event->pos().x(), event->pos().y());
+            POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
+            if (m_context) {
+                m_context->get_selection_manager()->handle_mouse_move(mouse_pos);
+            }
         }
     }
     
@@ -262,7 +311,16 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
         setCursor(Qt::ArrowCursor);
     }
     else if (event->button() == Qt::LeftButton) {
-        if (m_is_dragging) {
+        if (g_is_drawing_line) {
+            // 直线绘制模式：确定终点
+            // 直线已经在mousePressEvent中创建，这里只需要重置状态
+            
+            // 重置状态
+            g_is_drawing_line = false;
+            g_line_item.reset(); // 重置直线对象
+            LOG_INFO("Line completed from (" + std::to_string(g_line_start.x()) + ", " + std::to_string(g_line_start.y()) + ") to (" + std::to_string(g_line_end.x()) + ", " + std::to_string(g_line_end.y()) + ")");
+        }
+        else if (m_is_dragging) {
             // 结束拖动操作
             m_is_dragging = false;
             setCursor(Qt::ArrowCursor);
@@ -270,10 +328,6 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
             // 结束选择操作
             // POINT2D mouse_pos(event->pos().x(), event->pos().y());
             POINT2D mouse_pos(event->pos().x(), height() - event->pos().y());
-            LOG_INFO(QString("CANVAS_SHOW mouseReleaseEvent mouse_pos : (%1, %2)")
-                     .arg(mouse_pos.x())
-                     .arg(mouse_pos.y())
-                     .toStdString());
             if (m_context && m_context->get_selection_manager()) 
             {
                 m_context->get_selection_manager()->handle_mouse_release(mouse_pos, event->button());
@@ -303,6 +357,7 @@ void CANVAS_SHOW::update()
     // Set view parameters before updating
     if (m_context) {
         m_context->set_view_parameters_to_canvas();
+
     }
     
     QOpenGLWidget::update();
@@ -319,6 +374,12 @@ void CANVAS_SHOW::keyPressEvent(QKeyEvent *event)
         if (draw_actions) {
             // Cancel point drawing state
             draw_actions->set_drawing_point(false);
+            // Cancel line drawing state
+            draw_actions->set_drawing_line(false);
+            if(g_line_item)
+            {
+                m_context->get_scene()->remove_item(g_line_item);
+            }
             
             // Update canvas
             m_context->update_canvas();

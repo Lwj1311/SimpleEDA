@@ -24,8 +24,7 @@
 // Initialize the static singleton instance
 DRAW_ACTIONS* DRAW_ACTIONS::s_instance = nullptr;
 
-DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent)
-    : QObject(parent)
+DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent) : QObject(parent)
     , m_action_draw_line(nullptr)
     , m_action_draw_circle(nullptr)
     , m_action_draw_arc(nullptr)
@@ -33,6 +32,8 @@ DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent)
     , m_action_draw_spline(nullptr)
     , m_action_draw_point(nullptr)
     , m_is_drawing_point(false)
+    , m_is_drawing_line(false)
+    , m_context(nullptr)
 {
     init_actions();
 }
@@ -163,34 +164,14 @@ void DRAW_ACTIONS::on_action_draw_line_triggered()
 {
     LOG_INFO("Draw line action triggered");
     
-    if (m_context) {
-        LOG_INFO("m_context is valid");
-        RENDERER* renderer = m_context->get_renderer();
-        if (renderer) {
-            LOG_INFO("Renderer is valid, adding line");
+    // Toggle line drawing mode
+    m_is_drawing_line = !m_is_drawing_line;
     
-            auto line = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
-            
-            // Define line points in physical units (mm) and convert to internal units
-            POINT2D start(Units::mm_to_internal(30.0), Units::mm_to_internal(40.0));
-            POINT2D end(Units::mm_to_internal(60.0), Units::mm_to_internal(70.0));
-            
-            // Set line endpoints
-            line->setLineEndpoints(start, end);
-            
-            // Set line properties
-            line->setLineWidth(2.0);
-            line->setStrokeColor(0xFF0000FF); // Red color with full opacity
-            
-            m_context->insert_items_to_scene(line);
-            
-            m_context->update_canvas();
-            LOG_INFO("LINE_VIEW_ITEM test completed");
-        } else {
-            LOG_INFO("Renderer is null");
-        }
+    if (m_is_drawing_line) {
+        LOG_INFO("Entering line drawing mode");
+        // TODO: Set cursor to crosshair or other appropriate cursor
     } else {
-        LOG_INFO("m_context is null");
+        LOG_INFO("Exiting line drawing mode");
     }
 }
 

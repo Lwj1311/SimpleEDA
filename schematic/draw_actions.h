@@ -43,9 +43,11 @@ public:
     
     // Get drawing mode state
     bool is_drawing_point() const { return m_is_drawing_point; }
+    bool is_drawing_line() const { return m_is_drawing_line; }
     
     // Set drawing mode state
     void set_drawing_point(bool state) { m_is_drawing_point = state; }
+    void set_drawing_line(bool state) { m_is_drawing_line = state; }
 
     void set_action_connection();
 
@@ -79,6 +81,7 @@ private:
 
     // Drawing mode state
     bool m_is_drawing_point;  // Flag to indicate if we're in point drawing mode
+    bool m_is_drawing_line;   // Flag to indicate if we're in line drawing mode
 
     SCHEMATIC_CONTEXT* m_context;
 };

@@ -22,7 +22,7 @@
 #include "core/core_basic_types.h"
 
 class SCHEMATIC_CONTEXT;
-class DRAW_ACTIONS;
+class TOOL_MANAGER;
 
 class MainWindow : public SARibbonMainWindow
 {

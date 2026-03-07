@@ -28,7 +28,7 @@
 #include "actions/actions_manager.h"
 #include "log/log_manager.h"
 #include "schematic_context.h"
-#include "draw_actions.h"
+#include "tool_manager.h"
 #include "view/canvas.h"
 #include "view/renderer.h"
 #include "view/units.h"
@@ -187,13 +187,13 @@ void MainWindow::create_view_panel(SARibbonCategory* category)
 void MainWindow::create_draw_panel(SARibbonCategory* category)
 {
     SARibbonPanel* panel = category->addPanel(tr("Draw"));
-    DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+    TOOL_MANAGER* tool_manager = TOOL_MANAGER::instance();
     //提供上下文
-    draw_actions->set_schematic_context(m_context);
-    LOG_INFO("draw_actions instance created");
+    tool_manager->set_schematic_context(m_context);
+    LOG_INFO("tool_manager instance created");
 
     // Draw line action
-    QAction* action_draw_line = draw_actions->get_action_draw_line();
+    QAction* action_draw_line = tool_manager->get_action_draw_line();
     LOG_INFO("action_draw_line obtained");
     if (action_draw_line) {
         // connect(action_draw_line, &QAction::triggered, this, &MainWindow::on_action_draw_line_triggered);
@@ -202,32 +202,32 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     }
 
     // Draw circle action
-    QAction* action_draw_circle = draw_actions->get_action_draw_circle();
+    QAction* action_draw_circle = tool_manager->get_action_draw_circle();
     // connect(action_draw_circle, &QAction::triggered, this, &MainWindow::on_action_draw_circle_triggered);
     panel->addLargeAction(action_draw_circle);
 
     // Draw arc action
-    QAction* action_draw_arc = draw_actions->get_action_draw_arc();
+    QAction* action_draw_arc = tool_manager->get_action_draw_arc();
     // connect(action_draw_arc, &QAction::triggered, this, &MainWindow::on_action_draw_arc_triggered);
     panel->addLargeAction(action_draw_arc);
 
     // Draw polyline action
-    QAction* action_draw_polyline = draw_actions->get_action_draw_polyline();
+    QAction* action_draw_polyline = tool_manager->get_action_draw_polyline();
     // connect(action_draw_polyline, &QAction::triggered, this, &MainWindow::on_action_draw_polyline_triggered);
     panel->addLargeAction(action_draw_polyline);
 
     // Draw spline action
-    QAction* action_draw_spline = draw_actions->get_action_draw_spline();
+    QAction* action_draw_spline = tool_manager->get_action_draw_spline();
     //connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
     panel->addLargeAction(action_draw_spline);
     
     // Draw point action
-    QAction* action_draw_point = draw_actions->get_action_draw_point();
+    QAction* action_draw_point = tool_manager->get_action_draw_point();
     //connect(action_draw_point, &QAction::triggered, this, &MainWindow::on_action_draw_point_triggered);
     panel->addLargeAction(action_draw_point);
 
     //设置响应函数
-    draw_actions->set_action_connection();
+    tool_manager->set_action_connection();
 }
 
 

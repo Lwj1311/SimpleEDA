@@ -35,8 +35,8 @@ set( QRC_SRC
     ../resource/resource.qrc
 )
 
-set( ACTIONS_SRC
-        draw_actions.cpp
+set( TOOL_MANAGER_SRC
+        tool_manager.cpp
 )
 
 set( ITEMS_SRC
@@ -54,7 +54,7 @@ set( ITEMS_SRC
 add_executable(SimpleEDA
                     ${VIEW_MANAGER_SRC}
                     ${QRC_SRC}
-                    ${ACTIONS_SRC}
+                    ${TOOL_MANAGER_SRC}
                     ${ITEMS_SRC}
                     mainwindow.h
                     mainwindow.cpp

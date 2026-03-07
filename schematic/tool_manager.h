@@ -1,5 +1,5 @@
 /*
- * draw_actions.h
+ * tool_manager.h
  *
  * Author: Liu Weijian
  * Date: 2026-02-08
@@ -14,24 +14,24 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#ifndef DRAW_ACTIONS_H
-#define DRAW_ACTIONS_H
+#ifndef TOOL_MANAGER_H
+#define TOOL_MANAGER_H
 
 #include <QObject>
 #include <QAction>
 
 class SCHEMATIC_CONTEXT;
 
-class DRAW_ACTIONS : public QObject
+class TOOL_MANAGER : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit DRAW_ACTIONS(QObject* parent = nullptr);
-    ~DRAW_ACTIONS();
+    explicit TOOL_MANAGER(QObject* parent = nullptr);
+    ~TOOL_MANAGER();
 
     // Singleton instance access
-    static DRAW_ACTIONS* instance();
+    static TOOL_MANAGER* instance();
 
     // Getters for drawing actions
     QAction* get_action_draw_line() const;
@@ -77,7 +77,7 @@ private:
     QAction* m_action_draw_point;   // Draw point action
 
     // Singleton instance
-    static DRAW_ACTIONS* s_instance;
+    static TOOL_MANAGER* s_instance;
 
     // Drawing mode state
     bool m_is_drawing_point;  // Flag to indicate if we're in point drawing mode
@@ -86,4 +86,4 @@ private:
     SCHEMATIC_CONTEXT* m_context;
 };
 
-#endif // DRAW_ACTIONS_H
+#endif // TOOL_MANAGER_H

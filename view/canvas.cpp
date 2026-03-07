@@ -18,7 +18,7 @@
 #include "../schematic/schematic_context.h"
 // #include "../schematic/mainwindow.h"
 #include "renderer.h"
-#include "../schematic/draw_actions.h"
+#include "../schematic/tool_manager.h"
 #include "../include/items/point_view_item.h"
 #include "../include/items/line_view_item.h"
 #include "log/log_manager.h"
@@ -154,7 +154,7 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
     }
     else if (event->button() == Qt::LeftButton) {
         // 检查是否处于点绘制模式
-        DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+        TOOL_MANAGER* draw_actions = TOOL_MANAGER::instance();
         if (draw_actions && draw_actions->is_drawing_point()) {
             // 点绘制模式：创建点
             POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
@@ -370,7 +370,7 @@ void CANVAS_SHOW::keyPressEvent(QKeyEvent *event)
     // Check if ESC key is pressed
     if (event->key() == Qt::Key_Escape) {
         // Get draw actions
-        DRAW_ACTIONS* draw_actions = DRAW_ACTIONS::instance();
+        TOOL_MANAGER* draw_actions = TOOL_MANAGER::instance();
         if (draw_actions) {
             // Cancel point drawing state
             draw_actions->set_drawing_point(false);

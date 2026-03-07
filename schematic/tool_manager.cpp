@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "draw_actions.h"
+#include "tool_manager.h"
 #include "log/log_manager.h"
 #include "schematic_context.h"
 #include "./items/line_view_item.h"
@@ -22,9 +22,9 @@
 #include "./view/units.h"
 
 // Initialize the static singleton instance
-DRAW_ACTIONS* DRAW_ACTIONS::s_instance = nullptr;
+TOOL_MANAGER* TOOL_MANAGER::s_instance = nullptr;
 
-DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent) : QObject(parent)
+TOOL_MANAGER::TOOL_MANAGER(QObject* parent) : QObject(parent)
     , m_action_draw_line(nullptr)
     , m_action_draw_circle(nullptr)
     , m_action_draw_arc(nullptr)
@@ -38,7 +38,7 @@ DRAW_ACTIONS::DRAW_ACTIONS(QObject* parent) : QObject(parent)
     init_actions();
 }
 
-DRAW_ACTIONS::~DRAW_ACTIONS()
+TOOL_MANAGER::~TOOL_MANAGER()
 {
     // Clean up actions
     delete m_action_draw_line;
@@ -49,15 +49,15 @@ DRAW_ACTIONS::~DRAW_ACTIONS()
     delete m_action_draw_point;
 }
 
-DRAW_ACTIONS* DRAW_ACTIONS::instance()
+TOOL_MANAGER* TOOL_MANAGER::instance()
 {
     if (s_instance == nullptr) {
-        s_instance = new DRAW_ACTIONS();
+        s_instance = new TOOL_MANAGER();
     }
     return s_instance;
 }
 
-void DRAW_ACTIONS::init_actions()
+void TOOL_MANAGER::init_actions()
 {
     // Create draw line action
     m_action_draw_line = new QAction(tr("Line"), this);
@@ -96,71 +96,71 @@ void DRAW_ACTIONS::init_actions()
     m_action_draw_point->setIcon(QIcon(":/icon/point.svg"));
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_line() const
+QAction* TOOL_MANAGER::get_action_draw_line() const
 {
     return m_action_draw_line;
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_circle() const
+QAction* TOOL_MANAGER::get_action_draw_circle() const
 {
     return m_action_draw_circle;
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_arc() const
+QAction* TOOL_MANAGER::get_action_draw_arc() const
 {
     return m_action_draw_arc;
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_polyline() const
+QAction* TOOL_MANAGER::get_action_draw_polyline() const
 {
     return m_action_draw_polyline;
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_spline() const
+QAction* TOOL_MANAGER::get_action_draw_spline() const
 {
     return m_action_draw_spline;
 }
 
-QAction* DRAW_ACTIONS::get_action_draw_point() const
+QAction* TOOL_MANAGER::get_action_draw_point() const
 {
     return m_action_draw_point;
 }
 
-void DRAW_ACTIONS::set_action_connection()
+void TOOL_MANAGER::set_action_connection()
 {
 
     if( m_action_draw_line)
     {
-        connect(m_action_draw_line, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_line_triggered);
+        connect(m_action_draw_line, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_line_triggered);
     }
 
     if( m_action_draw_circle )
     {
-        connect(m_action_draw_circle, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_circle_triggered);
+        connect(m_action_draw_circle, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_circle_triggered);
     }
     
     if( m_action_draw_arc)
     {
-        connect(m_action_draw_arc, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_arc_triggered);
+        connect(m_action_draw_arc, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_arc_triggered);
     }
 
     if( m_action_draw_polyline)
     {
-        connect(m_action_draw_polyline, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_polyline_triggered);
+        connect(m_action_draw_polyline, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_polyline_triggered);
     }
 
     if( m_action_draw_spline )
     {
-        connect(m_action_draw_spline, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_spline_triggered);
+        connect(m_action_draw_spline, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_spline_triggered);
     }
 
     if( m_action_draw_point )
     {
-        connect(m_action_draw_point, &QAction::triggered, this, &DRAW_ACTIONS::on_action_draw_point_triggered);
+        connect(m_action_draw_point, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_point_triggered);
     }
 }
 
-void DRAW_ACTIONS::on_action_draw_line_triggered()
+void TOOL_MANAGER::on_action_draw_line_triggered()
 {
     LOG_INFO("Draw line action triggered");
     
@@ -176,31 +176,31 @@ void DRAW_ACTIONS::on_action_draw_line_triggered()
 }
 
 
-void DRAW_ACTIONS::on_action_draw_circle_triggered()
+void TOOL_MANAGER::on_action_draw_circle_triggered()
 {
     LOG_INFO("Draw circle action triggered");
     // TODO: Implement draw circle functionality
 }
 
-void DRAW_ACTIONS::on_action_draw_arc_triggered()
+void TOOL_MANAGER::on_action_draw_arc_triggered()
 {
     LOG_INFO("Draw arc action triggered");
     // TODO: Implement draw arc functionality
 }
 
-void DRAW_ACTIONS::on_action_draw_polyline_triggered()
+void TOOL_MANAGER::on_action_draw_polyline_triggered()
 {
     LOG_INFO("Draw polyline action triggered");
     // TODO: Implement draw polyline functionality
 }
 
-void DRAW_ACTIONS::on_action_draw_spline_triggered()
+void TOOL_MANAGER::on_action_draw_spline_triggered()
 {
     LOG_INFO("Draw spline action triggered");
     // TODO: Implement draw spline functionality
 }
 
-void DRAW_ACTIONS::on_action_draw_point_triggered()
+void TOOL_MANAGER::on_action_draw_point_triggered()
 {
     LOG_INFO("Draw point action triggered");
     

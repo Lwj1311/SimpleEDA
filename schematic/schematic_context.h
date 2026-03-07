@@ -38,6 +38,7 @@ class VIEW_ITEM;
 }
 
 class STATUS_BAR_MANAGER;
+class QPoint;
 
 class SCHEMATIC_CONTEXT
 {
@@ -88,6 +89,8 @@ public:
     // Coordinate conversion
     POINT2D screen_to_world(const POINT2D& screen_pos) const;
 
+    POINT2D get_internal_pos_from_screen_pos(const QPoint& screen_pos, bool y_reversed = false);
+
     // Get parent widget
     QWidget* parent() const;
 
@@ -99,6 +102,8 @@ public:
 
     //canvas update
     void update_canvas();
+
+    int get_canvas_height();
 
     //insert item to scene
     void insert_items_to_scene(std::shared_ptr<eda::graphics::VIEW_ITEM> item);

@@ -20,7 +20,10 @@
 #include "./items/line_view_item.h"
 #include "./items/point_view_item.h"
 #include "./view/units.h"
-
+#include "./interactions/base_action.h"
+#include "./interactions/line_draw_action.h"
+#include "./interactions/point_draw_action.h"
+#include "./interactions/select_action.h"
 // Initialize the static singleton instance
 TOOL_MANAGER* TOOL_MANAGER::s_instance = nullptr;
 
@@ -204,13 +207,50 @@ void TOOL_MANAGER::on_action_draw_point_triggered()
 {
     LOG_INFO("Draw point action triggered");
     
-    // Toggle point drawing mode
-    m_is_drawing_point = !m_is_drawing_point;
+    // // Toggle point drawing mode
+    // m_is_drawing_point = !m_is_drawing_point;
     
-    if (m_is_drawing_point) {
-        LOG_INFO("Entering point drawing mode");
-        // TODO: Set cursor to crosshair or other appropriate cursor
-    } else {
-        LOG_INFO("Exiting point drawing mode");
+    // if (m_is_drawing_point) {
+    //     LOG_INFO("Entering point drawing mode");
+    //     // TODO: Set cursor to crosshair or other appropriate cursor
+    // } else {
+    //     LOG_INFO("Exiting point drawing mode");
+    // }
+    set_current_action(std::make_unique<POINT_DRAW_ACTION>());
+}
+
+void TOOL_MANAGER::set_current_action(std::unique_ptr<BASE_ACTION> next_action) 
+{
+    if (m_current_action) {
+        m_current_action->onDeactivate(m_context);
     }
+
+    m_current_action = std::move(next_action);
+
+    if (m_current_action) {
+        m_current_action->onActivate(m_context);
+    }
+}
+
+
+void TOOL_MANAGER::clear_current_action()
+{
+    if (m_current_action) {
+        m_current_action->onDeactivate(m_context);
+        m_current_action.reset(); // 彻底销毁当前 Action 对象
+        LOG_INFO("Current action cleared. Back to idle state.");
+    }
+}
+
+// 当点击“选择”按钮，或按下 ESC 时触发
+void TOOL_MANAGER::on_action_select_triggered() {
+    LOG_INFO("Switching to Select Tool");
+    
+    // 1. 切换逻辑对象
+    set_current_action(std::make_unique<SELECT_ACTION>());
+    
+    // 2. UI 状态同步：取消其他所有绘图按钮的选中状态
+    // if (m_action_draw_point) m_action_draw_point->setChecked(false);
+    // if (m_action_draw_line) m_action_draw_line->setChecked(false);
+    // ... 其他按钮 ...
 }

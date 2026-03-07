@@ -27,6 +27,7 @@
 #include <QKeyEvent>
 #include "selection_manager.h"
 #include "units.h"
+#include "../schematic/interactions/base_action.h"
 
 // 直线绘制相关的静态变量
 static POINT2D g_line_start;
@@ -151,8 +152,18 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
         m_is_panning = true;
         m_last_mouse_pos = event->pos();
         setCursor(Qt::ClosedHandCursor);
+        return;
     }
-    else if (event->button() == Qt::LeftButton) {
+
+    if (m_context) {
+        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
+        if (current_action) {
+            current_action->onMousePress(event, m_context);
+        }
+    }
+
+    return;
+    if (event->button() == Qt::LeftButton) {
         // 检查是否处于点绘制模式
         TOOL_MANAGER* draw_actions = TOOL_MANAGER::instance();
         if (draw_actions && draw_actions->is_drawing_point()) {
@@ -234,7 +245,25 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         m_context->pan(POINT2D(delta.x() * mouse_move_sensitivity, -delta.y() * mouse_move_sensitivity));
         m_last_mouse_pos = event->pos();
     }
-    else if (m_is_dragging && m_context) {
+
+    // 更新状态栏中的坐标信息
+    if (m_context) {
+        // 将屏幕坐标转换为世界坐标
+        POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
+        POINT2D world_pos = m_context->screen_to_world(screen_pos);
+        
+        m_context->update_coordinates(world_pos);
+    }
+
+    if (m_context) 
+    {
+        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
+        if (current_action) {
+            current_action->onMouseMove(event, m_context);
+        }
+    }
+    return;
+    if (m_is_dragging && m_context) {
         // 拖动模式：移动选中的图元
         QPoint delta = event->pos() - m_last_mouse_pos;
         
@@ -310,7 +339,17 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
         m_is_panning = false;
         setCursor(Qt::ArrowCursor);
     }
-    else if (event->button() == Qt::LeftButton) {
+
+    if (m_context) 
+    {
+        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
+        if (current_action) {
+            current_action->onMouseRelease(event, m_context);
+        }
+    }
+    return;
+
+    if (event->button() == Qt::LeftButton) {
         if (g_is_drawing_line) {
             // 直线绘制模式：确定终点
             // 直线已经在mousePressEvent中创建，这里只需要重置状态
@@ -366,6 +405,16 @@ void CANVAS_SHOW::update()
 void CANVAS_SHOW::keyPressEvent(QKeyEvent *event)
 {
     if (!m_context) return;
+
+    if (m_context) 
+    {
+        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
+        if (current_action) {
+            current_action->onKeyPress(event, m_context);
+        }
+    }
+    return;
+
 
     // Check if ESC key is pressed
     if (event->key() == Qt::Key_Escape) {

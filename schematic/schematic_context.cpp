@@ -23,6 +23,7 @@
 #include "log/log_manager.h"
 #include "status_bar_manager.h"
 #include "./items/view_item.h"
+#include <QPoint>
 // Include OpenGL headers for rendering
 #ifdef _WIN32
 #include <windows.h>
@@ -146,6 +147,11 @@ CANVAS_SHOW* SCHEMATIC_CONTEXT::get_canvas() const
     return m_canvas;
 }
 
+int SCHEMATIC_CONTEXT::get_canvas_height()
+{
+    return m_canvas->height();
+}
+
 VIEW_MANAGER* SCHEMATIC_CONTEXT::get_view_manager() const
 {
     return m_view_manager;
@@ -267,6 +273,20 @@ POINT2D SCHEMATIC_CONTEXT::screen_to_world(const POINT2D& screen_pos) const
         return m_view_manager->screen_to_world(screen_pos);
     }
     return screen_pos;
+}
+
+POINT2D SCHEMATIC_CONTEXT::get_internal_pos_from_screen_pos(const QPoint& screen_pos, bool y_reversed)
+{
+    POINT2D world_pos;
+    if( y_reversed == false)
+    {
+        world_pos = screen_to_world(POINT2D(screen_pos.x(), screen_pos.y()));
+    }else
+    {
+        POINT2D screen_pos_revesed(screen_pos.x(), get_canvas_height() - screen_pos.y());
+        world_pos = screen_to_world(screen_pos_revesed);
+    }
+    return POINT2D(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
 }
 
 // Get parent widget

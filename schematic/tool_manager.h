@@ -21,6 +21,7 @@
 #include <QAction>
 
 class SCHEMATIC_CONTEXT;
+class BASE_ACTION;
 
 class TOOL_MANAGER : public QObject
 {
@@ -29,6 +30,17 @@ class TOOL_MANAGER : public QObject
 public:
     explicit TOOL_MANAGER(QObject* parent = nullptr);
     ~TOOL_MANAGER();
+
+    // 核心接口：获取当前正在工作的 Action（给 Canvas 使用）
+    BASE_ACTION* get_current_action() const { return m_current_action.get(); }
+
+    // 切换到特定工具
+    void set_current_action(std::unique_ptr<BASE_ACTION> action);
+
+    void on_action_select_triggered();
+
+    //清空函数
+    void clear_current_action();
 
     // Singleton instance access
     static TOOL_MANAGER* instance();
@@ -84,6 +96,10 @@ private:
     bool m_is_drawing_line;   // Flag to indicate if we're in line drawing mode
 
     SCHEMATIC_CONTEXT* m_context;
+
+private:
+    // 当前活跃的交互逻辑对象
+    std::unique_ptr<BASE_ACTION> m_current_action;
 };
 
 #endif // TOOL_MANAGER_H

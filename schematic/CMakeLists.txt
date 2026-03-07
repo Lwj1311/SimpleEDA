@@ -37,6 +37,9 @@ set( QRC_SRC
 
 set( TOOL_MANAGER_SRC
         tool_manager.cpp
+        interactions/line_draw_action.cpp
+        interactions/point_draw_action.cpp
+        interactions/select_action.cpp
 )
 
 set( ITEMS_SRC

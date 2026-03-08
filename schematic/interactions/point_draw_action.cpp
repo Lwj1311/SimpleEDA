@@ -61,9 +61,9 @@ void POINT_DRAW_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
         // 1. 恢复光标（如果在 onActivate 里改过的话）
         QGuiApplication::restoreOverrideCursor(); 
         
-        // 2. 通知 Manager 销毁自己
-        // 注意：这会导致当前对象在函数结束后变得不可访问，所以这是最后一步
-        TOOL_MANAGER::instance()->clear_current_action(); 
+        // // 2. 通知 Manager 销毁自己
+        // // 注意：这会导致当前对象在函数结束后变得不可访问，所以这是最后一步
+        // TOOL_MANAGER::instance()->clear_current_action(); 
 
         TOOL_MANAGER::instance()->on_action_select_triggered();
         

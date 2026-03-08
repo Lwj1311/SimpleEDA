@@ -18,7 +18,5 @@ public:
 private:
     void cancelDrawing(SCHEMATIC_CONTEXT* ctx);
 
-    bool m_is_drawing = false;
-    POINT2D m_start_pos;
     std::shared_ptr<eda::graphics::LINE_VIEW_ITEM> m_line_item;
 };

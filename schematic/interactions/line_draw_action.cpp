@@ -5,12 +5,7 @@
 #include "../view/schematic_scene.h"
 #include "../view/units.h"
 #include "../view/canvas.h"
-// 辅助函数：将屏幕坐标转换为内部单位
-POINT2D getInternalPos(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx) {
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
-    POINT2D world_pos = ctx->screen_to_world(screen_pos);
-    return POINT2D(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
-}
+#include "../tool_manager.h"
 
 void LINE_DRAW_ACTION::onActivate(SCHEMATIC_CONTEXT *ctx)
 {
@@ -29,38 +24,47 @@ void LINE_DRAW_ACTION::onMousePress(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
 {
     if (event->button() == Qt::LeftButton)
     {
-        m_is_drawing = true;
-        m_start_pos = getInternalPos(event, ctx);
+        auto cur_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+        if( !m_line_item )
+        {
+            // 创建直线图元
+            m_line_item = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
+            m_line_item->setLineEndpoints(cur_pos, cur_pos);
+            m_line_item->setLineWidth(2.0);
+            m_line_item->setStrokeColor(0xFF0000FF); // 红色预览
 
-        // 创建直线图元
-        m_line_item = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
-        m_line_item->setLineEndpoints(m_start_pos, m_start_pos);
-        m_line_item->setLineWidth(2.0);
-        m_line_item->setStrokeColor(0xFF0000FF); // 红色预览
+            ctx->insert_items_to_scene(m_line_item);
+            ctx->update_canvas();
+        }else
+        {
+            if (m_line_item)
+            {
 
-        ctx->insert_items_to_scene(m_line_item);
-        ctx->update_canvas();
+                POINT2D current_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+                m_line_item->setEndPoint( current_pos);      
+                ctx->update_canvas();
+                m_line_item.reset();
+            }
+        }
+        
     }
 }
 
 void LINE_DRAW_ACTION::onMouseMove(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
 {
-    if (m_is_drawing && m_line_item)
+    if (m_line_item)
     {
-        POINT2D current_pos = getInternalPos(event, ctx);
-        m_line_item->setLineEndpoints(m_start_pos, current_pos);
+        // POINT2D current_pos = getInternalPos(event, ctx);
+        POINT2D current_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+        // m_line_item->setLineEndpoints(m_start_pos, current_pos);
+        m_line_item->setEndPoint( current_pos);
         ctx->update_canvas();
     }
 }
 
 void LINE_DRAW_ACTION::onMouseRelease(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
 {
-    if (event->button() == Qt::LeftButton && m_is_drawing)
-    {
-        m_is_drawing = false;
-        m_line_item.reset(); // 释放局部指针，但图元已在 Scene 中
-        ctx->update_canvas();
-    }
+
 }
 
 void LINE_DRAW_ACTION::onKeyPress(QKeyEvent *event, SCHEMATIC_CONTEXT *ctx)
@@ -68,18 +72,18 @@ void LINE_DRAW_ACTION::onKeyPress(QKeyEvent *event, SCHEMATIC_CONTEXT *ctx)
     if (event->key() == Qt::Key_Escape)
     {
         cancelDrawing(ctx);
-        // 绘制取消后，通常 EDA 软件会切回选择模式
-        // TOOL_MANAGER::instance()->switchToSelectMode();
+        TOOL_MANAGER::instance()->on_action_select_triggered();
+        
+        ctx->update_canvas();
     }
 }
 
 void LINE_DRAW_ACTION::cancelDrawing(SCHEMATIC_CONTEXT *ctx)
 {
-    if (m_is_drawing && m_line_item)
+    if ( m_line_item)
     {
         ctx->get_scene()->remove_item(m_line_item);
         m_line_item.reset();
-        m_is_drawing = false;
         ctx->update_canvas();
     }
 }

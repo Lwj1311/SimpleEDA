@@ -34,8 +34,6 @@ TOOL_MANAGER::TOOL_MANAGER(QObject* parent) : QObject(parent)
     , m_action_draw_polyline(nullptr)
     , m_action_draw_spline(nullptr)
     , m_action_draw_point(nullptr)
-    , m_is_drawing_point(false)
-    , m_is_drawing_line(false)
     , m_context(nullptr)
 {
     init_actions();
@@ -166,16 +164,8 @@ void TOOL_MANAGER::set_action_connection()
 void TOOL_MANAGER::on_action_draw_line_triggered()
 {
     LOG_INFO("Draw line action triggered");
-    
-    // Toggle line drawing mode
-    m_is_drawing_line = !m_is_drawing_line;
-    
-    if (m_is_drawing_line) {
-        LOG_INFO("Entering line drawing mode");
-        // TODO: Set cursor to crosshair or other appropriate cursor
-    } else {
-        LOG_INFO("Exiting line drawing mode");
-    }
+
+    set_current_action(std::make_unique<LINE_DRAW_ACTION>());
 }
 
 
@@ -208,14 +198,6 @@ void TOOL_MANAGER::on_action_draw_point_triggered()
     LOG_INFO("Draw point action triggered");
     
     // // Toggle point drawing mode
-    // m_is_drawing_point = !m_is_drawing_point;
-    
-    // if (m_is_drawing_point) {
-    //     LOG_INFO("Entering point drawing mode");
-    //     // TODO: Set cursor to crosshair or other appropriate cursor
-    // } else {
-    //     LOG_INFO("Exiting point drawing mode");
-    // }
     set_current_action(std::make_unique<POINT_DRAW_ACTION>());
 }
 
@@ -245,12 +227,6 @@ void TOOL_MANAGER::clear_current_action()
 // 当点击“选择”按钮，或按下 ESC 时触发
 void TOOL_MANAGER::on_action_select_triggered() {
     LOG_INFO("Switching to Select Tool");
-    
-    // 1. 切换逻辑对象
     set_current_action(std::make_unique<SELECT_ACTION>());
     
-    // 2. UI 状态同步：取消其他所有绘图按钮的选中状态
-    // if (m_action_draw_point) m_action_draw_point->setChecked(false);
-    // if (m_action_draw_line) m_action_draw_line->setChecked(false);
-    // ... 其他按钮 ...
 }

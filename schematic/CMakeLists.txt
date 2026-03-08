@@ -17,6 +17,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 
+
 set( VIEW_MANAGER_SRC
         ../view/canvas.cpp
         ../view/schematic_grid.cpp
@@ -53,12 +54,16 @@ set( ITEMS_SRC
         items/view_item.cpp
 )
 
+set( DLG_SRC
+        ../dialogs/select_filter_panel.cpp
+)
 
 add_executable(SimpleEDA
                     ${VIEW_MANAGER_SRC}
                     ${QRC_SRC}
                     ${TOOL_MANAGER_SRC}
                     ${ITEMS_SRC}
+                    ${DLG_SRC}
                     mainwindow.h
                     mainwindow.cpp
                     main.cpp
@@ -105,9 +110,9 @@ else()
 endif()
 
 set_target_properties(SimpleEDA PROPERTIES
-    AUTOMOC ON
-    AUTORCC ON
-    AUTOUIC ON
+    # AUTOMOC ON
+    # AUTORCC ON
+    # AUTOUIC ON
     CXX_EXTENSIONS OFF
     DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
     EXPORT_NAME UseNativeFrameExample

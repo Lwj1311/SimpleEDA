@@ -77,9 +77,6 @@ endif()
 # 8. Set target properties
 
 set_target_properties(common_lib PROPERTIES
-    AUTOMOC ON
-    AUTORCC ON
-    AUTOUIC ON
     ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
     LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_LIB_DIR}"
     RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_BIN_DIR}"

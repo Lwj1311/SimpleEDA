@@ -114,11 +114,11 @@ bool SELECTION_MANAGER::handle_mouse_move(const POINT2D& mouse_pos) {
     return false;
 }
 
-bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button) 
+bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button, const SELECTION_MASK& mask) 
 {
     if (button == Qt::LeftButton && m_is_drawing_selection_box) {
         // 结束绘制选择框并选择框内的图元
-        end_selection_box(mouse_pos);
+        end_selection_box(mouse_pos, mask);
         return true;
     }
     return false;
@@ -158,7 +158,7 @@ void SELECTION_MANAGER::update_selection_box(const POINT2D& current_pos) {
     m_selection_box.extend(internal_current);
 }
 
-void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos) {
+void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos, const SELECTION_MASK& mask) {
     if (!m_is_drawing_selection_box || !m_context) {
         return;
     }
@@ -189,7 +189,7 @@ void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos) {
     double box_height = m_selection_box.max().y() - m_selection_box.min().y();
     if (box_width < m_selection_threshold && box_height < m_selection_threshold) {
         // 选择单个图元
-        auto selected_item_ptr = select_single_item_internal(internal_start);
+        auto selected_item_ptr = select_single_item_internal(internal_start, mask);
         if (selected_item_ptr.lock()) {
             // 清除之前的选择
             clear_selection();
@@ -221,7 +221,7 @@ const RECT_BOX& SELECTION_MANAGER::get_selection_box() const {
     return m_selection_box;
 }
 
-std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_items(const POINT2D& mouse_pos) const
+std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_items(const POINT2D& mouse_pos,const SELECTION_MASK& mask) const
 {
     POINT2D world_delta = m_context->screen_to_world(mouse_pos);
     POINT2D internal_pos(world_delta.x() * Units::MM_TO_INTERNAL_UNIT, world_delta.y() * Units::MM_TO_INTERNAL_UNIT);
@@ -230,6 +230,8 @@ std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_item
     for (const auto weak_item : m_selected_items) 
     {
         auto item = weak_item.lock();
+
+        if(!is_item_type_allowed(item->getType(), mask)) continue;
 
         if (item && item->hitTest(internal_pos, m_selection_threshold)) 
         {
@@ -240,7 +242,7 @@ std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_item
 }
 
 // ===== 私有方法 =====
-std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const POINT2D& internal_pos) const 
+std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const POINT2D& internal_pos, const SELECTION_MASK& mask) const 
 {
     if (!m_context) {
         return {};
@@ -260,7 +262,9 @@ std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const PO
     scene->query_visible_items(viewport, items);
     
     // 检查每个图元是否被点击
-    for (const auto& item : items) {
+    for (const auto& item : items) 
+    {
+        if(!is_item_type_allowed(item->getType(), mask)) continue;
         if (item && item->hitTest(internal_pos, m_selection_threshold)) {
             return item; // 选中第一个命中的图元
         }
@@ -268,6 +272,26 @@ std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const PO
     
     return {};
 }
+
+bool SELECTION_MANAGER::is_item_type_allowed(int type,const SELECTION_MASK& mask) const
+{
+    if (mask.all) return true; // 如果勾选了“所有项目”，直接通过
+
+    switch (type) {
+        case TYPE_SYMBOL: return mask.symbol;
+        case TYPE_PIN:    return mask.pin;
+        case TYPE_WIRE:   return mask.wire;
+        case TYPE_LABEL:  return mask.label;
+        case TYPE_TEXT:   return mask.text;
+        case TYPE_ARC:
+        case TYPE_LINE:
+        case TYPE_RECTANGLE:
+            return mask.graphic;
+        
+        default:         return mask.other_items;
+    }
+}
+
 
 void SELECTION_MANAGER::select_items_in_box(const RECT_BOX& box) {
     if (!m_context) {

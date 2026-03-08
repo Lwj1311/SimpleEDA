@@ -7,6 +7,7 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include "../view/canvas.h"
+#include <core/eda_defs.h>
 void SELECT_ACTION::onActivate(SCHEMATIC_CONTEXT* ctx) {
     // 进入选择模式，恢复标准箭头光标
     QGuiApplication::restoreOverrideCursor(); 
@@ -16,24 +17,31 @@ void SELECT_ACTION::onDeactivate(SCHEMATIC_CONTEXT* ctx) {
     m_is_dragging = false;
 }
 
+
+
 void SELECT_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     if (event->button() != Qt::LeftButton) return;
 
     // 1. 获取坐标（SELECTION_MANAGER 需要屏幕坐标来处理框选）
     POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
     auto manager = ctx->get_selection_manager();
+    auto mask = ctx->get_selection_mask(); // 获取最新的过滤配置
 
     // 2. 意图判断：如果是点在已选中的图元上，则是想“拖动”
-    auto hit_items = manager->get_select_checked_items(screen_pos);
-    if (!hit_items.empty()) {
+    auto hit_items = manager->get_select_checked_items(screen_pos, mask);
+
+    if (!hit_items.empty()) 
+    {
         m_is_dragging = true;
         m_last_mouse_pos = event->pos();
         ctx->get_canvas()->setCursor(Qt::SizeAllCursor);
-    } else {
-        // 3. 否则，交给 Manager 开启“拉框选择”
+    } 
+    else
+    {
         m_is_dragging = false;
         manager->handle_mouse_press(screen_pos, event->button());
     }
+
 }
 
 void SELECT_ACTION::onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
@@ -76,13 +84,14 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
 
     POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
     auto manager = ctx->get_selection_manager();
+    auto mask = ctx->get_selection_mask(); // 获取最新的过滤配置
 
     if (m_is_dragging) {
         m_is_dragging = false;
         ctx->get_canvas()->setCursor(Qt::ArrowCursor);
     } else {
         // 结束拉框选择，触发真正的选中查询
-        manager->handle_mouse_release(screen_pos, event->button());
+        manager->handle_mouse_release(screen_pos, event->button(), mask);
     }
     ctx->update_canvas();
 }

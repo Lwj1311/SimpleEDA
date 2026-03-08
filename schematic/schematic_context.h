@@ -18,6 +18,7 @@
 
 #include "include/core/core_basic_types.h"
 #include <QString>
+#include <selection_mask.h>
 
 class QWidget;
 class CANVAS_SHOW;
@@ -108,6 +109,11 @@ public:
     //insert item to scene
     void insert_items_to_scene(std::shared_ptr<eda::graphics::VIEW_ITEM> item);
 
+    // 管理选择掩码
+    void set_selection_mask(const SELECTION_MASK& mask) { m_mask = mask; }
+
+    SELECTION_MASK get_selection_mask() const { return m_mask; }
+
 private:
     // Create and initialize canvas
     void create_canvas(QWidget* parent);
@@ -132,6 +138,8 @@ private:
     SELECTION_MANAGER* m_selection_manager;
 
     STATUS_BAR_MANAGER* m_status_bar_manager;
+
+    SELECTION_MASK m_mask;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

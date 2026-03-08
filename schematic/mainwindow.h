@@ -23,6 +23,8 @@
 
 class SCHEMATIC_CONTEXT;
 class TOOL_MANAGER;
+class SELECTION_FILTER_PANEL;
+class SELECTION_MASK;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -39,11 +41,13 @@ private:
     void create_view_panel(SARibbonCategory* category);
     void create_draw_panel(SARibbonCategory* category);
     void create_ribbon_applicationButton();
-    
+    //创建SELECTION_FILTER_PANEL
+    void create_selection_filter_panel();
 public:
     // Status bar public methods
     void update_coordinates(const POINT2D& pos);
     
+    // void onSelectionFilterChanged(const SELECTION_MASK &mask);
     
 
 private Q_SLOTS:
@@ -60,6 +64,9 @@ private Q_SLOTS:
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
+
+private:
+    SELECTION_FILTER_PANEL* m_selection_filter_panel;
 
 private:
     // Schematic context

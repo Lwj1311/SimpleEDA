@@ -21,6 +21,7 @@
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QLabel>
+#include <QDockWidget>
 #include "mainwindow.h"
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
@@ -36,6 +37,7 @@
 #include "include/items/line_view_item.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
+#include "dialogs/select_filter_panel.h"
 // #include "status_bar_manager.h"
 
 MainWindow::MainWindow(QWidget* parent)
@@ -63,8 +65,8 @@ void MainWindow::init_ui()
         setCentralWidget(canvas);
     }
 
-    //初始化状态栏
-    // m_statusBarManager = new STATUS_BAR_MANAGER(this);
+    //
+    create_selection_filter_panel();
     
     showMaximized();  // 最大化主窗口
 }
@@ -290,4 +292,45 @@ void MainWindow::on_action_center_view_triggered()
     if (m_context) {
         m_context->reset_view();
     }
+}
+
+void MainWindow::create_selection_filter_panel() 
+{
+    // 1. 创建 DockWidget 容器，设置标题为 "选择筛选器"
+    QDockWidget *filterDock = new QDockWidget(tr("选择筛选器"), this);
+    
+    // 2. 设置 ObjectName（这对保存布局 saveState/restoreState 非常重要）
+    filterDock->setObjectName("SelectionFilterDock");
+
+    // 3. 实例化你的自定义筛选器控件
+    // 注意：这里将 filterDock 作为父对象，方便内存管理
+    m_selection_filter_panel = new SELECTION_FILTER_PANEL(filterDock);
+
+    // 4. 将控件放入 Dock 中
+    filterDock->setWidget(m_selection_filter_panel);
+
+    // 5. 设置停靠特性
+    // DockWidgetMovable: 可移动, DockWidgetFloatable: 可浮动, DockWidgetClosable: 可关闭
+    filterDock->setFeatures(QDockWidget::DockWidgetMovable | 
+                            QDockWidget::DockWidgetFloatable | 
+                            QDockWidget::DockWidgetClosable);
+
+    // 6. 限制允许停靠的区域（可选，通常 CAD 软件放在左右）
+    filterDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+
+    // 7. 将 Dock 添加到主窗口的初始位置（例如右侧）
+    addDockWidget(Qt::RightDockWidgetArea, filterDock);
+
+    // connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed, 
+    //         this, &MainWindow::onSelectionFilterChanged);
+
+    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed, 
+        this, [this](const SELECTION_MASK& mask){
+            // 核心：更新上下文中的状态
+            m_context->set_selection_mask(mask);
+            
+        });
+    
+    // 8. (可选) 如果你希望默认是显示的
+    filterDock->show();
 }

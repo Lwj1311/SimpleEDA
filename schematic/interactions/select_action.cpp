@@ -28,7 +28,8 @@ void SELECT_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     auto mask = ctx->get_selection_mask(); // 获取最新的过滤配置
 
     // 2. 意图判断：如果是点在已选中的图元上，则是想“拖动”
-    auto hit_items = manager->get_select_checked_items(screen_pos, mask);
+    manager->set_selection_mask(mask);
+    auto hit_items = manager->get_select_checked_items(screen_pos);
 
     if (!hit_items.empty()) 
     {
@@ -91,7 +92,8 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
         ctx->get_canvas()->setCursor(Qt::ArrowCursor);
     } else {
         // 结束拉框选择，触发真正的选中查询
-        manager->handle_mouse_release(screen_pos, event->button(), mask);
+        manager->set_selection_mask(mask);
+        manager->handle_mouse_release(screen_pos, event->button());
     }
     ctx->update_canvas();
 }

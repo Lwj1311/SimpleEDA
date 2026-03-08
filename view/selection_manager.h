@@ -65,7 +65,7 @@ public:
     bool handle_mouse_move(const POINT2D& mouse_pos);
 
     // 处理鼠标释放事件
-    bool handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button, const SELECTION_MASK& mask);
+    bool handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button);
 
     // ===== 选择框 =====
     // 开始绘制选择框
@@ -75,7 +75,7 @@ public:
     void update_selection_box(const POINT2D& current_pos);
 
     // 结束绘制选择框并选择框内的图元
-    void end_selection_box(const POINT2D& end_pos, const SELECTION_MASK& mask);
+    void end_selection_box(const POINT2D& end_pos);
 
     // 取消选择框
     void cancel_selection_box();
@@ -87,14 +87,16 @@ public:
     const RECT_BOX& get_selection_box() const;
 
     // 根据外部mm坐标，判断是否选中
-    std::vector<std::weak_ptr<VIEW_ITEM>> get_select_checked_items(const POINT2D& mouse_pos,const SELECTION_MASK& mask) const;
+    std::vector<std::weak_ptr<VIEW_ITEM>> get_select_checked_items(const POINT2D& mouse_pos) const;
 
-    bool is_item_type_allowed(int type, const SELECTION_MASK& mask) const;
+    bool is_item_type_allowed(int type) const;
+
+    void set_selection_mask( const SELECTION_MASK& mask) { m_mask = mask; }
 
 private:
     // ===== 私有方法 =====
     // 选择单个图元
-    std::weak_ptr<VIEW_ITEM> select_single_item_internal(const POINT2D& internal_pos, const SELECTION_MASK& mask) const;
+    std::weak_ptr<VIEW_ITEM> select_single_item_internal(const POINT2D& internal_pos) const;
 
     // 选择框内的所有图元
     void select_items_in_box(const RECT_BOX& box);
@@ -117,6 +119,8 @@ private:
 
     // 选择阈值（像素）
     const double m_selection_threshold = 1.0 * Units::MM_TO_INTERNAL_UNIT;
+
+    SELECTION_MASK  m_mask;
 };
 
 } // namespace eda::graphics

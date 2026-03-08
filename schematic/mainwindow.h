@@ -25,6 +25,7 @@ class SCHEMATIC_CONTEXT;
 class TOOL_MANAGER;
 class SELECTION_FILTER_PANEL;
 class SELECTION_MASK;
+class GENERAL_PROPERTY_PANEL;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -43,9 +44,11 @@ private:
     void create_ribbon_applicationButton();
     //创建SELECTION_FILTER_PANEL
     void create_selection_filter_panel();
+    //创建属性panel
+    void create_general_property_panel();
 public:
     // Status bar public methods
-    void update_coordinates(const POINT2D& pos);
+    // void update_coordinates(const POINT2D& pos);
     
     // void onSelectionFilterChanged(const SELECTION_MASK &mask);
     
@@ -67,6 +70,7 @@ private Q_SLOTS:
 
 private:
     SELECTION_FILTER_PANEL* m_selection_filter_panel;
+    GENERAL_PROPERTY_PANEL* m_general_property_panel;
 
 private:
     // Schematic context

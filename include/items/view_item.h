@@ -25,6 +25,12 @@
 #include <array>
 #include "../core/core_basic_types.h"
 #include "../core/eda_defs.h"
+#include <property_entry.h>
+#include <tuple>
+#include <cstdint>
+#include <string>
+#include <compare>
+#include <format>
 
 // 前向声明
 class RENDERER;
@@ -33,19 +39,33 @@ class RENDERER;
 namespace eda::graphics {
 
 // UUID结构体定义
-struct KKID {
-    uint64_t data[2]; // 仅占用16字节内存
+// struct KKID {
+//     uint64_t data[2]; // 仅占用16字节内存
     
-    bool operator<(const KKID& other) const {
-        return data[0] < other.data[0] || (data[0] == other.data[0] && data[1] < other.data[1]);
+//     bool operator<(const KKID& other) const {
+//         return data[0] < other.data[0] || (data[0] == other.data[0] && data[1] < other.data[1]);
+//     }
+    
+//     bool operator==(const KKID& other) const {
+//         return data[0] == other.data[0] && data[1] == other.data[1];
+//     }
+    
+//     // 转换为字符串（仅在需要时使用）
+//     std::string to_string() const;
+// };
+
+
+
+struct alignas(16) KKID {
+    uint64_t data[2];
+
+    // 1. 自动处理所有比较逻辑
+    auto operator<=>(const KKID&) const = default;
+
+    // 2. 现代化的字符串转换
+    std::string to_string() const {
+        return std::format("{:016x}{:016x}", data[0], data[1]);
     }
-    
-    bool operator==(const KKID& other) const {
-        return data[0] == other.data[0] && data[1] == other.data[1];
-    }
-    
-    // 转换为字符串（仅在需要时使用）
-    std::string to_string() const;
 };
 
 /**
@@ -141,6 +161,26 @@ public:
     virtual bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const = 0;
 
     virtual bool hitTest(const POINT2D& point, REAL threshold) const;
+
+    // 获取该对象的属性列表，用于填充属性面板
+    virtual std::vector<PROPERTY_ENTRY> getProperties()
+    {
+        std::vector<PROPERTY_ENTRY> props;
+        // 公共属性：UUID (只读)
+        props.push_back({"身份信息", "UUID", QString::fromStdString(getKkidString()), PROP_TYPE::READ_ONLY, nullptr});
+
+        // 公共属性：线宽
+        props.push_back({"样式属性", "线宽", (double)m_lineWidth, PROP_TYPE::NUMBER,
+                         [this](QVariant v)
+                         { setLineWidth(v.toDouble()); }});
+
+        // 公共属性：描边颜色
+        props.push_back({"样式属性", "颜色", m_strokeColor, PROP_TYPE::COLOR,
+                         [this](QVariant v)
+                         { setStrokeColor(v.toUInt()); }});
+
+        return props;
+    }
 
 protected:
     ITEM_TYPE m_itemType = TYPE_NONE;

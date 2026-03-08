@@ -286,6 +286,7 @@ bool SELECTION_MANAGER::is_item_type_allowed(int type) const
         case TYPE_ARC:
         case TYPE_LINE:
         case TYPE_RECTANGLE:
+        case TYPE_POINT:
             return m_mask.graphic;
         
         default:         return m_mask.other_items;

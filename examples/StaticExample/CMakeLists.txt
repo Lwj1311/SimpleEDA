@@ -19,13 +19,13 @@ message(STATUS "SARIBBON_USE_FRAMELESS_LIB: ${SARIBBON_USE_FRAMELESS_LIB}")
 # 注意后面所有SARIBBON_USE_FRAMELESS_LIB的判断，都是和framelss有关
 # 如果是使用frameless库，需要c++17，否则c++11足以
 if(SARIBBON_USE_FRAMELESS_LIB)
-    # set(CMAKE_CXX_STANDARD 17)
+    # set(CMAKE_CXX_STANDARD 20)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     if(MSVC)
         # CMAKE_CXX_STANDARD对有些版本的msvc无效
-        set(CMAKE_CXX_FLAGS"${CMAKE_CXX_FLAGS} /std:c++17")
+        set(CMAKE_CXX_FLAGS"${CMAKE_CXX_FLAGS} /std:c++20")
     endif()
-    message(STATUS "The current QT version can use the frameless library and enable C++17")
+    message(STATUS "The current QT version can use the frameless library and enable C++20")
 endif()
 
 

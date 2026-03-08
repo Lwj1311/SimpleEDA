@@ -16,9 +16,9 @@
 
 namespace eda::graphics {
 
-POINT_VIEW_ITEM::POINT_VIEW_ITEM()
-    : m_position(0.0, 0.0)
-    , m_pointStyle()
+POINT_VIEW_ITEM::POINT_VIEW_ITEM() : VIEW_ITEM(TYPE_POINT)
+                , m_position(0.0, 0.0)
+                , m_pointStyle()
 {
     // Set default point style
     m_pointStyle.color = COLOR4D(1.0, 0.0, 0.0, 1.0); // Red color with full opacity

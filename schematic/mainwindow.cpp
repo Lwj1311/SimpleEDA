@@ -38,6 +38,7 @@
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
 #include "dialogs/select_filter_panel.h"
+#include "dialogs/general_property_panel.h"
 // #include "status_bar_manager.h"
 
 MainWindow::MainWindow(QWidget* parent)
@@ -65,8 +66,10 @@ void MainWindow::init_ui()
         setCentralWidget(canvas);
     }
 
-    //
+    //过滤器窗口
     create_selection_filter_panel();
+    //属性窗口
+    create_general_property_panel();
     
     showMaximized();  // 最大化主窗口
 }
@@ -333,4 +336,49 @@ void MainWindow::create_selection_filter_panel()
     
     // 8. (可选) 如果你希望默认是显示的
     filterDock->show();
+}
+
+void MainWindow::create_general_property_panel()
+{
+    // 1. 创建 DockWidget 容器
+    QDockWidget *propDock = new QDockWidget(tr("常规属性"), this);
+    
+    // 2. 设置 ObjectName（用于恢复布局）
+    propDock->setObjectName("GeneralPropertyDock");
+
+    // 3. 实例化自定义属性面板控件
+    // 假设 m_general_property_panel 已经在 MainWindow.h 中声明为成员变量
+    m_general_property_panel = new GENERAL_PROPERTY_PANEL(propDock);
+
+    // 4. 将控件放入 Dock 中
+    propDock->setWidget(m_general_property_panel);
+
+    // 5. 设置特性：可移动、可浮动、可关闭
+    propDock->setFeatures(QDockWidget::DockWidgetMovable | 
+                            QDockWidget::DockWidgetFloatable | 
+                            QDockWidget::DockWidgetClosable);
+
+    // 6. 设置允许停靠的区域（通常属性栏固定在左右侧）
+    propDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+
+    // 7. 将 Dock 添加到主窗口
+    // 如果已经有 RightDockWidgetArea 的插件，addDockWidget 会默认垂直排列它们
+    addDockWidget(Qt::RightDockWidgetArea, propDock);
+
+    // 8. 信号槽连接
+    // 假设属性面板修改了某个值，需要通知 Context 或刷新视图
+    // connect(m_general_property_panel, &GENERAL_PROPERTY_PANEL::property_changed, 
+    //     this, [this](){
+    //         // 更新场景或重新渲染
+    //         if(m_context) {
+    //             m_context->update_viewer(); 
+    //         }
+    //     });
+
+    // 9. (可选) 与 Selection Filter Panel 堆叠在一起（形成 Tab 标签页）
+    // 如果你希望它们共享空间而不是上下排布，可以解开下面这行的注释：
+    // tabifyDockWidget(findChild<QDockWidget*>("SelectionFilterDock"), propDock);
+
+    // 10. 显示面板
+    propDock->show();
 }

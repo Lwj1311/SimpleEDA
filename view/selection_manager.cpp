@@ -116,10 +116,6 @@ bool SELECTION_MANAGER::handle_mouse_move(const POINT2D& mouse_pos) {
 
 bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button) 
 {
-    LOG_INFO(QString("handle_mouse_release mouse_pos : (%1, %2)")
-                 .arg(mouse_pos.x())
-                 .arg(mouse_pos.y())
-                 .toStdString());
     if (button == Qt::LeftButton && m_is_drawing_selection_box) {
         // 结束绘制选择框并选择框内的图元
         end_selection_box(mouse_pos);
@@ -230,29 +226,13 @@ std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_item
     POINT2D world_delta = m_context->screen_to_world(mouse_pos);
     POINT2D internal_pos(world_delta.x() * Units::MM_TO_INTERNAL_UNIT, world_delta.y() * Units::MM_TO_INTERNAL_UNIT);
     std::vector<std::weak_ptr<VIEW_ITEM>>  checked_items;
-    for (auto weak_item : m_selected_items) 
-      {
+
+    for (const auto weak_item : m_selected_items) 
+    {
         auto item = weak_item.lock();
-        if ( !item ) {
-            continue;
-        }
-        
-        // 获取图元的边界框
-        POINT2D min_pos = item->getBoundingBoxMin();
-        POINT2D max_pos = item->getBoundingBoxMax();
-        RECT_BOX item_box;
-        item_box.min() = min_pos;
-        item_box.max() = max_pos;
-        
-        // 扩展边界框，增加选择阈值
-        double threshold = m_selection_threshold;
-        item_box.min().x() -= threshold;
-        item_box.min().y() -= threshold;
-        item_box.max().x() += threshold;
-        item_box.max().y() += threshold;
-        
-        // 检查内部坐标是否在边界框内
-        if (item_box.contains(internal_pos)) {
+
+        if (item && item->hitTest(internal_pos, m_selection_threshold)) 
+        {
             checked_items.push_back(weak_item);
         }
     }
@@ -280,28 +260,9 @@ std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const PO
     scene->query_visible_items(viewport, items);
     
     // 检查每个图元是否被点击
-    for (std::shared_ptr<VIEW_ITEM> item : items) {
-        if (!item) {
-            continue;
-        }
-        
-        // 获取图元的边界框
-        POINT2D min_pos = item->getBoundingBoxMin();
-        POINT2D max_pos = item->getBoundingBoxMax();
-        RECT_BOX item_box;
-        item_box.min() = min_pos;
-        item_box.max() = max_pos;
-        
-        // 扩展边界框，增加选择阈值
-        double threshold = m_selection_threshold;
-        item_box.min().x() -= threshold;
-        item_box.min().y() -= threshold;
-        item_box.max().x() += threshold;
-        item_box.max().y() += threshold;
-        
-        // 检查内部坐标是否在边界框内
-        if (item_box.contains(internal_pos)) {
-            return item;
+    for (const auto& item : items) {
+        if (item && item->hitTest(internal_pos, m_selection_threshold)) {
+            return item; // 选中第一个命中的图元
         }
     }
     

@@ -150,4 +150,38 @@ void LINE_VIEW_ITEM::scale(REAL factor, const POINT2D& center) {
     m_endPoint = center + deltaEnd;
 }
 
+
+bool LINE_VIEW_ITEM::hitTest(const POINT2D& point, REAL threshold) const {
+    // 1. 计算线段向量和点击点向量
+    VECTOR2D lineVec = m_endPoint - m_startPoint;
+    VECTOR2D pointVec = point - m_startPoint;
+    
+    // 计算线段长度平方，用于投影计算
+    REAL l2 = lineVec.x() * lineVec.x() + lineVec.y() * lineVec.y();
+    
+    // 定义总的选择半径：图形本身的一半宽度 + 外部传入的容差阈值
+    // 这样即便线宽为 0，用户依然可以通过 threshold 选中直线
+    REAL total_threshold = (m_lineWidth / 2.0) + threshold;
+
+    // 2. 处理点退化情况（起始点和终止点重合）
+    if (l2 < 1e-12) { // 使用更小的 epsilon
+        return pointVec.norm() <= total_threshold;
+    }
+    
+    // 3. 计算点到线段的投影参数 t (归一化到 0.0 - 1.0)
+    // t = (pointVec · lineVec) / |lineVec|^2
+    REAL t = pointVec.dot(lineVec) / l2;
+    
+    // 将 t 限制在 [0, 1] 范围内，确保找到的是线段上的最近点
+    t = std::max(0.0, std::min(1.0, t));
+    
+    // 4. 计算最近点坐标
+    POINT2D closestPoint = m_startPoint + t * lineVec;
+    
+    // 5. 判断点击点到线段的距离是否在允许范围内
+    REAL distance = (point - closestPoint).norm();
+    
+    return distance <= total_threshold;
+}
+
 } // namespace eda::graphics

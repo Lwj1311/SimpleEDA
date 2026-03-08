@@ -54,6 +54,8 @@ public:
     void setStyle(const LINE_STYLE& style) { m_style = style; }
     const LINE_STYLE& getStyle() const { return m_style; }
 
+    bool hitTest(const POINT2D& point, REAL threshold) const override;
+
 private:
     POINT2D m_startPoint = POINT2D::Zero();
     POINT2D m_endPoint = POINT2D(1.0, 0.0);

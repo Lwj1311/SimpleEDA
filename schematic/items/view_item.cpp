@@ -71,4 +71,19 @@ void VIEW_ITEM::scale(REAL factor, const POINT2D& center) {
     m_position = center + delta;
 }
 
+bool VIEW_ITEM::hitTest(const POINT2D& point, REAL threshold) const {
+    // 默认实现：检查点是否在扩展后的 Bounding Box 内
+    // 这可以保证旧代码的兼容性
+    POINT2D min_pos = getBoundingBoxMin();
+    POINT2D max_pos = getBoundingBoxMax();
+    
+    return (point.x() >= min_pos.x() - threshold && 
+            point.x() <= max_pos.x() + threshold &&
+            point.y() >= min_pos.y() - threshold && 
+            point.y() <= max_pos.y() + threshold);
+}
+
+
 } // namespace eda::graphics
+
+

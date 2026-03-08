@@ -140,6 +140,8 @@ public:
     virtual bool containsPoint(const POINT2D& point) const = 0;
     virtual bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const = 0;
 
+    virtual bool hitTest(const POINT2D& point, REAL threshold) const;
+
 protected:
     ITEM_TYPE m_itemType = TYPE_NONE;
     uint32_t m_itemId = 0;

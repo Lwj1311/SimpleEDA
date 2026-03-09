@@ -56,6 +56,8 @@ public:
 
     bool hitTest(const POINT2D& point, REAL threshold) const override;
 
+    virtual std::vector<PROPERTY_ENTRY> getProperties() override;
+
 private:
     POINT2D m_startPoint = POINT2D::Zero();
     POINT2D m_endPoint = POINT2D(1.0, 0.0);

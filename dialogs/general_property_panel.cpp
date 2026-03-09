@@ -1,7 +1,12 @@
 #include "general_property_panel.h"
 #include <QVBoxLayout>
 #include <QHeaderView>
-
+#include <items/view_item.h>
+#include <QPushButton>
+#include <QColorDialog>
+#include <QCheckBox>
+#include <QLineEdit>
+#include "../view/units.h"
 GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(QWidget *parent) : QWidget(parent)
 {
     setupUi();
@@ -9,38 +14,27 @@ GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(QWidget *parent) : QWidget(parent
 
 void GENERAL_PROPERTY_PANEL::setupUi()
 {
+    // 1. 设置主布局
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
+    // 2. 初始化 TreeWidget
     m_treeWidget = new QTreeWidget(this);
     m_treeWidget->setColumnCount(2);
     m_treeWidget->setHeaderLabels({"名称", "值"});
+    
+    // 3. 优化视觉与交互配置
+    m_treeWidget->header()->setStretchLastSection(true);
     m_treeWidget->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-
-    // 1. 添加顶级节点：基础属性
-    QTreeWidgetItem *baseGroup = new QTreeWidgetItem(m_treeWidget);
-    baseGroup->setText(0, "基础属性");
-    baseGroup->setBackground(0, QBrush(Qt::lightGray));
-    baseGroup->setBackground(1, QBrush(Qt::lightGray));
-    m_treeWidget->expandItem(baseGroup);
-
-    // 2. 添加 线型 (下拉框)
-    QComboBox *lineTypeCombo = new QComboBox();
-    lineTypeCombo->addItems({"默认", "实线", "虚线"});
-    addProperty(baseGroup, "线型", lineTypeCombo);
-
-    // 3. 添加 线宽 (数值框)
-    QSpinBox *lineWidthSpin = new QSpinBox();
-    lineWidthSpin->setSuffix(" mils");
-    lineWidthSpin->setRange(0, 1000);
-    addProperty(baseGroup, "线宽", lineWidthSpin);
-
-    // 4. 添加 颜色 (自定义 Label 模拟)
-    QLabel *colorLabel = new QLabel();
-    colorLabel->setStyleSheet("background-color: #d32323; border: 1px solid gray;");
-    colorLabel->setMinimumHeight(20);
-    addProperty(baseGroup, "颜色", colorLabel);
-
+    
+    // 允许属性面板显示虚线连接符，增强层级感
+    m_treeWidget->setRootIsDecorated(true); 
+    
+    // 设置交替行颜色，方便阅读
+    m_treeWidget->setAlternatingRowColors(true);
+    
+    // 4. 将 TreeWidget 填满布局
     layout->addWidget(m_treeWidget);
 }
 
@@ -49,4 +43,128 @@ void GENERAL_PROPERTY_PANEL::addProperty(QTreeWidgetItem *parent, QString name, 
     QTreeWidgetItem *item = new QTreeWidgetItem(parent);
     item->setText(0, name);
     m_treeWidget->setItemWidget(item, 1, editor);
+    // 设置编辑器的一些通用属性，防止撑开行高
+    editor->setMaximumHeight(24); 
+}
+
+void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> weak_item)
+{
+    // 1. 清理旧内容
+    m_treeWidget->setUpdatesEnabled(false); // 禁止界面闪烁
+    m_treeWidget->clear();
+    
+    auto item = weak_item.lock();
+    if (!item) {
+        m_treeWidget->setUpdatesEnabled(true);
+        return;
+    }
+
+    // 2. 获取该 Item 所有的属性列表
+    std::vector<PROPERTY_ENTRY> props = item->getProperties();
+
+    // 3. 按组名分类管理节点
+    QMap<QString, QTreeWidgetItem*> groupNodes;
+
+    for (const auto& entry : props)
+    {
+        // --- 确保分组节点存在 ---
+        QTreeWidgetItem* groupItem = groupNodes.value(entry.group);
+        if (!groupItem) {
+            groupItem = new QTreeWidgetItem(m_treeWidget);
+            groupItem->setText(0, entry.group);
+            // 样式设置：让分组背景略深，区分属性行
+            groupItem->setBackground(0, QBrush(QColor(240, 240, 240)));
+            groupItem->setBackground(1, QBrush(QColor(240, 240, 240)));
+            groupItem->setFirstColumnSpanned(true); // 让分组名跨列显示
+            m_treeWidget->expandItem(groupItem);
+            groupNodes[entry.group] = groupItem;
+        }
+
+        // --- 创建具体的属性行 ---
+        QTreeWidgetItem* propertyRow = new QTreeWidgetItem(groupItem);
+        propertyRow->setText(0, entry.name);
+
+        // --- 根据类型创建编辑器 ---
+        QWidget* editor = createEditor(entry);
+        
+        if (editor) {
+            m_treeWidget->setItemWidget(propertyRow, 1, editor);
+        }
+    }
+
+    m_treeWidget->setUpdatesEnabled(true);
+}
+
+QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
+{
+    // 如果没有 setter，说明是只读属性
+    if (entry.type == PROP_TYPE::READ_ONLY || !entry.setter) {
+        QLabel* label = new QLabel(entry.value.toString());
+        label->setContentsMargins(5, 0, 0, 0);
+        return label;
+    }
+
+    switch (entry.type)
+    {
+    case PROP_TYPE::NUMBER:
+    {
+        QLineEdit *edit = new QLineEdit();
+
+        // 设置初始值（保留 3 位小数）
+        double initialValue = entry.value.toDouble() * Units::INTERNAL_UNIT_TO_MM ;
+        edit->setText(QString::number(initialValue, 'f', 3));
+
+        // 添加校验器：确保只能输入数字、负号和小数点
+        QDoubleValidator *validator = new QDoubleValidator(edit);
+        validator->setNotation(QDoubleValidator::StandardNotation);
+        edit->setValidator(validator);
+
+        // 交互逻辑选择：
+        // 对于 TextBox，建议使用 editingFinished（失去焦点或按回车触发）
+        // 因为 valueChanged 会在用户输入 "1" 的瞬间触发，导致数据不完整
+        QObject::connect(edit, &QLineEdit::editingFinished, [edit, entry]()
+                         {
+        bool ok;
+        double val = edit->text().toDouble(&ok);
+        if (ok && entry.setter) {
+            entry.setter(QVariant(val));
+        } });
+
+        return edit;
+    }
+
+        case PROP_TYPE::COLOR: {
+            // 这里可以做一个带颜色背景的 QPushButton
+            QPushButton* btn = new QPushButton();
+            uint colorRgba = entry.value.toUInt();
+            QColor color = QColor::fromRgba(colorRgba);
+            
+            btn->setText(color.name().toUpper());
+            btn->setStyleSheet(QString("background-color: %1; color: %2; border: 1px solid gray;")
+                               .arg(color.name())
+                               .arg(color.lightness() < 128 ? "white" : "black"));
+
+            connect(btn, &QPushButton::clicked, [entry, btn]() {
+                QColor c = QColorDialog::getColor(QColor::fromRgba(entry.value.toUInt()));
+                if (c.isValid()) {
+                    entry.setter(QVariant(c.rgba()));
+                    // 更新按钮自身颜色
+                    btn->setStyleSheet(QString("background-color: %1;").arg(c.name()));
+                }
+            });
+            return btn;
+        }
+
+        case PROP_TYPE::BOOL: {
+            QCheckBox* cb = new QCheckBox();
+            cb->setChecked(entry.value.toBool());
+            connect(cb, &QCheckBox::toggled, [entry](bool checked) {
+                entry.setter(QVariant(checked));
+            });
+            return cb;
+        }
+
+        default:
+            return new QLabel(entry.value.toString());
+        }
 }

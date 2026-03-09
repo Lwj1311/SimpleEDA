@@ -40,6 +40,7 @@ class VIEW_ITEM;
 
 class STATUS_BAR_MANAGER;
 class QPoint;
+class GENERAL_PROPERTY_PANEL;
 
 class SCHEMATIC_CONTEXT
 {
@@ -114,6 +115,10 @@ public:
 
     SELECTION_MASK get_selection_mask() const { return m_mask; }
 
+    GENERAL_PROPERTY_PANEL* get_prop_panel() { return m_prop_panel;}
+
+    void set_prop_panel(GENERAL_PROPERTY_PANEL* prop_panel) { m_prop_panel = prop_panel;}
+
 private:
     // Create and initialize canvas
     void create_canvas(QWidget* parent);
@@ -140,6 +145,8 @@ private:
     STATUS_BAR_MANAGER* m_status_bar_manager;
 
     SELECTION_MASK m_mask;
+
+    GENERAL_PROPERTY_PANEL* m_prop_panel;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

@@ -83,6 +83,31 @@ bool VIEW_ITEM::hitTest(const POINT2D& point, REAL threshold) const {
             point.y() <= max_pos.y() + threshold);
 }
 
+std::vector<PROPERTY_ENTRY> VIEW_ITEM::getProperties()
+{
+    std::vector<PROPERTY_ENTRY> props;
+
+    // --- 身份/基础信息 ---
+    props.push_back({"基础信息", "UUID", QString::fromStdString(getKkidString()), PROP_TYPE::READ_ONLY, nullptr});
+    props.push_back({"基础信息", "可见性", isVisible(), PROP_TYPE::BOOL,
+                     [this](QVariant v)
+                     { setVisible(v.toBool()); }});
+
+    // --- 样式属性 ---
+    props.push_back({"样式属性", "线宽", (double)m_lineWidth, PROP_TYPE::NUMBER,
+                     [this](QVariant v)
+                     { setLineWidth(v.toDouble()); }});
+
+    props.push_back({"样式属性", "描边颜色", m_strokeColor, PROP_TYPE::COLOR,
+                     [this](QVariant v)
+                     { setStrokeColor(v.toUInt()); }});
+
+    props.push_back({"样式属性", "填充颜色", m_fillColor, PROP_TYPE::COLOR,
+                     [this](QVariant v)
+                     { setFillColor(v.toUInt()); }});
+
+    return props;
+}
 
 } // namespace eda::graphics
 

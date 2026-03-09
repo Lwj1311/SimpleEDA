@@ -184,4 +184,42 @@ bool LINE_VIEW_ITEM::hitTest(const POINT2D& point, REAL threshold) const {
     return distance <= total_threshold;
 }
 
+std::vector<PROPERTY_ENTRY> LINE_VIEW_ITEM::getProperties()
+{
+    // 1. 首先获取基类 (VIEW_ITEM) 的公共属性（如 UUID, 线宽, 颜色等）
+    auto props = VIEW_ITEM::getProperties();
+
+    // 2. 添加起点属性 (X, Y)
+    props.push_back({"几何属性", "起点 X", (double)m_startPoint.x(), PROP_TYPE::NUMBER,
+                     [this](QVariant v)
+                     {
+                         m_startPoint.x() = v.toDouble();
+                         // 这里建议调用一个 update 信号或函数来触发界面刷新
+                     }});
+
+    props.push_back({"几何属性", "起点 Y", (double)m_startPoint.y(), PROP_TYPE::NUMBER,
+                     [this](QVariant v)
+                     {
+                         m_startPoint.y() = v.toDouble();
+                     }});
+
+    // 3. 添加终点属性 (X, Y)
+    props.push_back({"几何属性", "终点 X", (double)m_endPoint.x(), PROP_TYPE::NUMBER,
+                     [this](QVariant v)
+                     {
+                         m_endPoint.x() = v.toDouble();
+                     }});
+
+    props.push_back({"几何属性", "终点 Y", (double)m_endPoint.y(), PROP_TYPE::NUMBER,
+                     [this](QVariant v)
+                     {
+                         m_endPoint.y() = v.toDouble();
+                     }});
+
+    // 4. (可选) 添加一个只读的长度属性，方便用户查看
+    props.push_back({"几何属性", "长度", (double)getLength(), PROP_TYPE::READ_ONLY, nullptr});
+
+    return props;
+}
+
 } // namespace eda::graphics

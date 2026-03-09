@@ -66,11 +66,13 @@ void MainWindow::init_ui()
         setCentralWidget(canvas);
     }
 
-    //过滤器窗口
-    create_selection_filter_panel();
     //属性窗口
     create_general_property_panel();
-    
+    m_context->set_prop_panel(m_general_property_panel);
+
+    //过滤器窗口
+    create_selection_filter_panel();
+
     showMaximized();  // 最大化主窗口
 }
 
@@ -381,4 +383,6 @@ void MainWindow::create_general_property_panel()
 
     // 10. 显示面板
     propDock->show();
+
+    return;
 }

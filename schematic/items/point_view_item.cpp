@@ -11,7 +11,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/point_view_item.h"
+#include "point_view_item.h"
 #include "../view/renderer.h"
 
 namespace eda::graphics {

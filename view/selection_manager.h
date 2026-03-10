@@ -16,7 +16,8 @@
 #include <vector>
 #include <memory>
 #include <core/core_basic_types.h>
-#include <items/view_item.h>
+// #include <items/view_item.h>
+#include "../schematic/items/view_item.h"
 #include <QMouseEvent>
 #include "units.h"
 #include <selection_mask.h>

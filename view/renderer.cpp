@@ -20,6 +20,7 @@
 #include <QGuiApplication>
 #include "log/log_manager.h"
 #include "units.h"
+#include "../schematic/items/view_item.h"
 
 RENDERER::RENDERER()
     : m_initialized(false)

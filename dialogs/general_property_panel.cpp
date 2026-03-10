@@ -1,7 +1,7 @@
 #include "general_property_panel.h"
 #include <QVBoxLayout>
 #include <QHeaderView>
-#include <items/view_item.h>
+#include "../schematic/items/view_item.h"
 #include <QPushButton>
 #include <QColorDialog>
 #include <QCheckBox>

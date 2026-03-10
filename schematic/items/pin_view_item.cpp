@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/pin_view_item.h"
+#include "pin_view_item.h"
 #include <cmath>
 
 namespace eda::graphics {

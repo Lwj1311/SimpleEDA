@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/arc_view_item.h"
+#include "arc_view_item.h"
 #include <cmath>
 
 namespace eda::graphics {

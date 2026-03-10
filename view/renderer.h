@@ -18,10 +18,12 @@
 #define RENDERER_H
 
 #include <core/core_basic_types.h>
-#include <items/item_style.h>
+// #include <items/item_style.h>
 #include "schematic_scene.h"
 #include <QOpenGLFunctions>
 #include <QColor>
+// #include "../items/item_style.h"
+#include "../schematic/items/item_style.h"
 
 class RENDERER : protected QOpenGLFunctions
 {

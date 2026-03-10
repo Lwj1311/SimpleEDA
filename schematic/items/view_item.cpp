@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/view_item.h"
+#include "view_item.h"
 
 namespace eda::graphics {
 

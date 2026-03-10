@@ -17,7 +17,7 @@
 #ifndef ITEM_STYLE_H
 #define ITEM_STYLE_H
 
-#include "../core/core_basic_types.h"
+#include <core/core_basic_types.h>
 
 // ========== 图形渲染层命名空间 ==========
 namespace eda::graphics {

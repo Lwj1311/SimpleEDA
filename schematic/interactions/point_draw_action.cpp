@@ -1,4 +1,4 @@
-#include <items/point_view_item.h>
+#include "../items/point_view_item.h"
 
 #include "point_draw_action.h"
 #include "../tool_manager.h"

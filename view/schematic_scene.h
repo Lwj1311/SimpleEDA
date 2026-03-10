@@ -20,9 +20,13 @@
 #include <map>
 #include <memory>
 #include <vector>
-#include <items/view_item.h>
+// #include <items/view_item.h>
 #include <core/core_basic_types.h>
 #include <unordered_set>
+
+namespace eda::graphics {
+    class VIEW_ITEM;
+}
 
 namespace eda {
 namespace core {

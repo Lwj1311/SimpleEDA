@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/wire_view_item.h"
+#include "wire_view_item.h"
 #include <cmath>
 #include <algorithm>
 

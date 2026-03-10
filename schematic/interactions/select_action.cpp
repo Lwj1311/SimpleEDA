@@ -2,9 +2,9 @@
 #include "../schematic_context.h"
 #include "../view/selection_manager.h"
 #include "../view/units.h"
-#include <items/view_item.h>
-#include <items/point_view_item.h>
-#include <items/line_view_item.h>
+#include "../items/view_item.h"
+#include "../items/point_view_item.h"
+#include "../items/line_view_item.h"
 #include <QCursor>
 #include <QGuiApplication>
 #include "../view/canvas.h"

@@ -14,7 +14,7 @@
  * Copyright (c) 2026 SimpleEDA. All rights reserved.
  */
 
-#include "items/line_view_item.h"
+#include "line_view_item.h"
 #include "view/renderer.h"
 #include <QColor>
 #include <cmath>

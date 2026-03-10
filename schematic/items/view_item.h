@@ -23,8 +23,8 @@
 #include <string>
 #include <random>
 #include <array>
-#include "../core/core_basic_types.h"
-#include "../core/eda_defs.h"
+#include <core/core_basic_types.h>
+#include <core/eda_defs.h>
 #include <property_entry.h>
 #include <tuple>
 #include <cstdint>

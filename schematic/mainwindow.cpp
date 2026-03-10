@@ -34,7 +34,7 @@
 #include "view/renderer.h"
 #include "view/units.h"
 #include "include/core/core_basic_types.h"
-#include "include/items/line_view_item.h"
+// #include "include/items/line_view_item.h"
 #include "SARibbonStackedWidget.h"
 #include "SARibbonApplicationButton.h"
 #include "dialogs/select_filter_panel.h"

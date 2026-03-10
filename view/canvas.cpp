@@ -19,8 +19,8 @@
 // #include "../schematic/mainwindow.h"
 #include "renderer.h"
 #include "../schematic/tool_manager.h"
-#include "../include/items/point_view_item.h"
-#include "../include/items/line_view_item.h"
+#include "../schematic/items/line_view_item.h"
+#include "../schematic/items/point_view_item.h"
 #include "log/log_manager.h"
 #include <QMouseEvent>
 #include <QWheelEvent>

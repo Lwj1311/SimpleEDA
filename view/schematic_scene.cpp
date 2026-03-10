@@ -17,6 +17,7 @@
 #include "schematic_scene.h"
 #include <algorithm>
 #include "log/log_manager.h"
+#include "../schematic/items/view_item.h"
 
 namespace eda {
 namespace core {

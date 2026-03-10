@@ -58,6 +58,8 @@ public:
 
     virtual std::vector<PROPERTY_ENTRY> getProperties() override;
 
+    virtual void Move(const POINT2D& aDelta) override;
+
 private:
     POINT2D m_startPoint = POINT2D::Zero();
     POINT2D m_endPoint = POINT2D(1.0, 0.0);

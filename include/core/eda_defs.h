@@ -30,7 +30,8 @@ enum ITEM_TYPE
     TYPE_WIRE = 6,
     TYPE_LABEL = 7,
     TYPE_RECTANGLE = 8,
-    TYPE_POINT = 9
+    TYPE_POINT = 9,
+    TYPE_CIRCLE
 };
 
 // --- 2. 状态标志位 ---

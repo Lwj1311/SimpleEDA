@@ -17,7 +17,6 @@
 namespace eda::graphics {
 
 POINT_VIEW_ITEM::POINT_VIEW_ITEM() : VIEW_ITEM(TYPE_POINT)
-                , m_position(0.0, 0.0)
                 , m_pointStyle()
 {
     // Set default point style
@@ -131,5 +130,11 @@ bool POINT_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max)
     return boxMin.x() <= max.x() && boxMax.x() >= min.x() &&
            boxMin.y() <= max.y() && boxMax.y() >= min.y();
 }
+
+void POINT_VIEW_ITEM::Move(const POINT2D& aDelta) 
+{
+    m_position += aDelta;
+}
+
 
 } // namespace eda::graphics

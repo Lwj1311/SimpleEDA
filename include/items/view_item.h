@@ -106,6 +106,9 @@ public:
         return getBoundingBoxMax() - getBoundingBoxMin();
     }
 
+    virtual RECT_BOX getBoundingBox() const {
+        return RECT_BOX(getBoundingBoxMin(), getBoundingBoxMax());
+    }
     // ===== 样式属性 =====
     uint32_t getStrokeColor() const { return m_strokeColor; }
     void setStrokeColor(uint32_t color) { m_strokeColor = color; }
@@ -143,6 +146,8 @@ public:
     virtual bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const = 0;
 
     virtual bool hitTest(const POINT2D& point, REAL threshold) const;
+
+    virtual void Move(const POINT2D& aDelta) = 0;
 
     // 获取该对象的属性列表，用于填充属性面板
     virtual std::vector<PROPERTY_ENTRY> getProperties();

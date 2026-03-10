@@ -222,4 +222,12 @@ std::vector<PROPERTY_ENTRY> LINE_VIEW_ITEM::getProperties()
     return props;
 }
 
+void LINE_VIEW_ITEM::Move(const POINT2D& aDelta) 
+{
+    m_startPoint += aDelta;
+    m_endPoint += aDelta;
+}
+
+
+
 } // namespace eda::graphics

@@ -17,303 +17,138 @@
 #include "view_manager.h"
 
 #include "log/log_manager.h"
-namespace eda::graphics {
+namespace eda::graphics
+{
+    void SELECTION_MANAGER::set_context(SCHEMATIC_CONTEXT *context)
+    {
+        m_context = context;
+    }
 
-SELECTION_MANAGER::SELECTION_MANAGER() {
-}
-
-void SELECTION_MANAGER::set_context(SCHEMATIC_CONTEXT* context) {
-    m_context = context;
-}
-
-// ===== 选择管理 =====
-void SELECTION_MANAGER::clear_selection() {
-    // 清除所有选中图元的选中状态
-    for (std::weak_ptr<VIEW_ITEM> item : m_selected_items) {
-        if (auto shared_item = item.lock()) {
-            shared_item->setSelected(false);
+    void SELECTION_MANAGER::Clear()
+    {
+        for (auto &weak_item : m_selected_items)
+        {
+            if (auto item = weak_item.lock())
+            {
+                item->setSelected(false);
+            }
         }
-    }
-    m_selected_items.clear();
-}
-
-void SELECTION_MANAGER::add_to_selection(std::shared_ptr<VIEW_ITEM> item) {
-
-    if (!m_context) {
-        return;
+        m_selected_items.clear();
     }
 
-    if (!item || is_selected(item)) {
-        return;
-    }
-    item->setSelected(true);
-    m_selected_items.push_back(item);
-}
+    void SELECTION_MANAGER::Add(std::shared_ptr<VIEW_ITEM> item)
+    {
+        if (!item || IsSelected(item))
+            return;
 
-void SELECTION_MANAGER::remove_from_selection(std::shared_ptr<VIEW_ITEM> item) {
-    if (!item || !is_selected(item)) {
-        return;
+        item->setSelected(true);
+        m_selected_items.push_back(item);
     }
-    item->setSelected(false);
-    // 使用弱引用查找并删除
-    auto it = std::find_if(m_selected_items.begin(), m_selected_items.end(),
-                           [item](const std::weak_ptr<VIEW_ITEM>& weak) {
-                               return weak.lock() == item;
-                           });
-    if (it != m_selected_items.end()) {
-        m_selected_items.erase(it);
-    }
-}
 
-void SELECTION_MANAGER::toggle_selection(std::shared_ptr<VIEW_ITEM> item) {
-    if (!item) {
-        return;
-    }
-    if (is_selected(item)) {
-        remove_from_selection(item);
-    } else {
-        add_to_selection(item);
-    }
-}
+    void SELECTION_MANAGER::Remove(std::shared_ptr<VIEW_ITEM> item)
+    {
+        if (!item)
+            return;
 
-const std::vector<std::weak_ptr<VIEW_ITEM>>& SELECTION_MANAGER::get_selected_items() const {
-    return m_selected_items;
-}
+        item->setSelected(false);
+        auto it = std::remove_if(m_selected_items.begin(), m_selected_items.end(),
+                                 [&item](const std::weak_ptr<VIEW_ITEM> &ptr)
+                                 {
+                                     return ptr.lock() == item;
+                                 });
+        m_selected_items.erase(it, m_selected_items.end());
+    }
 
-bool SELECTION_MANAGER::is_selected(std::shared_ptr<VIEW_ITEM> item) const {
-    if (!item) {
+    bool SELECTION_MANAGER::IsSelected(std::shared_ptr<VIEW_ITEM> item) const
+    {
+        for (const auto &weak_ptr : m_selected_items)
+        {
+            if (weak_ptr.lock() == item)
+                return true;
+        }
         return false;
     }
-    for (const auto& weak_item : m_selected_items) {
-        if (auto shared_item = weak_item.lock()) {
-            if (shared_item == item) {
-                return true;
+
+    std::shared_ptr<VIEW_ITEM> SELECTION_MANAGER::QueryItemAt(const POINT2D &internal_pos) const
+    {
+        auto scene = m_context->get_scene(); // 假设你持有一个 context 指针
+        if (!scene)
+            return nullptr;
+
+        // 1. 获取当前可见范围内的所有图元（或者是全图元，取决于你的 Scene 实现）
+        std::vector<std::shared_ptr<VIEW_ITEM>> items;
+        scene->query_visible_items(m_context->get_current_viewport_world(), items);
+
+        // 2. 倒序遍历（先选排在最上面的图元）
+        for (auto it = items.rbegin(); it != items.rend(); ++it)
+        {
+            auto &item = *it;
+            if (!IsTypeAllowed(item->getType()))
+                continue;
+
+            // 这里 threshold 通常取 5~10 像素转换到内部单位的值，用于点选容错
+            double threshold = Units::mm_to_internal(0.2);
+            if (item->hitTest(internal_pos, threshold))
+            {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+
+    void SELECTION_MANAGER::QueryItemsInBox(const RECT_BOX &box, std::vector<std::shared_ptr<VIEW_ITEM>> &out) const
+    {
+        auto scene = m_context->get_scene();
+        if (!scene)
+            return;
+
+        std::vector<std::shared_ptr<VIEW_ITEM>> all_items;
+        scene->query_visible_items(box, all_items);
+
+        for (auto &item : all_items)
+        {
+            if (!IsTypeAllowed(item->getType()))
+                continue;
+
+            // 这里使用 BoundingBox 相交来判断是否在框内
+            // 根据 EDA 习惯：如果框是从左向右拉，全包含才选；从右向左拉，相交就选。
+            // 这里先实现最通用的：只要相交就加入
+            if (box.intersects(item->getBoundingBox()))
+            {
+                out.push_back(item);
             }
         }
     }
-    return false;
-}
 
-// ===== 鼠标事件处理 =====
-bool SELECTION_MANAGER::handle_mouse_press(const POINT2D& mouse_pos, Qt::MouseButton button) {
-    if (button == Qt::LeftButton) {
-        // 开始绘制选择框
-        start_selection_box(mouse_pos);
-        return true;
-    }
-    return false;
-}
-
-bool SELECTION_MANAGER::handle_mouse_move(const POINT2D& mouse_pos) {
-    if (m_is_drawing_selection_box) {
-        // 更新选择框
-        LOG_INFO("update_selection_box mouse_pos : {:.2f} {:.2f}", mouse_pos.x(), mouse_pos.y());
-        update_selection_box(mouse_pos);
-        return true;
-    }
-    return false;
-}
-
-bool SELECTION_MANAGER::handle_mouse_release(const POINT2D& mouse_pos, Qt::MouseButton button) 
-{
-    if (button == Qt::LeftButton && m_is_drawing_selection_box) {
-        // 结束绘制选择框并选择框内的图元
-        end_selection_box(mouse_pos);
-        return true;
-    }
-    return false;
-}
-
-// ===== 选择框 =====
-void SELECTION_MANAGER::start_selection_box(const POINT2D& start_pos) {
-    m_is_drawing_selection_box = true;
-    m_selection_box.setEmpty();
-    m_selection_box_start = start_pos;
-    m_selection_box_end = start_pos;
-
-}
-
-void SELECTION_MANAGER::update_selection_box(const POINT2D& current_pos) {
-    if (!m_is_drawing_selection_box || !m_context) {
-        return;
-    }
-    
-    // 获取视图管理器，用于坐标转换
-    eda::graphics::VIEW_MANAGER* view_manager = m_context->get_view_manager();
-    if (!view_manager) {
-        return;
-    }
-    
-    m_selection_box_end = current_pos;
-    
-    // 将屏幕坐标转换为世界坐标
-    POINT2D world_start = view_manager->screen_to_world(m_selection_box_start);
-    POINT2D world_current = view_manager->screen_to_world(current_pos);
-    
-    // 将世界坐标转换为内部坐标（假设世界坐标是毫米）
-    POINT2D internal_start(world_start.x() * Units::MM_TO_INTERNAL_UNIT, world_start.y() * Units::MM_TO_INTERNAL_UNIT);
-    POINT2D internal_current(world_current.x() * Units::MM_TO_INTERNAL_UNIT, world_current.y() * Units::MM_TO_INTERNAL_UNIT);
-    
-    m_selection_box.extend(internal_start);
-    m_selection_box.extend(internal_current);
-}
-
-void SELECTION_MANAGER::end_selection_box(const POINT2D& end_pos) {
-    if (!m_is_drawing_selection_box || !m_context) {
-        return;
-    }
-    
-    // 获取视图管理器，用于坐标转换
-    eda::graphics::VIEW_MANAGER* view_manager = m_context->get_view_manager();
-    if (!view_manager) {
-        m_is_drawing_selection_box = false;
-        return;
-    }
-    
-    m_is_drawing_selection_box = false;
-    m_selection_box_end = end_pos;
-    
-    // 将屏幕坐标转换为世界坐标
-    POINT2D world_start = view_manager->screen_to_world(m_selection_box_start);
-    POINT2D world_end = view_manager->screen_to_world(end_pos);
-    
-    // 将世界坐标转换为内部坐标（假设世界坐标是毫米）
-    POINT2D internal_start(world_start.x() * Units::MM_TO_INTERNAL_UNIT, world_start.y() * Units::MM_TO_INTERNAL_UNIT);
-    POINT2D internal_end(world_end.x() * Units::MM_TO_INTERNAL_UNIT, world_end.y() * Units::MM_TO_INTERNAL_UNIT);
-    
-    m_selection_box.extend(internal_start);
-    m_selection_box.extend(internal_end);
-    
-    // 检查选择框是否足够大，如果很小则选择单个图元
-    double box_width = m_selection_box.max().x() - m_selection_box.min().x();
-    double box_height = m_selection_box.max().y() - m_selection_box.min().y();
-    if (box_width < m_selection_threshold && box_height < m_selection_threshold) {
-        // 选择单个图元
-        auto selected_item_ptr = select_single_item_internal(internal_start);
-        if (selected_item_ptr.lock()) {
-            // 清除之前的选择
-            clear_selection();
-            // 添加新选择
-            add_to_selection(selected_item_ptr.lock());
-        } else {
-            // 如果没有选择到图元，清除之前的选择
-            clear_selection();
-        }
-    } else {
-        // 选择框内的所有图元
-        // 清除之前的选择
-        clear_selection();
-        // 选择框内的所有图元
-        select_items_in_box(m_selection_box);
-    }
-}
-
-void SELECTION_MANAGER::cancel_selection_box() {
-    m_is_drawing_selection_box = false;
-    m_selection_box = RECT_BOX();
-}
-
-bool SELECTION_MANAGER::is_drawing_selection_box() const {
-    return m_is_drawing_selection_box;
-}
-
-const RECT_BOX& SELECTION_MANAGER::get_selection_box() const {
-    return m_selection_box;
-}
-
-std::vector<std::weak_ptr<VIEW_ITEM>> SELECTION_MANAGER::get_select_checked_items(const POINT2D& mouse_pos) const
-{
-    POINT2D world_delta = m_context->screen_to_world(mouse_pos);
-    POINT2D internal_pos(world_delta.x() * Units::MM_TO_INTERNAL_UNIT, world_delta.y() * Units::MM_TO_INTERNAL_UNIT);
-    std::vector<std::weak_ptr<VIEW_ITEM>>  checked_items;
-
-    for (const auto weak_item : m_selected_items) 
+    bool SELECTION_MANAGER::IsTypeAllowed(int type) const
     {
-        auto item = weak_item.lock();
+        if (m_mask.all)
+            return true;
 
-        if(!is_item_type_allowed(item->getType())) continue;
-
-        if (item && item->hitTest(internal_pos, m_selection_threshold)) 
+        switch (type)
         {
-            checked_items.push_back(weak_item);
-        }
-    }
-    return checked_items;
-}
-
-// ===== 私有方法 =====
-std::weak_ptr<VIEW_ITEM> SELECTION_MANAGER::select_single_item_internal(const POINT2D& internal_pos) const 
-{
-    if (!m_context) {
-        return {};
-    }
-    
-    // 获取场景
-    eda::core::SCHEMATIC_SCENE* scene = m_context->get_scene();
-    if (!scene) {
-        return {};
-    }
-    
-    // 获取视口
-    RECT_BOX viewport = m_context->get_current_viewport_world();
-    
-    // 查询视口内的所有图元
-    std::vector<std::shared_ptr<VIEW_ITEM>> items;
-    scene->query_visible_items(viewport, items);
-    
-    // 检查每个图元是否被点击
-    for (const auto& item : items) 
-    {
-        if(!is_item_type_allowed(item->getType())) continue;
-        if (item && item->hitTest(internal_pos, m_selection_threshold)) {
-            return item; // 选中第一个命中的图元
-        }
-    }
-    
-    return {};
-}
-
-bool SELECTION_MANAGER::is_item_type_allowed(int type) const
-{
-    if (m_mask.all) return true; // 如果勾选了“所有项目”，直接通过
-
-    switch (type) {
-        case TYPE_SYMBOL: return m_mask.symbol;
-        case TYPE_PIN:    return m_mask.pin;
-        case TYPE_WIRE:   return m_mask.wire;
-        case TYPE_LABEL:  return m_mask.label;
-        case TYPE_TEXT:   return m_mask.text;
-        case TYPE_ARC:
+        case TYPE_SYMBOL:
+            return m_mask.symbol;
+        case TYPE_WIRE:
+            return m_mask.wire;
+        case TYPE_PIN:
+            return m_mask.pin;
+        case TYPE_LABEL:
+            return m_mask.label;
+        case TYPE_TEXT:
+            return m_mask.text;
         case TYPE_LINE:
+        case TYPE_ARC:
+        case TYPE_CIRCLE:
         case TYPE_RECTANGLE:
-        case TYPE_POINT:
             return m_mask.graphic;
-        
-        default:         return m_mask.other_items;
-    }
-}
-
-
-void SELECTION_MANAGER::select_items_in_box(const RECT_BOX& box) {
-    if (!m_context) {
-        return;
-    }
-    // 获取场景
-    eda::core::SCHEMATIC_SCENE* scene = m_context->get_scene();
-    if (!scene) {
-        return;
-    }
-    // 查询视口内的所有图元
-    std::vector<std::shared_ptr<VIEW_ITEM>> items;
-    scene->query_visible_items(box, items);
-    // 选择所有图元
-    for (std::shared_ptr<VIEW_ITEM> item : items) {
-        if( !is_item_type_allowed(item->getType())) continue;
-        if (item) {
-
-            add_to_selection(item);
+        default:
+            return m_mask.other_items;
         }
     }
-}
 
+    // selection_manager.cpp
+const std::vector<std::weak_ptr<VIEW_ITEM>>& SELECTION_MANAGER::get_selected_items() const {
+    return m_selected_items;
+}
 } // namespace eda::graphics

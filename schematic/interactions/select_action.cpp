@@ -2,6 +2,7 @@
 #include "../schematic_context.h"
 #include "../view/selection_manager.h"
 #include "../view/units.h"
+#include <items/view_item.h>
 #include <items/point_view_item.h>
 #include <items/line_view_item.h>
 #include <QCursor>
@@ -9,187 +10,213 @@
 #include "../view/canvas.h"
 #include <core/eda_defs.h>
 #include "../dialogs/general_property_panel.h"
+#include <QGuiApplication>
+#include <QStyleHints>
+
+
 void SELECT_ACTION::onActivate(SCHEMATIC_CONTEXT* ctx) {
-    // 进入选择模式，恢复标准箭头光标
-    QGuiApplication::restoreOverrideCursor(); 
+    QGuiApplication::restoreOverrideCursor();
+    m_mode = InteractionMode::IDLE;
 }
 
 void SELECT_ACTION::onDeactivate(SCHEMATIC_CONTEXT* ctx) {
-    m_is_dragging = false;
+    m_mode = InteractionMode::IDLE;
+    m_clicked_unselected_item = nullptr;
 }
-
-
 
 void SELECT_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     if (event->button() != Qt::LeftButton) return;
 
-    // 1. 获取坐标（SELECTION_MANAGER 需要屏幕坐标来处理框选）
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
-    auto manager = ctx->get_selection_manager();
-    auto mask = ctx->get_selection_mask(); // 获取最新的过滤配置
-
-    auto prop_panel = ctx->get_prop_panel();
-
-    // 2. 意图判断：如果是点在已选中的图元上，则是想“拖动”
-    manager->set_selection_mask(mask);
-    auto hit_items = manager->get_select_checked_items(screen_pos);
-
-    if (!hit_items.empty()) 
-    {
-        m_is_dragging = true;
-        m_last_mouse_pos = event->pos();
-        ctx->get_canvas()->setCursor(Qt::SizeAllCursor);
-
-        if(prop_panel)
-        {
-            prop_panel->setItem(hit_items.front());
-        }
-    } 
-    else
-    {
-        m_is_dragging = false;
-        manager->handle_mouse_press(screen_pos, event->button());
-    }
-
-}
-
-void SELECT_ACTION::onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
+    m_start_screen_pos = event->pos();
+    m_last_mouse_pos = event->pos();
+    
+    // 1. 统一转换坐标到内部单位
+    POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
     auto manager = ctx->get_selection_manager();
 
-    if (m_is_dragging) {
-        // --- 逻辑 A: 执行图元拖拽移动 ---
-        QPoint delta = event->pos() - m_last_mouse_pos;
-        
-        // 转换位移量到内部单位 (nm)
-        POINT2D screen_delta(delta.x(), -delta.y());
-        POINT2D world_delta = ctx->screen_to_world(screen_delta) - ctx->screen_to_world(POINT2D(0, 0));
-        POINT2D internal_delta(Units::mm_to_internal(world_delta.x()), Units::mm_to_internal(world_delta.y()));
+    // 2. 命中测试：看看点到了什么
+    auto hit_item = manager->QueryItemAt(internal_pos);
 
-        auto& selected_items = manager->get_selected_items();
-        for (auto& weak_item : selected_items) {
-            if (auto item = weak_item.lock()) {
-                // 根据类型移动坐标
-                if (auto pt = std::dynamic_pointer_cast<eda::graphics::POINT_VIEW_ITEM>(item)) {
-                    pt->setPosition(pt->getPosition() + internal_delta);
-                }
-                else if (auto ln = std::dynamic_pointer_cast<eda::graphics::LINE_VIEW_ITEM>(item)) {
-                    ln->setLineEndpoints(ln->getStartPoint() + internal_delta, ln->getEndPoint() + internal_delta);
-                }
-            }
-        }
-        m_last_mouse_pos = event->pos();
-        ctx->update_canvas();
-    } 
-    else if (manager->is_drawing_selection_box()) {
-        // --- 逻辑 B: 让 Manager 更新选择框预览 ---
-        manager->handle_mouse_move(screen_pos);
-        ctx->update_canvas();
-    }
-}
-
-void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    if (event->button() != Qt::LeftButton) return;
-
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
-    auto manager = ctx->get_selection_manager();
-    auto mask = ctx->get_selection_mask(); // 获取最新的过滤配置
-
-    if (m_is_dragging) {
-        m_is_dragging = false;
-        ctx->get_canvas()->setCursor(Qt::ArrowCursor);
-    } else {
-        // 结束拉框选择，触发真正的选中查询
-        manager->set_selection_mask(mask);
-        manager->handle_mouse_release(screen_pos, event->button());
-    }
-    ctx->update_canvas();
-}
-
-void SELECT_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    if (event->key() == Qt::Key_Escape) {
-        // ESC 在选择模式下通常是清空选中
-        ctx->get_selection_manager()->clear_selection();
-        ctx->update_canvas();
-    }
-}
-
-/*
-void SELECT_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    if (event->button() != Qt::LeftButton) return;
-
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
-    auto manager = ctx->get_selection_manager();
-    auto prop_panel = ctx->get_prop_panel();
-
-    // 1. 查找鼠标点中了哪个图元
-    auto hit_items = manager->get_items_at(screen_pos); // 这里的接口建议只查命中，不改状态
-
-    if (!hit_items.empty()) {
-        auto first_hit = hit_items.front().lock();
-        
-        // 2. 判断是否点击在已选中的物体上
-        if (manager->is_selected(first_hit)) {
-            // 情况 A: 准备拖动已选中的群体
-            m_interaction_mode = InteractionMode::DRAGGING;
-            ctx->get_canvas()->setCursor(Qt::SizeAllCursor);
+    if (hit_item) {
+        if (manager->IsSelected(hit_item)) {
+            // 情况 A: 点在已选中物体上 -> 准备整体拖动
+            m_mode = InteractionMode::WAIT_DRAG;
         } else {
-            // 情况 B: 点选新物体 (如果是单击，在 Release 里正式切换选中，但在 Press 里记录可能要点的对象)
-            m_interaction_mode = InteractionMode::PICKING;
+            // 情况 B: 点在未选中物体上 -> 暂存，如果没动就是单选，如果动了就是选它并拖拽
+            m_clicked_unselected_item = hit_item;
+            m_mode = InteractionMode::WAIT_DRAG;
         }
-        
-        // 无论 A 还是 B，只要点到了东西，都更新属性面板预览
-        if (prop_panel) prop_panel->setItem(first_hit);
-    } 
-    else {
-        // 情况 C: 点在空白处，准备框选
-        m_interaction_mode = InteractionMode::BOX_SELECTING;
-        manager->start_box_select(screen_pos); 
+    } else {
+        // 情况 C: 点在空白处 -> 开启框选模式
+        m_mode = InteractionMode::BOX_SELECTING;
+        m_selection_box.setEmpty();
+        m_selection_box.extend(internal_pos);
     }
-
-    m_last_mouse_pos = event->pos();
 }
 
 void SELECT_ACTION::onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    // 增加一个阈值判断，防止点击时轻微移动导致误触发拖拽
-    if ((event->pos() - m_last_mouse_pos).manhattanLength() < 3) return;
+    QPoint current_pos = event->pos();
+    
+    // 阈值判断：移动超过一定像素才认为不是单击
+    int drag_threshold = QGuiApplication::styleHints()->startDragDistance();
+    bool moved_enough = (current_pos - m_start_screen_pos).manhattanLength() > drag_threshold;
 
-    if (m_interaction_mode == InteractionMode::DRAGGING) {
-        // ... 执行你原本的 internal_delta 计算和移动逻辑 ...
-        ctx->update_canvas();
-    } 
-    else if (m_interaction_mode == InteractionMode::BOX_SELECTING) {
-        // 更新框选预览线
-        POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
-        ctx->get_selection_manager()->update_box_select(screen_pos);
-        ctx->update_canvas();
+    switch (m_mode) {
+        case InteractionMode::WAIT_DRAG:
+            if (moved_enough) {
+                // 转换状态：从“等待”进入“正式拖拽”
+                if (m_clicked_unselected_item) {
+                    // 如果之前点的是未选中的，现在正式选中它
+                    ctx->get_selection_manager()->Clear();
+                    ctx->get_selection_manager()->Add(m_clicked_unselected_item);
+                    m_clicked_unselected_item = nullptr;
+                }
+                m_mode = InteractionMode::DRAGGING;
+                ctx->get_canvas()->setCursor(Qt::SizeAllCursor);
+            }
+            break;
+
+        case InteractionMode::DRAGGING:
+            handleDragging(event, ctx);
+            break;
+
+        case InteractionMode::BOX_SELECTING:
+            handleBoxSelecting(event, ctx);
+            break;
+
+        default:
+            break;
     }
-    m_last_mouse_pos = event->pos();
 }
 
 void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    POINT2D screen_pos(event->pos().x(), ctx->get_canvas()->height() - event->pos().y());
+    if (event->button() != Qt::LeftButton) return;
+
     auto manager = ctx->get_selection_manager();
 
-    if (m_interaction_mode == InteractionMode::PICKING) {
-        // 单击行为：正式执行点选逻辑
-        manager->handle_mouse_click(screen_pos, event->modifiers());
+    if (m_mode == InteractionMode::WAIT_DRAG) {
+        // 情况 1: 用户只是点了一下，没怎么动 -> 执行“单选”逻辑
+        if (!(event->modifiers() & Qt::ControlModifier)) {
+            manager->Clear(); // 非 Ctrl 下清除旧选择
+        }
+
+        POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+        auto item = manager->QueryItemAt(internal_pos);
+        if (item) manager->Add(item);
     } 
-    else if (m_interaction_mode == InteractionMode::BOX_SELECTING) {
-        // 框选结束：根据框内物体更新选择集
-        manager->handle_box_select_release(screen_pos);
-        
-        // 框选结束后，属性面板通常显示最后入选的或清空
-        auto& selected = manager->get_selected_items();
-        if (ctx->get_prop_panel()) {
-            ctx->get_prop_panel()->setItem(selected.empty() ? nullptr : selected.back().lock());
+    else if (m_mode == InteractionMode::BOX_SELECTING) {
+        // 情况 2: 框选结束 -> 查找框内物体
+        if (!(event->modifiers() & Qt::ControlModifier)) {
+            manager->Clear();
+        }
+
+        std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> box_items;
+        manager->QueryItemsInBox(m_selection_box, box_items);
+        for (auto item : box_items) {
+            manager->Add(item);
         }
     }
 
-    m_interaction_mode = InteractionMode::NONE;
+    // 重置
+    m_mode = InteractionMode::IDLE;
+    m_clicked_unselected_item = nullptr;
     ctx->get_canvas()->setCursor(Qt::ArrowCursor);
     ctx->update_canvas();
 }
 
+void SELECT_ACTION::handleDragging(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
+    POINT2D delta = calculateInternalDelta(m_last_mouse_pos, event->pos(), ctx);
+    
+    auto manager = ctx->get_selection_manager();
+    for (auto& weak_ptr : manager->get_selected_items()) {
+        if (auto item = weak_ptr.lock()) {
+            item->Move(delta); // 虚函数调用，实现多态移动
+        }
+    }
+    
+    m_last_mouse_pos = event->pos();
+    ctx->update_canvas();
+}
 
-*/
+void SELECT_ACTION::handleBoxSelecting(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
+    POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+    POINT2D start_internal = ctx->get_internal_pos_from_screen_pos(m_start_screen_pos);
+
+    m_selection_box.setEmpty();
+    m_selection_box.extend(start_internal);
+    m_selection_box.extend(internal_pos);
+    
+    ctx->update_canvas(); // 这里的重绘会让 Canvas 绘制预览框
+}
+
+POINT2D SELECT_ACTION::calculateInternalDelta(const QPoint& last, const QPoint& current, SCHEMATIC_CONTEXT* ctx) {
+    // 将屏幕像素差转换为世界坐标差，再转为内部单位
+    POINT2D p1 = ctx->get_internal_pos_from_screen_pos(last);
+    POINT2D p2 = ctx->get_internal_pos_from_screen_pos(current);
+    return p2 - p1;
+}
+
+void SELECT_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
+    auto manager = ctx->get_selection_manager();
+
+    // 1. 处理 ESC 键：多级退出逻辑
+    if (event->key() == Qt::Key_Escape) {
+        if (m_mode != InteractionMode::IDLE) {
+            // 如果正在拖拽或框选，先取消当前动作，不清除选中集
+            m_mode = InteractionMode::IDLE;
+            m_clicked_unselected_item = nullptr;
+            ctx->get_canvas()->setCursor(Qt::ArrowCursor);
+            // 注意：如果是取消拖拽，通常需要一种机制回滚位置，这里简单处理为停止动作
+        } else {
+            // 如果处于空闲状态，则清空选择集
+            manager->Clear();
+        }
+        ctx->update_canvas();
+        return;
+    }
+
+    // 2. 处理删除键 (Delete / Backspace)
+    if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
+        auto& selected = manager->get_selected_items();
+        if (!selected.empty()) {
+            // 建议：调用 context 的删除接口，以便处理 Undo/Redo
+            // ctx->delete_items(selected); 
+            manager->Clear(); // 删除后清空选择列表
+            ctx->update_canvas();
+        }
+        return;
+    }
+
+    // 3. 处理全选 (Ctrl + A)
+    if (event->key() == Qt::Key_A && (event->modifiers() & Qt::ControlModifier)) {
+        manager->Clear();
+        // 这里的逻辑应该是从 Scene 获取所有允许类型的图元并 Add
+        // std::vector<std::shared_ptr<VIEW_ITEM>> all_items;
+        // ctx->get_scene()->get_all_items(all_items);
+        // for(auto& item : all_items) { if(manager->IsTypeAllowed(item->getType())) manager->Add(item); }
+        ctx->update_canvas();
+        return;
+    }
+
+    // 4. 处理方向键微调 (Nudging)
+    if (m_mode == InteractionMode::IDLE) {
+        POINT2D nudge_delta(0, 0);
+        double step = Units::mm_to_internal(0.1); // 默认微调步长 0.1mm
+
+        switch (event->key()) {
+            case Qt::Key_Up:    nudge_delta = POINT2D(0, step);  break;
+            case Qt::Key_Down:  nudge_delta = POINT2D(0, -step); break;
+            case Qt::Key_Left:  nudge_delta = POINT2D(-step, 0); break;
+            case Qt::Key_Right: nudge_delta = POINT2D(step, 0);  break;
+            default: return;
+        }
+
+        auto& selected = manager->get_selected_items();
+        for (auto& weak_ptr : selected) {
+            if (auto item = weak_ptr.lock()) {
+                item->Move(nudge_delta);
+            }
+        }
+        ctx->update_canvas();
+    }
+}

@@ -48,8 +48,10 @@ public:
     bool containsPoint(const POINT2D& point) const override;
     bool intersectsWithRect(const POINT2D& min, const POINT2D& max) const override;
 
+    virtual void Move(const POINT2D& aDelta) override;
+
 private:
-    POINT2D m_position;
+    // POINT2D m_position;
     POINT_STYLE_DATA m_pointStyle;
 };
 

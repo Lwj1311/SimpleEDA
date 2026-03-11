@@ -87,7 +87,7 @@ namespace eda::graphics
                 continue;
 
             // 这里 threshold 通常取 5~10 像素转换到内部单位的值，用于点选容错
-            double threshold = Units::mm_to_internal(0.2);
+            double threshold = Units::mm_to_internal(m_threshold);
             if (item->hitTest(internal_pos, threshold))
             {
                 return item;
@@ -96,7 +96,7 @@ namespace eda::graphics
         return nullptr;
     }
 
-    void SELECTION_MANAGER::QueryItemsInBox(const RECT_BOX &box, std::vector<std::shared_ptr<VIEW_ITEM>> &out) const
+    void SELECTION_MANAGER::QueryItemsInBox(const RECT_BOX &box, std::vector<std::shared_ptr<VIEW_ITEM>> &out, bool left_to_right) const
     {
         auto scene = m_context->get_scene();
         if (!scene)
@@ -111,12 +111,21 @@ namespace eda::graphics
                 continue;
 
             // 这里使用 BoundingBox 相交来判断是否在框内
-            // 根据 EDA 习惯：如果框是从左向右拉，全包含才选；从右向左拉，相交就选。
             // 这里先实现最通用的：只要相交就加入
-            if (box.intersects(item->getBoundingBox()))
+            if( left_to_right )
             {
-                out.push_back(item);
+                if (box.contains(item->getBoundingBox()))
+                {
+                    out.push_back(item);
+                }
+            }else
+            {
+                if( item->intersectsWithRect(box.min(), box.max()))
+                {
+                    out.push_back(item);
+                }
             }
+
         }
     }
 

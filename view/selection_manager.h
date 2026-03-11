@@ -41,7 +41,7 @@ public:
 
     // --- 纯查询接口 (输入为内部单位坐标) ---
     std::shared_ptr<VIEW_ITEM> QueryItemAt(const POINT2D& internal_pos) const;
-    void QueryItemsInBox(const RECT_BOX& box, std::vector<std::shared_ptr<VIEW_ITEM>>& out) const;
+    void QueryItemsInBox(const RECT_BOX& box, std::vector<std::shared_ptr<VIEW_ITEM>>& out, bool left_to_right) const;
 
     // 过滤逻辑保持不变
     bool IsTypeAllowed(int type) const;
@@ -57,6 +57,8 @@ private:
     SELECTION_MASK m_mask;
 
     SCHEMATIC_CONTEXT *m_context;
+
+    double     m_threshold = 1.0;
 };
 } // namespace eda::graphics
 

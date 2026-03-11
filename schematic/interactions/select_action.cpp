@@ -92,6 +92,8 @@ void SELECT_ACTION::onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
 void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     if (event->button() != Qt::LeftButton) return;
 
+    QPoint current_pos = event->pos();
+
     auto manager = ctx->get_selection_manager();
 
     if (m_mode == InteractionMode::WAIT_DRAG) {
@@ -110,11 +112,21 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
             manager->Clear();
         }
 
-        std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> box_items;
-        manager->QueryItemsInBox(m_selection_box, box_items);
-        for (auto item : box_items) {
-            manager->Add(item);
+         // 阈值判断：移动超过一定像素才认为不是单击
+        int drag_threshold = QGuiApplication::styleHints()->startDragDistance();
+        bool moved_enough = (current_pos - m_start_screen_pos).manhattanLength() > drag_threshold;
+
+        if(moved_enough)
+        {
+            std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> box_items;
+            manager->QueryItemsInBox(m_selection_box, box_items , m_left_to_right);
+            for (auto item : box_items) 
+            {
+                manager->Add(item);
+            }
         }
+
+        
     }
 
     // 重置
@@ -140,19 +152,20 @@ void SELECT_ACTION::handleDragging(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
 
 void SELECT_ACTION::handleBoxSelecting(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
-    POINT2D start_internal = ctx->get_internal_pos_from_screen_pos(m_start_screen_pos);
+    POINT2D start_internal = ctx->get_internal_pos_from_screen_pos(m_start_screen_pos, true);
 
     m_selection_box.setEmpty();
     m_selection_box.extend(start_internal);
     m_selection_box.extend(internal_pos);
+    m_left_to_right = (start_internal.x() < internal_pos.x());
     
     ctx->update_canvas(); // 这里的重绘会让 Canvas 绘制预览框
 }
 
 POINT2D SELECT_ACTION::calculateInternalDelta(const QPoint& last, const QPoint& current, SCHEMATIC_CONTEXT* ctx) {
     // 将屏幕像素差转换为世界坐标差，再转为内部单位
-    POINT2D p1 = ctx->get_internal_pos_from_screen_pos(last);
-    POINT2D p2 = ctx->get_internal_pos_from_screen_pos(current);
+    POINT2D p1 = ctx->get_internal_pos_from_screen_pos(last, true);
+    POINT2D p2 = ctx->get_internal_pos_from_screen_pos(current, true);
     return p2 - p1;
 }
 

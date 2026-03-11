@@ -47,6 +47,7 @@ private:
     std::shared_ptr<eda::graphics::VIEW_ITEM> m_clicked_unselected_item = nullptr;
     // 内部单位表示的选择框
     RECT_BOX m_selection_box;
+    bool     m_left_to_right;
 
     
 };

@@ -101,84 +101,6 @@ bool LINE_VIEW_ITEM::containsPoint(const POINT2D& point) const {
     return distance <= m_lineWidth / 2.0;
 }
 
-
-template <typename T>
-inline bool haveOppositeSigns(T a, T b) {
-    return (a < 0) != (b < 0);
-}
-
-bool LINE_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max) const {
-    const POINT2D& p1 = m_startPoint;  // 线段起点
-    const POINT2D& p2 = m_endPoint;    // 线段终点
-    const REAL EPS = 1e-9;             // 浮点精度容差，避免精度误差导致误判
-
-    // ========== 场景1：线段端点在矩形内 → 直接相交 ==========
-    // Eigen::Vector2 的数组访问：x()=operator[](0), y()=operator[](1)
-    auto isPointInRect = [&](const POINT2D& p) -> bool {
-        return (p.x() >= min.x() - EPS && p.x() <= max.x() + EPS &&
-                p.y() >= min.y() - EPS && p.y() <= max.y() + EPS);
-    };
-
-    if (isPointInRect(p1) || isPointInRect(p2)) {
-        return true;
-    }
-
-    // ========== 定义矩形的四条边（轴对齐） ==========
-    // 边0: 底边 (min.x,min.y) → (max.x,min.y)
-    // 边1: 右边 (max.x,min.y) → (max.x,max.y)
-    // 边2: 顶边 (max.x,max.y) → (min.x,max.y)
-    // 边3: 左边 (min.x,max.y) → (min.x,min.y)
-    POINT2D rectEdges[4][2] = {
-        {POINT2D(min.x(), min.y()), POINT2D(max.x(), min.y())},  // 底边
-        {POINT2D(max.x(), min.y()), POINT2D(max.x(), max.y())},  // 右边
-        {POINT2D(max.x(), max.y()), POINT2D(min.x(), max.y())},  // 顶边
-        {POINT2D(min.x(), max.y()), POINT2D(min.x(), min.y())}   // 左边
-    };
-
-    // ========== 场景2：检查线段与矩形任意边是否相交 ==========
-    // 辅助函数：计算二维向量的叉积（Eigen::Vector2 无直接叉积，手动实现）
-    auto cross2D = [](const POINT2D& a, const POINT2D& b) -> REAL {
-        return a.x() * b.y() - a.y() * b.x();
-    };
-
-    // 遍历矩形四条边，判断与当前线段是否相交
-    for (int i = 0; i < 4; ++i) {
-        const POINT2D& r1 = rectEdges[i][0];  // 矩形边起点
-        const POINT2D& r2 = rectEdges[i][1];  // 矩形边终点
-
-        // 向量定义：简化跨立实验计算
-        const POINT2D v_seg = p2 - p1;        // 线段方向向量 (p2-p1)
-        const POINT2D v_rect = r2 - r1;       // 矩形边方向向量 (r2-r1)
-        const POINT2D v_p1r1 = r1 - p1;       // 向量 (r1-p1)
-        const POINT2D v_p1r2 = r2 - p1;       // 向量 (r2-p1)
-        const POINT2D v_r1p1 = p1 - r1;       // 向量 (p1-r1)
-        const POINT2D v_r1p2 = p2 - r1;       // 向量 (p2-r1)
-
-        // 跨立实验核心：计算叉积判断相对位置
-        const REAL cp1 = cross2D(v_seg, v_p1r1);  // (p2-p1) × (r1-p1)
-        const REAL cp2 = cross2D(v_seg, v_p1r2);  // (p2-p1) × (r2-p1)
-        const REAL cp3 = cross2D(v_rect, v_r1p1); // (r2-r1) × (p1-r1)
-        const REAL cp4 = cross2D(v_rect, v_r1p2); // (r2-r1) × (p2-r1)
-
-        // 1. 两条线段互相跨立 → 相交（符号相反）
-        if (haveOppositeSigns(cp1, cp2) && haveOppositeSigns(cp3, cp4)) {
-            return true;
-        }
-
-        // 2. 处理边界情况：点在线上/端点重合（叉积接近0）
-        if (fabs(cp1) < EPS && isPointInRect(r1)) return true;
-        if (fabs(cp2) < EPS && isPointInRect(r2)) return true;
-        if (fabs(cp3) < EPS && isPointInRect(p1)) return true;
-        if (fabs(cp4) < EPS && isPointInRect(p2)) return true;
-    }
-
-    // ========== 所有场景不满足 → 不相交 ==========
-    return false;
-}
-
-// 辅助函数：判断两个数是否符号相反（内联/全局均可，建议放在类内或头文件）
-
-
 void LINE_VIEW_ITEM::rotate(REAL angle, const POINT2D& center) {
     VIEW_ITEM::rotate(angle, center);
     
@@ -284,6 +206,64 @@ void LINE_VIEW_ITEM::Move(const POINT2D& aDelta)
     m_endPoint += aDelta;
 }
 
+/**
+ * 判断线段 (m_startPoint -> m_endPoint) 与轴对齐矩形 (min, max) 是否相交
+ * 采用改进的 Liang-Barsky 算法，针对 EDA 高精度单位进行了优化
+ */
+bool LINE_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max) const {
+    const POINT2D& p1 = m_startPoint;
+    const POINT2D& p2 = m_endPoint;
+
+    // ========== 1. 快速排斥实验 (Bounding Box Check) ==========
+    // 如果线段的外接矩形与目标矩形完全不重叠，则一定不相交。
+    // 这能有效解决你提到的“在斜线上方/下方反选矩形框导致误判”的问题。
+    if (std::max(p1.x(), p2.x()) < min.x() || std::min(p1.x(), p2.x()) > max.x() ||
+        std::max(p1.y(), p2.y()) < min.y() || std::min(p1.y(), p2.y()) > max.y()) {
+        return false;
+    }
+
+    // ========== 2. 参数化线段相交算法 (Liang-Barsky) ==========
+    // 线段方程: P(t) = p1 + t * (p2 - p1), 其中 t 属于 [0, 1]
+    double tMin = 0.0;
+    double tMax = 1.0;
+    
+    double dx = static_cast<double>(p2.x() - p1.x());
+    double dy = static_cast<double>(p2.y() - p1.y());
+
+    // 针对 10e6 单位定义的微小容差
+    // 如果你的单位是整型，1e-9 已经远小于最小物理单位 (1nm)
+    const double EPS = 1e-9; 
+
+    // 内部 Lambda 函数：用于根据矩形边界裁剪参数 t 的范围
+    auto clip = [&](double p, double q) -> bool {
+        if (std::abs(p) < EPS) {
+            // 线段与该边界平行。如果 q < 0，说明线段在边界外侧，无相交
+            return q >= -EPS; 
+        }
+        
+        double r = q / p;
+        if (p < 0) {
+            // 线段从外向内穿过该边界
+            if (r > tMax + EPS) return false;
+            if (r > tMin) tMin = r;
+        } else {
+            // 线段从内向外穿过该边界
+            if (r < tMin - EPS) return false;
+            if (r < tMax) tMax = r;
+        }
+        return true;
+    };
+
+    // 分别检查 X 方向（左右边界）和 Y 方向（上下边界）
+    // 参数 p 定义了方向（相对于边界的法线），q 定义了起点到边界的距离
+    if (!clip(-dx, static_cast<double>(p1.x() - min.x()))) return false; // 左边界
+    if (!clip( dx, static_cast<double>(max.x() - p1.x()))) return false; // 右边界
+    if (!clip(-dy, static_cast<double>(p1.y() - min.y()))) return false; // 下边界
+    if (!clip( dy, static_cast<double>(max.y() - p1.y()))) return false; // 上边界
+
+    // 如果最终有效区间 [tMin, tMax] 仍然存在，则说明有相交部分
+    return tMax >= tMin - EPS;
+}
 
 
 } // namespace eda::graphics

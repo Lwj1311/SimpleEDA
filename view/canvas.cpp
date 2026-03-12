@@ -175,6 +175,16 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         m_last_mouse_pos = event->pos();
     }
 
+    
+
+    if (m_context) 
+    {
+        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
+        if (current_action) {
+            current_action->onMouseMove(event, m_context);
+        }
+    }
+
     // 更新状态栏中的坐标信息
     if (m_context) {
         // 将屏幕坐标转换为世界坐标
@@ -184,13 +194,6 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
         m_context->update_coordinates(world_pos);
     }
 
-    if (m_context) 
-    {
-        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
-        if (current_action) {
-            current_action->onMouseMove(event, m_context);
-        }
-    }
     return;
 }
 
@@ -215,7 +218,7 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
 void CANVAS_SHOW::wheelEvent(QWheelEvent *event)
 {
     // Zoom in or out based on wheel direction
-    POINT2D pos(event->position().x(), event->position().y());
+    POINT2D pos(event->position().x(), height() - event->position().y());
     if (m_context) {
         if (event->angleDelta().y() > 0) {
             
@@ -223,6 +226,9 @@ void CANVAS_SHOW::wheelEvent(QWheelEvent *event)
         } else {
             m_context->zoom_out(pos);
         }
+
+        POINT2D world_pos = m_context->screen_to_world(pos);
+        m_context->update_coordinates(world_pos);
     }
 }
 

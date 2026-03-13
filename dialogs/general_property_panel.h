@@ -23,6 +23,8 @@ public:
     explicit GENERAL_PROPERTY_PANEL(QWidget *parent = nullptr);
 
     void setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> weak_item);
+
+    void setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>>& item_list);
 private:
     void setupUi();
     QTreeWidget *m_treeWidget;

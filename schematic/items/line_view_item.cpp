@@ -55,6 +55,8 @@ POINT2D LINE_VIEW_ITEM::getBoundingBoxMax() const {
 
 void LINE_VIEW_ITEM::draw(RENDERER& renderer) const {
     // Use style properties for drawing
+    if (!isVisible()) return;
+    
     if (isSelected()) {
         // Create a modified style for selected state
         eda::graphics::LINE_STYLE_DATA selected_style;

@@ -47,6 +47,17 @@ void GENERAL_PROPERTY_PANEL::addProperty(QTreeWidgetItem *parent, QString name, 
     editor->setMaximumHeight(24); 
 }
 
+void GENERAL_PROPERTY_PANEL::setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>>& item_list)
+{
+    if( item_list.empty())
+    {
+        m_treeWidget->clear();
+        return;
+    }
+    setItem(item_list.front());
+    return;
+}
+
 void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> weak_item)
 {
     // 1. 清理旧内容
@@ -111,8 +122,8 @@ QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
         QLineEdit *edit = new QLineEdit();
 
         // 设置初始值（保留 3 位小数）
-        double initialValue = entry.value.toDouble() * Units::INTERNAL_UNIT_TO_MM ;
-        edit->setText(QString::number(initialValue, 'f', 3));
+        double initialValue = entry.value.toDouble() ;
+        edit->setText(QString::number(initialValue, 'f', 2));
 
         // 添加校验器：确保只能输入数字、负号和小数点
         QDoubleValidator *validator = new QDoubleValidator(edit);
@@ -155,7 +166,7 @@ QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
             return btn;
         }
 
-        case PROP_TYPE::BOOL: {
+        case PROP_TYPE::BOOLEAN: {
             QCheckBox* cb = new QCheckBox();
             cb->setChecked(entry.value.toBool());
             connect(cb, &QCheckBox::toggled, [entry](bool checked) {

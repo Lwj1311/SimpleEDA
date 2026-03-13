@@ -42,8 +42,8 @@ void POINT_DRAW_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx)
         // 4. 插入场景并更新
         ctx->insert_items_to_scene(point);
         ctx->update_status_message(QString("draw point (%1  ,  %2)")
-                                            .arg( Units::internal_to_mm(internal_pos.x()), 0, 'f', 2 )
-                                            .arg( Units::internal_to_mm(internal_pos.y()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(point->getPosition().x()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(point->getPosition().y()), 0, 'f', 2 )
                                     );
         ctx->update_canvas();
         

@@ -17,6 +17,9 @@
 #ifndef VIEW_ITEM_H
 #define VIEW_ITEM_H
 
+
+
+#include <objbase.h>
 #include <memory>
 #include <vector>
 #include <cstdint>
@@ -31,6 +34,7 @@
 #include <string>
 #include <compare>
 #include <format>
+
 
 // 前向声明
 class RENDERER;
@@ -66,13 +70,14 @@ public:
     ITEM_TYPE getType() const { return m_itemType; }
     void setType(ITEM_TYPE type) { m_itemType = type; }
 
-    uint32_t getId() const { return m_itemId; }
-    void setId(uint32_t id) { m_itemId = id; }
+    // uint32_t getId() const { return m_itemId; }
+    // void setId(uint32_t id) { m_itemId = id; }
 
     // ===== UUID 唯一标识 =====
     const KKID& getKkid() const { return m_uuid; }
     std::string getKkidString() const { return m_uuid.to_string(); }
-    void generateNewUuid();
+    
+    KKID generateUuid();
 
     // ===== 状态管理 =====
     unsigned int getState() const { return m_state; }
@@ -153,7 +158,7 @@ public:
     virtual std::vector<PROPERTY_ENTRY> getProperties();
 protected:
     ITEM_TYPE m_itemType = TYPE_NONE;
-    uint32_t m_itemId = 0;
+    // uint32_t m_itemId = 0;
     unsigned int m_state = ST_VISIBLE;
     POINT2D m_position = POINT2D::Zero();
 

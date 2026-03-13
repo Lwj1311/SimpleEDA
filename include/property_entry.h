@@ -10,7 +10,7 @@ enum class PROP_TYPE : int
     TEXT,
     NUMBER,
     COLOR,
-    BOOL,
+    BOOLEAN,
     READ_ONLY
 };
 

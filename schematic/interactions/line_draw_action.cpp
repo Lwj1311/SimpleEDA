@@ -71,7 +71,21 @@ void LINE_DRAW_ACTION::onMouseMove(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
 
 void LINE_DRAW_ACTION::onMouseRelease(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
 {
+    if (event->button() == Qt::LeftButton)
+    {
+        auto cur_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
+        if (!m_line_item)
+        {
+            // 创建直线图元
+            m_line_item = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
+            m_line_item->setLineEndpoints(cur_pos, cur_pos);
+            m_line_item->setLineWidth(2.0);
+            m_line_item->setStrokeColor(0xFF0000FF); // 红色预览
 
+            ctx->insert_items_to_scene(m_line_item);
+            ctx->update_canvas();
+        }
+    }
 }
 
 void LINE_DRAW_ACTION::onKeyPress(QKeyEvent *event, SCHEMATIC_CONTEXT *ctx)

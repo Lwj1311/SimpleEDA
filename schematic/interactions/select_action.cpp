@@ -135,6 +135,9 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     m_clicked_unselected_item = nullptr;
     ctx->get_canvas()->setCursor(Qt::ArrowCursor);
 
+    //更新属性列表
+    ctx->get_prop_panel()->setItems(manager->get_selected_items());
+    //更新状态栏
     ctx->update_status_message(QString("selected items size : %1").arg(manager->Count()));
     ctx->update_canvas();
 }

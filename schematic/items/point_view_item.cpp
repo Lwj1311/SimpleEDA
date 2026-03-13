@@ -13,6 +13,7 @@
 
 #include "point_view_item.h"
 #include "../view/renderer.h"
+#include "../view/units.h"
 
 namespace eda::graphics {
 
@@ -84,6 +85,7 @@ uint32_t POINT_VIEW_ITEM::getFillColor() const
 void POINT_VIEW_ITEM::draw(RENDERER& renderer) const
 {
     // Use the renderer to draw the point
+    if(!isVisible()) return;
     
     if (isSelected()) {
         // Create a modified style for selected state
@@ -136,5 +138,35 @@ void POINT_VIEW_ITEM::Move(const POINT2D& aDelta)
     m_position += aDelta;
 }
 
+
+std::vector<PROPERTY_ENTRY> POINT_VIEW_ITEM::getProperties()
+{
+    std::vector<PROPERTY_ENTRY> props = VIEW_ITEM::getProperties();
+
+    props.push_back({
+        "几何位置", "坐标 X (mm)", 
+        Units::internal_to_mm(m_position.x()), 
+        PROP_TYPE::NUMBER,
+        [this](QVariant v) { 
+            m_position.x() = Units::mm_to_internal(v.toDouble()); 
+        }
+    });
+
+    // Y 坐标
+    props.push_back({
+        "几何位置", "坐标 Y (mm)", 
+        Units::internal_to_mm(m_position.y()), 
+        PROP_TYPE::NUMBER,
+        [this](QVariant v) { 
+            m_position.y() = Units::mm_to_internal(v.toDouble()); 
+        }
+    });
+
+    props.push_back({"样式属性", "填充颜色", getFillColor(), PROP_TYPE::COLOR,
+                     [this](QVariant v)
+                     { setFillColor(v.toUInt()); }});
+
+    return props;
+}
 
 } // namespace eda::graphics

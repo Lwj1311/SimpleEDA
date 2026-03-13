@@ -41,6 +41,8 @@ public:
     void setFillColor(uint32_t color);
     uint32_t getFillColor() const;
 
+    std::vector<PROPERTY_ENTRY> getProperties() override;
+
     // Override from VIEW_ITEM
     void draw(RENDERER& renderer) const override;
     POINT2D getBoundingBoxMin() const override;

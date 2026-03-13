@@ -131,28 +131,29 @@ namespace eda::graphics
 
     bool SELECTION_MANAGER::IsTypeAllowed(int type) const
     {
-        if (m_mask.all)
+        auto& mask = m_context->get_selection_mask();
+        if (mask.all)
             return true;
 
         switch (type)
         {
         case TYPE_SYMBOL:
-            return m_mask.symbol;
+            return mask.symbol;
         case TYPE_WIRE:
-            return m_mask.wire;
+            return mask.wire;
         case TYPE_PIN:
-            return m_mask.pin;
+            return mask.pin;
         case TYPE_LABEL:
-            return m_mask.label;
+            return mask.label;
         case TYPE_TEXT:
-            return m_mask.text;
+            return mask.text;
         case TYPE_LINE:
         case TYPE_ARC:
         case TYPE_CIRCLE:
         case TYPE_RECTANGLE:
-            return m_mask.graphic;
+            return mask.graphic;
         default:
-            return m_mask.other_items;
+            return mask.other_items;
         }
     }
 

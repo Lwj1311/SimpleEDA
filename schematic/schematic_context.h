@@ -113,7 +113,7 @@ public:
     // 管理选择掩码
     void set_selection_mask(const SELECTION_MASK& mask) { m_mask = mask; }
 
-    SELECTION_MASK get_selection_mask() const { return m_mask; }
+    const SELECTION_MASK& get_selection_mask() const { return m_mask; }
 
     GENERAL_PROPERTY_PANEL* get_prop_panel() { return m_prop_panel;}
 

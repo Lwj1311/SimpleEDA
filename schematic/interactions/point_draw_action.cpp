@@ -6,6 +6,7 @@
 #include "log/log_manager.h"
 #include <QGuiApplication>
 #include <QCursor>
+#include "../view/units.h"
 
 // extern POINT2D getInternalPos(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx);
 
@@ -40,6 +41,10 @@ void POINT_DRAW_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx)
 
         // 4. 插入场景并更新
         ctx->insert_items_to_scene(point);
+        ctx->update_status_message(QString("draw point (%1  ,  %2)")
+                                            .arg( Units::internal_to_mm(internal_pos.x()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(internal_pos.y()), 0, 'f', 2 )
+                                    );
         ctx->update_canvas();
         
         LOG_INFO("Point placed at: " + std::to_string(internal_pos.x()) + ", " + std::to_string(internal_pos.y()));
@@ -68,6 +73,7 @@ void POINT_DRAW_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
         TOOL_MANAGER::instance()->on_action_select_triggered();
         
         // 3. 刷新画布，确保 UI 反馈及时
+        ctx->update_status_message("cancel draw points...");
         ctx->update_canvas();
     }
 }

@@ -41,7 +41,14 @@ void LINE_DRAW_ACTION::onMousePress(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
             {
 
                 POINT2D current_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
-                m_line_item->setEndPoint( current_pos);      
+                m_line_item->setEndPoint( current_pos); 
+                
+                ctx->update_status_message(QString("start point (%1 ,  %2)  to (%3 ,  %4)")
+                                            .arg( Units::internal_to_mm(m_line_item->getStartPoint().x()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(m_line_item->getStartPoint().y()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(m_line_item->getEndPoint().x()), 0, 'f', 2 )
+                                            .arg( Units::internal_to_mm(m_line_item->getEndPoint().y()), 0, 'f', 2 )
+                                        );
                 ctx->update_canvas();
                 m_line_item.reset();
             }
@@ -74,6 +81,7 @@ void LINE_DRAW_ACTION::onKeyPress(QKeyEvent *event, SCHEMATIC_CONTEXT *ctx)
         cancelDrawing(ctx);
         TOOL_MANAGER::instance()->on_action_select_triggered();
         
+        ctx->update_status_message("cancel draw lines...");
         ctx->update_canvas();
     }
 }
@@ -84,6 +92,8 @@ void LINE_DRAW_ACTION::cancelDrawing(SCHEMATIC_CONTEXT *ctx)
     {
         ctx->get_scene()->remove_item(m_line_item);
         m_line_item.reset();
+
+        ctx->update_status_message("cancel drawing lines...");
         ctx->update_canvas();
     }
 }

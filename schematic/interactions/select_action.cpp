@@ -124,6 +124,7 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
             {
                 manager->Add(item);
             }
+            
         }
 
         
@@ -133,6 +134,8 @@ void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     m_mode = InteractionMode::IDLE;
     m_clicked_unselected_item = nullptr;
     ctx->get_canvas()->setCursor(Qt::ArrowCursor);
+
+    ctx->update_status_message(QString("selected items size : %1").arg(manager->Count()));
     ctx->update_canvas();
 }
 
@@ -140,8 +143,11 @@ void SELECT_ACTION::handleDragging(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
     POINT2D delta = calculateInternalDelta(m_last_mouse_pos, event->pos(), ctx);
     
     auto manager = ctx->get_selection_manager();
-    for (auto& weak_ptr : manager->get_selected_items()) {
-        if (auto item = weak_ptr.lock()) {
+    for (auto& weak_ptr : manager->get_selected_items()) 
+    {
+
+        if (auto item = weak_ptr.lock())
+        {
             item->Move(delta); // 虚函数调用，实现多态移动
         }
     }
@@ -184,6 +190,7 @@ void SELECT_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
             // 如果处于空闲状态，则清空选择集
             manager->Clear();
         }
+        ctx->update_status_message("press Key_Escape.");
         ctx->update_canvas();
         return;
     }

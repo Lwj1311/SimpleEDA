@@ -38,6 +38,7 @@ public:
     void Add(std::shared_ptr<VIEW_ITEM> item);
     void Remove(std::shared_ptr<VIEW_ITEM> item);
     bool IsSelected(std::shared_ptr<VIEW_ITEM> item) const;
+    unsigned int Count() const { return m_selected_items.size();}
 
     // --- 纯查询接口 (输入为内部单位坐标) ---
     std::shared_ptr<VIEW_ITEM> QueryItemAt(const POINT2D& internal_pos) const;
@@ -54,7 +55,7 @@ public:
     void set_context(SCHEMATIC_CONTEXT *context);
 private:
     std::vector<std::weak_ptr<VIEW_ITEM>> m_selected_items;
-    SELECTION_MASK m_mask;
+    // SELECTION_MASK m_mask;
 
     SCHEMATIC_CONTEXT *m_context;
 

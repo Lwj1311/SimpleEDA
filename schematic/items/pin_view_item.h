@@ -67,8 +67,8 @@ public:
     void setConnectionPoint(const POINT2D& pt) { m_connectionPoint = pt; }
 
     // Point style methods
-    POINT_STYLE_DATA getPointStyle() const { return m_pointStyle; }
-    void setPointStyle(const POINT_STYLE_DATA& style) { m_pointStyle = style; }
+    POINT_SHAPE_DATA getPointStyle() const { return m_pointStyle; }
+    void setPointStyle(const POINT_SHAPE_DATA& style) { m_pointStyle = style; }
 
     POINT2D getBoundingBoxMin() const override;
     POINT2D getBoundingBoxMax() const override;
@@ -84,7 +84,7 @@ private:
     PinShape m_pinShape = PinShape::CIRCLE;
     REAL m_pinSize = 2.0;
     POINT2D m_connectionPoint = POINT2D::Zero();
-    POINT_STYLE_DATA m_pointStyle; // Point style data
+    POINT_SHAPE_DATA m_pointStyle; // Point style data
 };
 
 } // namespace eda::graphics

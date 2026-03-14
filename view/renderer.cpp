@@ -448,7 +448,7 @@ void RENDERER::draw_point(const POINT2D& pos, double size, uint32_t color)
     glPointSize(1.0f);
 }
 
-void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_DATA& style)
+void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_SHAPE_DATA& style)
 {
     if (!is_initialized()) {
         return;
@@ -470,12 +470,12 @@ void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_D
     double size = style.size;
 
     // Draw point based on style
-    switch (style.style) {
-    case eda::graphics::POINT_STYLE::Circle:
+    switch (style.shape) {
+    case eda::graphics::POINT_SHAPE::Circle:
         // Draw circle point
         draw_circle(POINT2D(x, y), static_cast<float>(size / 2.0), QColor(r * 255, g * 255, b * 255, a * 255), true);
         break;
-    case eda::graphics::POINT_STYLE::Square:
+    case eda::graphics::POINT_SHAPE::Square:
         // Draw square point
         draw_rectangle(
             POINT2D(x - size / 2.0, y - size / 2.0),
@@ -484,7 +484,7 @@ void RENDERER::draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_D
             true
         );
         break;
-    case eda::graphics::POINT_STYLE::Cross:
+    case eda::graphics::POINT_SHAPE::Cross:
         // Draw cross point
         glLineWidth(1.0f);
         glBegin(GL_LINES);

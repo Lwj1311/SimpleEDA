@@ -30,9 +30,6 @@ void LINE_DRAW_ACTION::onMousePress(QMouseEvent *event, SCHEMATIC_CONTEXT *ctx)
             // 创建直线图元
             m_line_item = std::make_shared<eda::graphics::LINE_VIEW_ITEM>();
             m_line_item->setLineEndpoints(cur_pos, cur_pos);
-            m_line_item->setLineWidth(2.0);
-            m_line_item->setStrokeColor(0xFF0000FF); // 红色预览
-
             ctx->insert_items_to_scene(m_line_item);
             ctx->update_canvas();
         }else

@@ -11,7 +11,8 @@ enum class PROP_TYPE : int
     NUMBER,
     COLOR,
     BOOLEAN,
-    READ_ONLY
+    READ_ONLY,
+    LIST
 };
 
 struct PROPERTY_ENTRY {
@@ -22,6 +23,8 @@ struct PROPERTY_ENTRY {
     
     // 关键：当用户在 UI 修改值时调用的回调函数
     std::function<void(QVariant)> setter; 
+    // 用于存储 QStringList 选项
+    std::optional<QVariant> extraData;
 };
 
 

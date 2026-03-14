@@ -33,11 +33,11 @@ void POINT_DRAW_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx)
         point->setPosition(internal_pos);
 
         // 3. 设置样式（建议以后将这些样式通过配置管理）
-        eda::graphics::POINT_STYLE_DATA point_style;
-        point_style.color = COLOR4D(0.3, 0.8, 0.2, 1.0); // 绿色
-        point_style.size = 2.0;
-        point_style.style = eda::graphics::POINT_STYLE::Circle;
-        point->setPointStyle(point_style);
+        // eda::graphics::POINT_SHAPE_DATA POINT_SHAPE;
+        // POINT_SHAPE.color = COLOR4D(0.3, 0.8, 0.2, 1.0); // 绿色
+        // POINT_SHAPE.size = 2.0;
+        // POINT_SHAPE.shape = eda::graphics::POINT_SHAPE::Circle;
+        // point->setPointStyle(POINT_SHAPE);
 
         // 4. 插入场景并更新
         ctx->insert_items_to_scene(point);

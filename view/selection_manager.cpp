@@ -103,7 +103,7 @@ namespace eda::graphics
             return;
 
         std::vector<std::shared_ptr<VIEW_ITEM>> all_items;
-        scene->query_visible_items(box, all_items);
+        scene->query_visible_items(m_context->get_current_viewport_world(), all_items);
 
         for (auto &item : all_items)
         {

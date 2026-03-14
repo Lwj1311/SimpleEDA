@@ -23,17 +23,17 @@ void GENERAL_PROPERTY_PANEL::setupUi()
     m_treeWidget = new QTreeWidget(this);
     m_treeWidget->setColumnCount(2);
     m_treeWidget->setHeaderLabels({"名称", "值"});
-    
+
     // 3. 优化视觉与交互配置
     m_treeWidget->header()->setStretchLastSection(true);
     m_treeWidget->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    
+
     // 允许属性面板显示虚线连接符，增强层级感
-    m_treeWidget->setRootIsDecorated(true); 
-    
+    m_treeWidget->setRootIsDecorated(true);
+
     // 设置交替行颜色，方便阅读
     m_treeWidget->setAlternatingRowColors(true);
-    
+
     // 4. 将 TreeWidget 填满布局
     layout->addWidget(m_treeWidget);
 }
@@ -44,12 +44,12 @@ void GENERAL_PROPERTY_PANEL::addProperty(QTreeWidgetItem *parent, QString name, 
     item->setText(0, name);
     m_treeWidget->setItemWidget(item, 1, editor);
     // 设置编辑器的一些通用属性，防止撑开行高
-    editor->setMaximumHeight(24); 
+    editor->setMaximumHeight(24);
 }
 
-void GENERAL_PROPERTY_PANEL::setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>>& item_list)
+void GENERAL_PROPERTY_PANEL::setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>> &item_list)
 {
-    if( item_list.empty())
+    if (item_list.empty() || item_list.size() > 1)
     {
         m_treeWidget->clear();
         return;
@@ -63,9 +63,10 @@ void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> wea
     // 1. 清理旧内容
     m_treeWidget->setUpdatesEnabled(false); // 禁止界面闪烁
     m_treeWidget->clear();
-    
+
     auto item = weak_item.lock();
-    if (!item) {
+    if (!item)
+    {
         m_treeWidget->setUpdatesEnabled(true);
         return;
     }
@@ -74,13 +75,14 @@ void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> wea
     std::vector<PROPERTY_ENTRY> props = item->getProperties();
 
     // 3. 按组名分类管理节点
-    QMap<QString, QTreeWidgetItem*> groupNodes;
+    QMap<QString, QTreeWidgetItem *> groupNodes;
 
-    for (const auto& entry : props)
+    for (const auto &entry : props)
     {
         // --- 确保分组节点存在 ---
-        QTreeWidgetItem* groupItem = groupNodes.value(entry.group);
-        if (!groupItem) {
+        QTreeWidgetItem *groupItem = groupNodes.value(entry.group);
+        if (!groupItem)
+        {
             groupItem = new QTreeWidgetItem(m_treeWidget);
             groupItem->setText(0, entry.group);
             // 样式设置：让分组背景略深，区分属性行
@@ -92,13 +94,14 @@ void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> wea
         }
 
         // --- 创建具体的属性行 ---
-        QTreeWidgetItem* propertyRow = new QTreeWidgetItem(groupItem);
+        QTreeWidgetItem *propertyRow = new QTreeWidgetItem(groupItem);
         propertyRow->setText(0, entry.name);
 
         // --- 根据类型创建编辑器 ---
-        QWidget* editor = createEditor(entry);
-        
-        if (editor) {
+        QWidget *editor = createEditor(entry);
+
+        if (editor)
+        {
             m_treeWidget->setItemWidget(propertyRow, 1, editor);
         }
     }
@@ -106,11 +109,12 @@ void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> wea
     m_treeWidget->setUpdatesEnabled(true);
 }
 
-QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
+QWidget *GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY &entry)
 {
     // 如果没有 setter，说明是只读属性
-    if (entry.type == PROP_TYPE::READ_ONLY || !entry.setter) {
-        QLabel* label = new QLabel(entry.value.toString());
+    if (entry.type == PROP_TYPE::READ_ONLY || !entry.setter)
+    {
+        QLabel *label = new QLabel(entry.value.toString());
         label->setContentsMargins(5, 0, 0, 0);
         return label;
     }
@@ -122,7 +126,7 @@ QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
         QLineEdit *edit = new QLineEdit();
 
         // 设置初始值（保留 3 位小数）
-        double initialValue = entry.value.toDouble() ;
+        double initialValue = entry.value.toDouble();
         edit->setText(QString::number(initialValue, 'f', 2));
 
         // 添加校验器：确保只能输入数字、负号和小数点
@@ -144,38 +148,65 @@ QWidget* GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY& entry)
         return edit;
     }
 
-        case PROP_TYPE::COLOR: {
-            // 这里可以做一个带颜色背景的 QPushButton
-            QPushButton* btn = new QPushButton();
-            uint colorRgba = entry.value.toUInt();
-            QColor color = QColor::fromRgba(colorRgba);
-            
-            btn->setText(color.name().toUpper());
-            btn->setStyleSheet(QString("background-color: %1; color: %2; border: 1px solid gray;")
+    case PROP_TYPE::COLOR:
+    {
+        // 这里可以做一个带颜色背景的 QPushButton
+        QPushButton *btn = new QPushButton();
+        uint colorRgba = entry.value.toUInt();
+        QColor color = QColor::fromRgba(colorRgba);
+
+        btn->setText(color.name().toUpper());
+        btn->setStyleSheet(QString("background-color: %1; color: %2; border: 1px solid gray;")
                                .arg(color.name())
                                .arg(color.lightness() < 128 ? "white" : "black"));
 
-            connect(btn, &QPushButton::clicked, [entry, btn]() {
+        connect(btn, &QPushButton::clicked, [entry, btn]()
+                {
                 QColor c = QColorDialog::getColor(QColor::fromRgba(entry.value.toUInt()));
                 if (c.isValid()) {
                     entry.setter(QVariant(c.rgba()));
                     // 更新按钮自身颜色
                     btn->setStyleSheet(QString("background-color: %1;").arg(c.name()));
-                }
-            });
-            return btn;
-        }
+                    btn->setText(c.name());
+                } });
+        return btn;
+    }
 
-        case PROP_TYPE::BOOLEAN: {
-            QCheckBox* cb = new QCheckBox();
-            cb->setChecked(entry.value.toBool());
-            connect(cb, &QCheckBox::toggled, [entry](bool checked) {
-                entry.setter(QVariant(checked));
-            });
-            return cb;
-        }
+    case PROP_TYPE::BOOLEAN:
+    {
+        QCheckBox *cb = new QCheckBox();
+        cb->setChecked(entry.value.toBool());
+        connect(cb, &QCheckBox::toggled, [entry](bool checked)
+                { entry.setter(QVariant(checked)); });
+        return cb;
+    }
 
-        default:
-            return new QLabel(entry.value.toString());
+    case PROP_TYPE::LIST:
+    {
+    QComboBox *combo = new QComboBox();
+    
+    // 假设 entry.userData 存储了 QStringList 类型的选项列表
+    // 或者通过其他方式获取选项，这里演示从 QVariantList 获取
+    if (entry.extraData.has_value()) 
+    {
+        QStringList options = entry.extraData->toStringList();
+        combo->addItems(options);
+    }
+
+    // 设置当前选中项
+    QString currentText = entry.value.toString();
+    combo->setCurrentText(currentText);
+
+    // 绑定信号
+    QObject::connect(combo, &QComboBox::currentTextChanged, [entry](const QString &text) {
+        if (entry.setter) {
+            entry.setter(QVariant(text));
         }
+    });
+
+    return combo;
+}
+    default:
+        return new QLabel(entry.value.toString());
+    }
 }

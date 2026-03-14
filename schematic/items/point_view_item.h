@@ -30,8 +30,11 @@ public:
     POINT2D getPosition() const;
 
     // Set point style
-    void setPointStyle(const POINT_STYLE_DATA& style);
-    POINT_STYLE_DATA getPointStyle() const;
+    void setPointStyle(const POINT_SHAPE_DATA& style);
+    POINT_SHAPE_DATA getPointStyle() const;
+
+    void setPointShape( const POINT_SHAPE& shape);
+    POINT_SHAPE getPointShape() const;
 
     // Set point size (backward compatibility)
     void setPointSize(double size);
@@ -54,7 +57,7 @@ public:
 
 private:
     // POINT2D m_position;
-    POINT_STYLE_DATA m_pointStyle;
+    POINT_SHAPE_DATA m_pointStyle;
 };
 
 } // namespace eda::graphics

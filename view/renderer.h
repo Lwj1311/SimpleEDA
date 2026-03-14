@@ -42,7 +42,7 @@ public:
     void draw_arc(const POINT2D& center, float radius, float start_angle, float end_angle, const QColor& color, bool fill);
     void draw_spline(const std::vector<POINT2D>& points, const QColor& color, float width);
     void draw_point(const POINT2D& pos, double size, uint32_t color);
-    void draw_point(const POINT2D& pos, const eda::graphics::POINT_STYLE_DATA& style);
+    void draw_point(const POINT2D& pos, const eda::graphics::POINT_SHAPE_DATA& style);
 
 public:
     // Set view parameters for coordinate transformation

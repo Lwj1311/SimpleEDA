@@ -188,7 +188,7 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
     double end_y = Units::internal_to_mm(end.y());
 
     // 使用转换后的物理单位绘制直线
-    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
+    // LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
     glBegin(GL_LINES);
     glVertex2d(start_x, start_y);
     glVertex2d(end_x, end_y);
@@ -202,9 +202,9 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const QColor&
 // Draw line with style
 void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::graphics::LINE_STYLE_DATA& style)
 {
-    LOG_INFO("Drawing line with style in RENDERER");
+    // LOG_INFO("Drawing line with style in RENDERER");
     if (!is_initialized()) {
-        LOG_INFO("RENDERER not initialized, skipping draw_line");
+        // LOG_INFO("RENDERER not initialized, skipping draw_line");
         return;
     }
 
@@ -213,35 +213,35 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
 
     // Set line width
     glLineWidth(style.width);
-    LOG_INFO(QString("Set line width to: %1").arg(style.width).toStdString());
+    // LOG_INFO(QString("Set line width to: %1").arg(style.width).toStdString());
 
     // Set color
     glColor4f(style.color(0), style.color(1), style.color(2), style.color(3));
-    LOG_INFO(QString("Set line color to: (%1, %2, %3, %4)").arg(style.color(0)).arg(style.color(1)).arg(style.color(2)).arg(style.color(3)).toStdString());
+    // LOG_INFO(QString("Set line color to: (%1, %2, %3, %4)").arg(style.color(0)).arg(style.color(1)).arg(style.color(2)).arg(style.color(3)).toStdString());
 
     // Line cap style is not supported in basic OpenGL line drawing
     // This would require more advanced shader-based implementation
-    LOG_INFO(QString("Line cap style: %1").arg(static_cast<int>(style.cap)).toStdString());
+    // LOG_INFO(QString("Line cap style: %1").arg(static_cast<int>(style.cap)).toStdString());
 
     // Set line style (stipple pattern for dashed/dotted lines)
     switch (style.style) {
     case eda::graphics::LINE_STYLE::Solid:
         glDisable(GL_LINE_STIPPLE);
-        LOG_INFO("Set line style to: Solid");
+        // LOG_INFO("Set line style to: Solid");
         break;
     case eda::graphics::LINE_STYLE::Dashed:
         glEnable(GL_LINE_STIPPLE);
         glLineStipple(1, 0x00FF); // Dashed pattern
-        LOG_INFO("Set line style to: Dashed");
+        // LOG_INFO("Set line style to: Dashed");
         break;
     case eda::graphics::LINE_STYLE::Dotted:
         glEnable(GL_LINE_STIPPLE);
         glLineStipple(1, 0x0101); // Dotted pattern
-        LOG_INFO("Set line style to: Dotted");
+        // LOG_INFO("Set line style to: Dotted");
         break;
     default:
         glDisable(GL_LINE_STIPPLE);
-        LOG_INFO("Set line style to: Solid (default)");
+        // LOG_INFO("Set line style to: Solid (default)");
         break;
     }
 
@@ -252,7 +252,7 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
     double end_y = Units::internal_to_mm(end.y());
 
     // 使用转换后的物理单位绘制直线
-    LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
+    // LOG_INFO(QString("Drawing line from (%1, %2) to (%3, %4)").arg(start_x).arg(start_y).arg(end_x).arg(end_y).toStdString());
     glBegin(GL_LINES);
     glVertex2d(start_x, start_y);
     glVertex2d(end_x, end_y);
@@ -265,7 +265,7 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
     // Restore OpenGL state
     glPopAttrib();
     
-    LOG_INFO("Finished drawing line with style in RENDERER");
+    // LOG_INFO("Finished drawing line with style in RENDERER");
 }
 
 void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill)
@@ -277,23 +277,36 @@ void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const QCol
     // Set color
     glColor4f(color.redF(), color.greenF(), color.blueF(), color.alphaF());
 
+
+    double min_x = Units::internal_to_mm(min.x());
+    double min_y = Units::internal_to_mm(min.y());
+    double max_x = Units::internal_to_mm(max.x());
+    double max_y = Units::internal_to_mm(max.y());
+
+
     if (fill) {
         // Draw filled rectangle
         glBegin(GL_QUADS);
-        glVertex2f(min.x(), min.y());
-        glVertex2f(max.x(), min.y());
-        glVertex2f(max.x(), max.y());
-        glVertex2f(min.x(), max.y());
-        glEnd();
+        // glVertex2f(min_x, min_y);
+        // glVertex2f(max.x(), min.y());
+        // glVertex2f(max.x(), max.y());
+        // glVertex2f(min.x(), max.y());
+        // glEnd();
     } else {
         // Draw outlined rectangle
         glBegin(GL_LINE_LOOP);
-        glVertex2f(min.x(), min.y());
-        glVertex2f(max.x(), min.y());
-        glVertex2f(max.x(), max.y());
-        glVertex2f(min.x(), max.y());
-        glEnd();
+        // glVertex2f(min_x, min_y);
+        // glVertex2f(max_x, min_y);
+        // glVertex2f(max_x, max_y);
+        // glVertex2f(min_x, max_y);
+        // glEnd();
     }
+
+            glVertex2f(min_x, min_y);
+        glVertex2f(max_x, min_y);
+        glVertex2f(max_x, max_y);
+        glVertex2f(min_x, max_y);
+        glEnd();
 }
 
 void RENDERER::draw_circle(const POINT2D& center, float radius, const QColor& color, bool fill)

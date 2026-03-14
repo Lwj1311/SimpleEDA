@@ -1,0 +1,73 @@
+#include "rect_view_item.h"
+#include <QColor>
+#include <cmath>
+#include "../view/units.h"
+#include "../view/renderer.h"
+#include <magic_enum/magic_enum.hpp>
+
+namespace eda::graphics {
+
+RECT_VIEW_ITEM::RECT_VIEW_ITEM() 
+    : VIEW_ITEM(TYPE_RECTANGLE)
+{
+    m_fillColor = 0x3399FF80; // 默认给个淡蓝色半透明填充
+    m_strokeColor = 0x0000FFFF; // 蓝色描边
+}
+
+void RECT_VIEW_ITEM::setRect(REAL x, REAL y, REAL w, REAL h) {
+    m_position = POINT2D(x, y);
+    m_size = VECTOR2D(w, h);
+}
+
+POINT2D RECT_VIEW_ITEM::getBoundingBoxMin() const {
+    // 处理负宽高的情况，确保 Min 永远是左上角
+    return POINT2D(std::min(m_position.x(), m_position.x() + m_size.x()),
+                   std::min(m_position.y(), m_position.y() + m_size.y()));
+}
+
+POINT2D RECT_VIEW_ITEM::getBoundingBoxMax() const {
+    return POINT2D(std::max(m_position.x(), m_position.x() + m_size.x()),
+                   std::max(m_position.y(), m_position.y() + m_size.y()));
+}
+
+void RECT_VIEW_ITEM::draw(RENDERER& renderer) const {
+    if (!isVisible()) return;
+    
+    // 调用渲染器接口（假设你的 RENDERER 有 DrawRect 方法）
+    // renderer.DrawRect(m_position, m_size, m_lineWidth, strokeColorToColor4D(), fillColorToColor4D());
+    POINT2D min = getBoundingBoxMin();
+    POINT2D max = getBoundingBoxMax();
+    renderer.draw_rectangle(min,max, m_fillColor, false );
+}
+
+bool RECT_VIEW_ITEM::containsPoint(const POINT2D& point) const {
+    POINT2D min = getBoundingBoxMin();
+    POINT2D max = getBoundingBoxMax();
+    
+    return (point.x() >= min.x() && point.x() <= max.x() &&
+            point.y() >= min.y() && point.y() <= max.y());
+}
+
+bool RECT_VIEW_ITEM::intersectsWithRect(const POINT2D& min, const POINT2D& max) const {
+    POINT2D selfMin = getBoundingBoxMin();
+    POINT2D selfMax = getBoundingBoxMax();
+
+    return !(max.x() < selfMin.x() || min.x() > selfMax.x() ||
+             max.y() < selfMin.y() || min.y() > selfMax.y());
+}
+
+std::vector<PROPERTY_ENTRY> RECT_VIEW_ITEM::getProperties() {
+    auto props = VIEW_ITEM::getProperties(); // 获取基类属性 (UUID, Position等)
+
+    props.push_back({"矩形几何", "宽度", m_size.x(), PROP_TYPE::NUMBER, [this](QVariant v){
+        m_size.x() = v.toDouble();
+    }});
+
+    props.push_back({"矩形几何", "高度", m_size.y(), PROP_TYPE::NUMBER, [this](QVariant v){
+        m_size.y() = v.toDouble();
+    }});
+
+    return props;
+}
+
+} // namespace eda::graphics

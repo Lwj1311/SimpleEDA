@@ -40,7 +40,8 @@ set( TOOL_MANAGER_SRC
         tool_manager.cpp
         interactions/line_draw_action.cpp
         interactions/point_draw_action.cpp
-        interactions/select_action.cpp
+        interactions/rect_draw_action.cpp
+        interactions/select_action.cpp     
 )
 
 set( ITEMS_SRC
@@ -52,6 +53,7 @@ set( ITEMS_SRC
         items/arc_view_item.cpp
         items/point_view_item.cpp
         items/view_item.cpp
+        items/rect_view_item.cpp
 )
 
 set( DLG_SRC

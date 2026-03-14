@@ -207,16 +207,11 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     TOOL_MANAGER* tool_manager = TOOL_MANAGER::instance();
     //提供上下文
     tool_manager->set_schematic_context(m_context);
-    LOG_INFO("tool_manager instance created");
+    // LOG_INFO("tool_manager instance created");
 
     // Draw line action
     QAction* action_draw_line = tool_manager->get_action_draw_line();
-    LOG_INFO("action_draw_line obtained");
-    if (action_draw_line) {
-        // connect(action_draw_line, &QAction::triggered, this, &MainWindow::on_action_draw_line_triggered);
-        LOG_INFO("Connected action_draw_line to on_action_draw_line_triggered");
-        panel->addLargeAction(action_draw_line);
-    }
+    panel->addLargeAction(action_draw_line);
 
     // Draw circle action
     QAction* action_draw_circle = tool_manager->get_action_draw_circle();
@@ -242,6 +237,9 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     QAction* action_draw_point = tool_manager->get_action_draw_point();
     //connect(action_draw_point, &QAction::triggered, this, &MainWindow::on_action_draw_point_triggered);
     panel->addLargeAction(action_draw_point);
+
+    QAction* action_draw_rect = tool_manager->get_action_draw_rect();
+    panel->addLargeAction(action_draw_rect);
 
     //设置响应函数
     tool_manager->set_action_connection();

@@ -52,6 +52,7 @@ public:
     QAction* get_action_draw_polyline() const;
     QAction* get_action_draw_spline() const;
     QAction* get_action_draw_point() const;
+    QAction* get_action_draw_rect() const;
 
     void set_action_connection();
 
@@ -67,6 +68,7 @@ private Q_SLOTS:
     void on_action_draw_polyline_triggered();
     void on_action_draw_spline_triggered();
     void on_action_draw_point_triggered();
+    void on_action_draw_rect_triggered();
 
 private:
     // Initialize all drawing actions
@@ -79,6 +81,7 @@ private:
     QAction* m_action_draw_polyline;// Draw polyline action
     QAction* m_action_draw_spline;  // Draw spline action
     QAction* m_action_draw_point;   // Draw point action
+    QAction* m_action_draw_rect;
 
     // Singleton instance
     static TOOL_MANAGER* s_instance;

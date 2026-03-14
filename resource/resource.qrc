@@ -36,5 +36,6 @@
         <file>icon/polyline.svg</file>
         <file>icon/spline.svg</file>
         <file>icon/point.svg</file>
+        <file>icon/rect.svg</file>
     </qresource>
 </RCC>

@@ -23,6 +23,7 @@
 #include "./interactions/base_action.h"
 #include "./interactions/line_draw_action.h"
 #include "./interactions/point_draw_action.h"
+#include "./interactions/rect_draw_action.h"
 #include "./interactions/select_action.h"
 // Initialize the static singleton instance
 TOOL_MANAGER* TOOL_MANAGER::s_instance = nullptr;
@@ -34,6 +35,7 @@ TOOL_MANAGER::TOOL_MANAGER(QObject* parent) : QObject(parent)
     , m_action_draw_polyline(nullptr)
     , m_action_draw_spline(nullptr)
     , m_action_draw_point(nullptr)
+    , m_action_draw_rect(nullptr)
     , m_context(nullptr)
 {
     init_actions();
@@ -48,6 +50,7 @@ TOOL_MANAGER::~TOOL_MANAGER()
     delete m_action_draw_polyline;
     delete m_action_draw_spline;
     delete m_action_draw_point;
+    delete m_action_draw_rect;
 }
 
 TOOL_MANAGER* TOOL_MANAGER::instance()
@@ -95,6 +98,11 @@ void TOOL_MANAGER::init_actions()
     m_action_draw_point->setObjectName("actionDrawPoint");
     m_action_draw_point->setToolTip(tr("Draw a point"));
     m_action_draw_point->setIcon(QIcon(":/icon/point.svg"));
+
+    m_action_draw_rect = new QAction(tr("Rect"), this);
+    m_action_draw_rect->setObjectName("actionDrawRect");
+    m_action_draw_rect->setToolTip(tr("Draw a rect"));
+    m_action_draw_rect->setIcon(QIcon(":/icon/rect.svg"));
 }
 
 QAction* TOOL_MANAGER::get_action_draw_line() const
@@ -125,6 +133,11 @@ QAction* TOOL_MANAGER::get_action_draw_spline() const
 QAction* TOOL_MANAGER::get_action_draw_point() const
 {
     return m_action_draw_point;
+}
+
+QAction* TOOL_MANAGER::get_action_draw_rect() const
+{
+    return m_action_draw_rect;
 }
 
 void TOOL_MANAGER::set_action_connection()
@@ -159,7 +172,23 @@ void TOOL_MANAGER::set_action_connection()
     {
         connect(m_action_draw_point, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_point_triggered);
     }
+
+    if( m_action_draw_rect )
+    {
+        connect(m_action_draw_rect, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_rect_triggered);
+    }
+
+
 }
+
+
+void TOOL_MANAGER::on_action_draw_rect_triggered()
+{
+    LOG_INFO("Draw line action triggered");
+
+    set_current_action(std::make_unique<RECT_DRAW_ACTION>());
+}
+
 
 void TOOL_MANAGER::on_action_draw_line_triggered()
 {

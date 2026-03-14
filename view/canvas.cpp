@@ -110,7 +110,7 @@ void CANVAS_SHOW::paintGL()
     // Check for OpenGL errors
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
-        LOG_ERROR(QString("OpenGL error after clear: %1").arg(err).toStdString());
+        // LOG_ERROR(QString("OpenGL error after clear: %1").arg(err).toStdString());
     } else {
         // LOG_INFO("No OpenGL errors after clear");
     }
@@ -120,20 +120,20 @@ void CANVAS_SHOW::paintGL()
     if(m_context) {
         // LOG_INFO("Schematic context is valid, calling render_all()");
         m_context->render_all();
-        LOG_INFO("render_all() completed");
+        // LOG_INFO("render_all() completed");
 
     } else {
-        LOG_INFO("Schematic context is null");
+        // LOG_INFO("Schematic context is null");
     }
     
     // Check for OpenGL errors
     err = glGetError();
     if (err != GL_NO_ERROR) {
-        LOG_ERROR(QString("OpenGL error after drawing: %1").arg(err).toStdString());
+        // LOG_ERROR(QString("OpenGL error after drawing: %1").arg(err).toStdString());
     } else {
-        LOG_INFO("No OpenGL errors after drawing");
+        // LOG_INFO("No OpenGL errors after drawing");
     }
-    LOG_INFO("Finished paintGL in CANVAS_SHOW");
+    // LOG_INFO("Finished paintGL in CANVAS_SHOW");
 }
 
 void CANVAS_SHOW::resizeGL(int w, int h)
@@ -237,7 +237,6 @@ void CANVAS_SHOW::update()
     // Set view parameters before updating
     if (m_context) {
         m_context->set_view_parameters_to_canvas();
-
     }
     
     QOpenGLWidget::update();

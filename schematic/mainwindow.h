@@ -26,6 +26,7 @@ class TOOL_MANAGER;
 class SELECTION_FILTER_PANEL;
 class SELECTION_MASK;
 class GENERAL_PROPERTY_PANEL;
+class VIEWPORT_PROPERTY_PANEL;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -46,11 +47,16 @@ private:
     void create_selection_filter_panel();
     //创建属性panel
     void create_general_property_panel();
+
+    void create_viewport_panel();
+
 public:
     // Status bar public methods
     // void update_coordinates(const POINT2D& pos);
     
     // void onSelectionFilterChanged(const SELECTION_MASK &mask);
+
+    void resizeEvent(QResizeEvent *event) override;
     
 
 private Q_SLOTS:
@@ -71,6 +77,9 @@ private Q_SLOTS:
 private:
     SELECTION_FILTER_PANEL* m_selection_filter_panel;
     GENERAL_PROPERTY_PANEL* m_general_property_panel;
+    VIEWPORT_PROPERTY_PANEL* m_view_port_panel;
+
+
 
 private:
     // Schematic context

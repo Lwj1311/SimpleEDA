@@ -39,6 +39,8 @@
 #include "SARibbonApplicationButton.h"
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/general_property_panel.h"
+#include "dialogs/viewport_property_panel.h"
+#include <QGraphicsView>
 // #include "status_bar_manager.h"
 
 MainWindow::MainWindow(QWidget* parent)
@@ -59,7 +61,7 @@ void MainWindow::init_ui()
     setWindowTitle(tr("SimpleEDA"));
 
     create_ribbon_tabs();
-    
+
     // Get Canvas from schematic context
     CANVAS_SHOW* canvas = m_context->get_canvas();
     if (canvas) {
@@ -73,7 +75,15 @@ void MainWindow::init_ui()
     //过滤器窗口
     create_selection_filter_panel();
 
+    //视图属性窗口
+    create_viewport_panel();
+    
+    m_context->set_viewport_panel(m_view_port_panel);
+
     showMaximized();  // 最大化主窗口
+
+    //更新视图属性
+    // m_context->update_viewport_panel_message();
 }
 
 void MainWindow::create_ribbon_tabs()
@@ -340,6 +350,53 @@ void MainWindow::create_selection_filter_panel()
     filterDock->show();
 }
 
+void MainWindow::create_viewport_panel()
+{
+     // 1. 创建 DockWidget 容器
+    QDockWidget *dock = new QDockWidget(tr("视图属性"), this);
+    
+    // 2. 设置 ObjectName（用于恢复布局）
+    dock->setObjectName("ViewPortPanel");
+
+    // 3. 实例化自定义属性面板控件
+    // 假设 m_general_property_panel 已经在 MainWindow.h 中声明为成员变量
+    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(dock);
+
+    // 4. 将控件放入 Dock 中
+    dock->setWidget(m_view_port_panel);
+
+    // 5. 设置特性：可移动、可浮动、可关闭
+    dock->setFeatures(QDockWidget::DockWidgetMovable | 
+                            QDockWidget::DockWidgetFloatable | 
+                            QDockWidget::DockWidgetClosable);
+
+    // 6. 设置允许停靠的区域（通常属性栏固定在左右侧）
+    dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+
+    // 7. 将 Dock 添加到主窗口
+    // 如果已经有 RightDockWidgetArea 的插件，addDockWidget 会默认垂直排列它们
+    addDockWidget(Qt::LeftDockWidgetArea, dock);
+
+    // 8. 信号槽连接
+    // 假设属性面板修改了某个值，需要通知 Context 或刷新视图
+    // connect(m_general_property_panel, &GENERAL_PROPERTY_PANEL::property_changed, 
+    //     this, [this](){
+    //         // 更新场景或重新渲染
+    //         if(m_context) {
+    //             m_context->update_viewer(); 
+    //         }
+    //     });
+
+    // 9. (可选) 与 Selection Filter Panel 堆叠在一起（形成 Tab 标签页）
+    // 如果你希望它们共享空间而不是上下排布，可以解开下面这行的注释：
+    // tabifyDockWidget(findChild<QDockWidget*>("SelectionFilterDock"), propDock);
+
+    // 10. 显示面板
+    dock->show();
+
+    return;
+}
+
 void MainWindow::create_general_property_panel()
 {
     // 1. 创建 DockWidget 容器
@@ -385,4 +442,11 @@ void MainWindow::create_general_property_panel()
     propDock->show();
 
     return;
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    // 只要窗口大小变了，就自动更新面板，无论是因为最大化还是手动拖拽
+    m_context->update_viewport_panel_message();
 }

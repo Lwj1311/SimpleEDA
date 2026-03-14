@@ -16,7 +16,7 @@
 
 #include "view_item.h"
 
-#define NOMINMAX
+// #define NOMINMAX
 #include <objbase.h>
 
 namespace eda::graphics

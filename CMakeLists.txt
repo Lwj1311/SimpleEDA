@@ -53,7 +53,7 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Choose the type of build." FORCE)
 endif()
 
-
+add_definitions(-DNOMINMAX)
 
 # 编译SARibbon的示例程序
 option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)

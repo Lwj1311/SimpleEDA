@@ -108,24 +108,6 @@ void RENDERER::begin_frame(const MATRIX3D& view_matrix)
     glLoadIdentity();
 
     glOrtho(0, (GLint)m_screenSize.x(), 0, (GLint)m_screenSize.y(), -1.0f, 1.0f);
-    // Set up orthographic projection with proper aspect ratio
-    // if (m_screenSize.x() > 0 && m_screenSize.y() > 0)
-    // {
-    //     glOrtho(0, (GLint)m_screenSize.x(), (GLint)m_screenSize.y(), 0, -1.0f, 1.0f);
-    //     float aspect_ratio = static_cast<float>(m_screenSize.x()) / static_cast<float>(m_screenSize.y());
-    //     const float base_size = 5.0f;
-        
-    //     if (aspect_ratio > 1.0f) {
-    //         // glOrtho(-aspect_ratio * base_size, aspect_ratio * base_size, -base_size, base_size, -1.0f, 1.0f);
-    //     } else {
-    //         // glOrtho(-base_size, base_size, -base_size / aspect_ratio, base_size / aspect_ratio, -1.0f, 1.0f);
-    //     }
-    // }
-    // else
-    // {
-    //     // Default orthographic projection
-    //     glOrtho(-5.0f, 5.0f, -5.0f, 5.0f, -1.0f, 1.0f);
-    // }
 
     // Set up modelview matrix
     glMatrixMode(GL_MODELVIEW);
@@ -169,7 +151,7 @@ void RENDERER::render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& v
     std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> visible_items;
     scene->query_visible_items(viewport, visible_items);
 
-    LOG_INFO(QString("Number of visible items: %1").arg(visible_items.size()).toStdString());
+    // LOG_INFO(QString("Number of visible items: %1").arg(visible_items.size()).toStdString());
 
     // 2. 遍历并渲染
     for (auto& item : visible_items) {
@@ -177,7 +159,7 @@ void RENDERER::render_scene(eda::core::SCHEMATIC_SCENE* scene, const RECT_BOX& v
         item->draw(*this);
     }
     
-    LOG_INFO("Finished rendering scene");
+    // LOG_INFO("Finished rendering scene");
     
     // 恢复 OpenGL 状态
     glPopAttrib();

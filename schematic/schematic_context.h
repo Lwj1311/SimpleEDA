@@ -41,6 +41,7 @@ class VIEW_ITEM;
 class STATUS_BAR_MANAGER;
 class QPoint;
 class GENERAL_PROPERTY_PANEL;
+class VIEWPORT_PROPERTY_PANEL;
 
 class SCHEMATIC_CONTEXT
 {
@@ -102,6 +103,9 @@ public:
     // 更新坐标显示
     void update_coordinates(const POINT2D& pos);
 
+    // 更新视图管理器信息
+    void update_viewport_panel_message();
+
     //canvas update
     void update_canvas();
 
@@ -118,6 +122,8 @@ public:
     GENERAL_PROPERTY_PANEL* get_prop_panel() { return m_prop_panel;}
 
     void set_prop_panel(GENERAL_PROPERTY_PANEL* prop_panel) { m_prop_panel = prop_panel;}
+
+    void set_viewport_panel( VIEWPORT_PROPERTY_PANEL* panel) { m_view_port_panel = panel;}
 
 private:
     // Create and initialize canvas
@@ -147,6 +153,8 @@ private:
     SELECTION_MASK m_mask;
 
     GENERAL_PROPERTY_PANEL* m_prop_panel;
+
+    VIEWPORT_PROPERTY_PANEL* m_view_port_panel;
 };
 
 #endif // SCHEMATIC_CONTEXT_H

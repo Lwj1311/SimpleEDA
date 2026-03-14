@@ -57,6 +57,7 @@ set( ITEMS_SRC
 set( DLG_SRC
         ../dialogs/select_filter_panel.cpp
         ../dialogs/general_property_panel.cpp
+        ../dialogs/viewport_property_panel.cpp
 )
 
 add_executable(SimpleEDA

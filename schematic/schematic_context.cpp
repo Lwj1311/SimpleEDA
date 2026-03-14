@@ -30,6 +30,8 @@
 #endif
 
 #include <GL/gl.h>
+#include "../dialogs/viewport_property_panel.h"
+#include <viewport_state_data.h>
 
 SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
     : m_parent(parent)
@@ -114,6 +116,21 @@ void SCHEMATIC_CONTEXT::pan(const POINT2D& delta)
     }
 }
 
+void SCHEMATIC_CONTEXT::update_viewport_panel_message()
+{
+    if( m_view_port_panel )
+    {
+        VIEWPORT_STATE_DATA  view_port_state{};
+        view_port_state.canvasSize = POINT2D( m_canvas->width(), m_canvas->height());
+        view_port_state.scaleFactor = m_view_manager->get_scale();
+        view_port_state.translateVec = m_view_manager->get_offset();
+        view_port_state.viewMatrix = m_view_manager->get_view_matrix();
+        view_port_state.viewPort =  get_current_viewport_world();
+        view_port_state.centerPoint = view_port_state.viewPort.center();
+        m_view_port_panel->setData(view_port_state);
+    }
+}
+
 void SCHEMATIC_CONTEXT::update_canvas()
 {
     if( m_canvas )
@@ -184,20 +201,10 @@ RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
     // 1. 获取屏幕的两个对角点 (屏幕空间坐标)
     POINT2D screen_min(0, 0);
     POINT2D screen_max(m_canvas->width(), m_canvas->height());
-    LOG_INFO(QString("Screen min: (%1, %2), Screen max: (%3, %4)")
-             .arg(screen_min.x()).arg(screen_min.y())
-             .arg(screen_max.x()).arg(screen_max.y()).toStdString());
 
     // 2. 转换为世界坐标
     POINT2D world_min = m_view_manager->screen_to_world(screen_min);
     POINT2D world_max = m_view_manager->screen_to_world(screen_max);
-    LOG_INFO(QString("world_min min: (%1, %2), world_max max: (%3, %4)")
-                 .arg(world_min.x())
-                 .arg(world_min.y())
-                 .arg(world_max.x())
-                 .arg(world_max.y())
-                 .toStdString());
-    LOG_INFO(m_view_manager->get_view_matrix());
 
     // // 3. 将世界坐标转换为内部单位
     // // 注意：这里假设世界坐标的单位是毫米
@@ -207,8 +214,6 @@ RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
 
 
     // 4. 构造 RECT_BOX
-    // 注意：如果坐标系有翻转（如 Y 轴向上），internal_min 的 y 可能会大于 internal_max 的 y
-    // Eigen::AlignedBox 会自动处理 min/max 的顺序
     RECT_BOX viewport;
     viewport.extend(internal_min);
     viewport.extend(internal_max);
@@ -236,9 +241,11 @@ POINT2D SCHEMATIC_CONTEXT::get_offset() const
 // Set view parameters to canvas
 void SCHEMATIC_CONTEXT::set_view_parameters_to_canvas()
 {
-    if (m_canvas && m_view_manager) {
+    if (m_canvas && m_view_manager) 
+    {
         m_canvas->set_view_parameters(m_view_manager->get_scale(), m_view_manager->get_offset());
     }
+    update_viewport_panel_message();
 }
 
 // Render all elements

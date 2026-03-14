@@ -26,7 +26,8 @@ void GENERAL_PROPERTY_PANEL::setupUi()
 
     // 3. 优化视觉与交互配置
     m_treeWidget->header()->setStretchLastSection(true);
-    m_treeWidget->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_treeWidget->setColumnWidth(0, 100);
+    m_treeWidget->header()->setSectionResizeMode(0, QHeaderView::Interactive);
 
     // 允许属性面板显示虚线连接符，增强层级感
     m_treeWidget->setRootIsDecorated(true);

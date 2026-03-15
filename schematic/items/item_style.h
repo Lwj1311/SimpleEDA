@@ -68,6 +68,35 @@ struct POINT_SHAPE_DATA {
     POINT_SHAPE shape = POINT_SHAPE::Circle; // 点样式
 };
 
+
+
+/**
+ * @brief 填充模式枚举
+ */
+enum class FILL_STYLE {
+    None,       // 无填充（透明）
+    Solid,      // 实心填充
+    Pattern     // 图案填充（如网格、斜纹，可选扩展）
+};
+
+/**
+ * @brief 矩形样式结构体
+ */
+struct RECT_STYLE_DATA {
+    // 边框属性
+    COLOR4D strokeColor = {0.0, 0.0, 0.0, 1.0}; // 边框颜色
+    REAL strokeWidth = 1.0;                     // 边框宽度
+    LINE_STYLE lineStyle = LINE_STYLE::Solid;   // 边框线型（实线/虚线）
+
+    // 填充属性
+    FILL_STYLE fillStyle = FILL_STYLE::None;    // 填充模式
+    COLOR4D fillColor = {0.8, 0.8, 0.8, 0.5};   // 填充颜色（带透明度）
+    // 矩形特有属性
+    REAL cornerRadius = 0.0;                    // 圆角半径（0 为直角）
+};
+
+
+
 } // namespace eda::graphics
 
 #endif // ITEM_STYLE_H

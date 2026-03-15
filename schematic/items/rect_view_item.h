@@ -2,6 +2,7 @@
 #define RECT_VIEW_ITEM_H
 
 #include "view_item.h"
+#include "item_style.h"
 
 namespace eda::graphics {
 
@@ -33,6 +34,8 @@ public:
 
 protected:
     VECTOR2D m_size = VECTOR2D::Zero(); // 矩形的宽高
+
+    // RECT_STYLE_DATA    m_style_data;
 };
 
 } // namespace eda::graphics

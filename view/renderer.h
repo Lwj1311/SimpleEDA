@@ -37,10 +37,17 @@ public:
     // Drawing functions
     void draw_line(const POINT2D& start, const POINT2D& end, const QColor& color, float width);
     void draw_line(const POINT2D& start, const POINT2D& end, const eda::graphics::LINE_STYLE_DATA& style);
+    
     void draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill);
+    void draw_rectangle( const POINT2D& min, const POINT2D& max, const eda::graphics::RECT_STYLE_DATA& style);
+    void draw_rounded_path(double x1, double y1, double x2, double y2, double r, bool fill);
+    
     void draw_circle(const POINT2D& center, float radius, const QColor& color, bool fill);
+    
     void draw_arc(const POINT2D& center, float radius, float start_angle, float end_angle, const QColor& color, bool fill);
+    
     void draw_spline(const std::vector<POINT2D>& points, const QColor& color, float width);
+    
     void draw_point(const POINT2D& pos, double size, uint32_t color);
     void draw_point(const POINT2D& pos, const eda::graphics::POINT_SHAPE_DATA& style);
 

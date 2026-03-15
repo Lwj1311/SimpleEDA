@@ -268,6 +268,85 @@ void RENDERER::draw_line(const POINT2D& start, const POINT2D& end, const eda::gr
     // LOG_INFO("Finished drawing line with style in RENDERER");
 }
 
+void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const eda::graphics::RECT_STYLE_DATA& style)
+{
+    if (!is_initialized()) return;
+
+    // 1. 坐标单位转换
+    double x1 = Units::internal_to_mm(min.x());
+    double y1 = Units::internal_to_mm(min.y());
+    double x2 = Units::internal_to_mm(max.x());
+    double y2 = Units::internal_to_mm(max.y());
+
+    // 确保 x1 < x2, y1 < y2
+    if (x1 > x2) std::swap(x1, x2);
+    if (y1 > y2) std::swap(y1, y2);
+
+    // 2. 绘制填充层 (Fill)
+    if (style.fillStyle == eda::graphics::FILL_STYLE::Solid)
+    {
+        glColor4dv(style.fillColor.data()); // 假设 COLOR4D 是 Eigen 类型或有 data() 方法
+        
+        if (style.cornerRadius > 0.001) {
+            draw_rounded_path(x1, y1, x2, y2, style.cornerRadius, true);
+        } else {
+            glBegin(GL_QUADS);
+                glVertex2d(x1, y1);
+                glVertex2d(x2, y1);
+                glVertex2d(x2, y2);
+                glVertex2d(x1, y2);
+            glEnd();
+        }
+    }
+
+    // 3. 绘制边框层 (Stroke)
+    if (style.strokeWidth > 0 && style.strokeColor(3) > 0)
+    {
+        glLineWidth((float)style.strokeWidth);
+        glColor4dv(style.strokeColor.data());
+        
+        // 如果有虚线需求，需在此开启 glLineStipple
+        
+        if (style.cornerRadius > 0.001) {
+            draw_rounded_path(x1, y1, x2, y2, style.cornerRadius, false);
+        } else {
+            glBegin(GL_LINE_LOOP);
+                glVertex2d(x1, y1);
+                glVertex2d(x2, y1);
+                glVertex2d(x2, y2);
+                glVertex2d(x1, y2);
+            glEnd();
+        }
+        
+        glLineWidth(1.0f); // 恢复默认线宽
+    }
+}
+
+/**
+ * 绘制圆角矩形路径
+ * @param fill 为 true 时使用 GL_POLYGON，为 false 时使用 GL_LINE_LOOP
+ */
+void RENDERER::draw_rounded_path(double x1, double y1, double x2, double y2, double r, bool fill)
+{
+    const int segments = 16; // 每个角的细分数
+    glBegin(fill ? GL_POLYGON : GL_LINE_LOOP);
+    
+    auto draw_arc = [&](double cx, double cy, double start_angle) {
+        for (int i = 0; i <= segments; ++i) {
+            double angle = start_angle + (i * M_PI / 2.0 / segments);
+            glVertex2d(cx + r * cos(angle), cy + r * sin(angle));
+        }
+    };
+
+    // 右上角, 左上角, 左下角, 右下角 (逆时针顺序)
+    draw_arc(x2 - r, y2 - r, 0);          // 0° to 90°
+    draw_arc(x1 + r, y2 - r, M_PI/2.0);   // 90° to 180°
+    draw_arc(x1 + r, y1 + r, M_PI);       // 180° to 270°
+    draw_arc(x2 - r, y1 + r, 3.0*M_PI/2.0); // 270° to 360°
+    
+    glEnd();
+}
+
 void RENDERER::draw_rectangle(const POINT2D& min, const POINT2D& max, const QColor& color, bool fill)
 {
     if (!is_initialized()) {

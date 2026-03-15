@@ -82,12 +82,8 @@ namespace eda::graphics
             // Create a style from VIEW_ITEM properties
             eda::graphics::LINE_STYLE_DATA style;
             // Convert stroke color from uint32_t to COLOR4D
-            uint32_t stroke_color = m_strokeColor;
-            style.color = COLOR4D(
-                ((stroke_color >> 16) & 0xFF) / 255.0,
-                ((stroke_color >> 8) & 0xFF) / 255.0,
-                (stroke_color & 0xFF) / 255.0,
-                ((stroke_color >> 24) & 0xFF) / 255.0);
+            // uint32_t stroke_color = m_strokeColor;
+            style.color = uint32ToColor4D(m_strokeColor);
             style.width = m_lineWidth;
             style.style = m_style;
             style.cap = eda::graphics::LINE_CAP::Round;

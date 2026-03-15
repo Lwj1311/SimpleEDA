@@ -124,26 +124,38 @@ public:
     REAL getLineWidth() const { return m_lineWidth; }
     void setLineWidth(REAL width) { m_lineWidth = width; }
 
-    // ===== 颜色转换辅助方法 =====
-    COLOR4D strokeColorToColor4D() const {
-        uint32_t color = m_strokeColor;
+    // // ===== 颜色转换辅助方法 =====
+    // COLOR4D strokeColorToColor4D() const {
+    //     uint32_t color = m_strokeColor;
+    //     return COLOR4D(
+    //         ((color >> 16) & 0xFF) / 255.0,  // Red
+    //         ((color >> 8) & 0xFF) / 255.0,   // Green
+    //         (color & 0xFF) / 255.0,          // Blue
+    //         ((color >> 24) & 0xFF) / 255.0   // Alpha
+    //     );
+    // }
+
+    // COLOR4D fillColorToColor4D() const {
+    //     uint32_t color = m_fillColor;
+    //     return COLOR4D(
+    //         ((color >> 16) & 0xFF) / 255.0,  // Red
+    //         ((color >> 8) & 0xFF) / 255.0,   // Green
+    //         (color & 0xFF) / 255.0,          // Blue
+    //         ((color >> 24) & 0xFF) / 255.0   // Alpha
+    //     );
+    // }
+
+        // 假设 uint32_t 格式为 0xAARRGGBB
+    COLOR4D uint32ToColor4D(const uint32_t color) const
+    {
         return COLOR4D(
-            ((color >> 16) & 0xFF) / 255.0,  // Red
-            ((color >> 8) & 0xFF) / 255.0,   // Green
-            (color & 0xFF) / 255.0,          // Blue
-            ((color >> 24) & 0xFF) / 255.0   // Alpha
+            ((color >> 16) & 0xFF) / 255.0,  // R
+            ((color >> 8)  & 0xFF) / 255.0,  // G
+            (color & 0xFF)         / 255.0,  // B
+            ((color >> 24) & 0xFF) / 255.0   // A
         );
     }
 
-    COLOR4D fillColorToColor4D() const {
-        uint32_t color = m_fillColor;
-        return COLOR4D(
-            ((color >> 16) & 0xFF) / 255.0,  // Red
-            ((color >> 8) & 0xFF) / 255.0,   // Green
-            (color & 0xFF) / 255.0,          // Blue
-            ((color >> 24) & 0xFF) / 255.0   // Alpha
-        );
-    }
 
     // ===== 虚函数接口 =====
     virtual void draw(RENDERER& renderer) const = 0;

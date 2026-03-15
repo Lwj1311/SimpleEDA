@@ -161,15 +161,55 @@ QWidget *GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY &entry)
                                .arg(color.name())
                                .arg(color.lightness() < 128 ? "white" : "black"));
 
+        // connect(btn, &QPushButton::clicked, [entry, btn]()
+        //         {
+        //         QColor c = QColorDialog::getColor(QColor::fromRgba(entry.value.toUInt()));
+        //         if (c.isValid()) {
+        //             entry.setter(QVariant(c.rgba()));
+        //             // 更新按钮自身颜色
+        //             btn->setStyleSheet(QString("background-color: %1;").arg(c.name()));
+        //             btn->setText(c.name());
+        //         } });
+
         connect(btn, &QPushButton::clicked, [entry, btn]()
-                {
-                QColor c = QColorDialog::getColor(QColor::fromRgba(entry.value.toUInt()));
-                if (c.isValid()) {
-                    entry.setter(QVariant(c.rgba()));
-                    // 更新按钮自身颜色
-                    btn->setStyleSheet(QString("background-color: %1;").arg(c.name()));
-                    btn->setText(c.name());
-                } });
+        {
+            // 1. 获取初始颜色
+            QColor initialColor = QColor::fromRgba(entry.value.toUInt());
+
+            // 2. 关键：添加 QColorDialog::ShowAlphaChannel 标志位
+            // 如果你希望在 Windows 上也能看到一致的透明度滑块，建议同时添加 DontUseNativeDialog
+            QColor c = QColorDialog::getColor(
+                initialColor, 
+                nullptr, 
+                "选择颜色", 
+                QColorDialog::ShowAlphaChannel | QColorDialog::DontUseNativeDialog
+            );
+
+            if (c.isValid()) {
+    uint rgba = c.rgba();
+    entry.setter(QVariant(rgba));
+
+    // 将 0-255 转换为 0.0-1.0
+    double alphaPercent = c.alpha() / 255.0;
+    
+    // 使用 rgba(r, g, b, a) 格式，a 为 0~1 之间的浮点数
+    QString rgbaStr = QString("rgba(%1, %2, %3, %4)")
+                          .arg(c.red())
+                          .arg(c.green())
+                          .arg(c.blue())
+                          .arg(alphaPercent);
+    
+    // 关键点：设置 background-color 的同时，建议加上 outline 或明确 border 
+    // 确保 alpha 能够穿透到背景
+    btn->setStyleSheet(QString("QPushButton { background-color: %1; color: %2; border: 1px solid gray; }")
+                           .arg(rgbaStr)
+                           .arg(c.lightness() < 128 ? "white" : "black"));
+    
+    // 显示 8 位 Hex: #AARRGGBB
+    btn->setText(QString("#%1").arg(rgba, 8, 16, QChar('0')).toUpper());
+}
+        });
+
         return btn;
     }
 
@@ -184,29 +224,29 @@ QWidget *GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY &entry)
 
     case PROP_TYPE::LIST:
     {
-    QComboBox *combo = new QComboBox();
-    
-    // 假设 entry.userData 存储了 QStringList 类型的选项列表
-    // 或者通过其他方式获取选项，这里演示从 QVariantList 获取
-    if (entry.extraData.has_value()) 
-    {
-        QStringList options = entry.extraData->toStringList();
-        combo->addItems(options);
-    }
+        QComboBox *combo = new QComboBox();
 
-    // 设置当前选中项
-    QString currentText = entry.value.toString();
-    combo->setCurrentText(currentText);
+        // 假设 entry.userData 存储了 QStringList 类型的选项列表
+        // 或者通过其他方式获取选项，这里演示从 QVariantList 获取
+        if (entry.extraData.has_value())
+        {
+            QStringList options = entry.extraData->toStringList();
+            combo->addItems(options);
+        }
 
-    // 绑定信号
-    QObject::connect(combo, &QComboBox::currentTextChanged, [entry](const QString &text) {
+        // 设置当前选中项
+        QString currentText = entry.value.toString();
+        combo->setCurrentText(currentText);
+
+        // 绑定信号
+        QObject::connect(combo, &QComboBox::currentTextChanged, [entry](const QString &text)
+                         {
         if (entry.setter) {
             entry.setter(QVariant(text));
-        }
-    });
+        } });
 
-    return combo;
-}
+        return combo;
+    }
     default:
         return new QLabel(entry.value.toString());
     }

@@ -108,13 +108,13 @@ std::vector<PROPERTY_ENTRY> RECT_VIEW_ITEM::getProperties() {
     auto props = VIEW_ITEM::getProperties(); 
 
     // 2. 矩形几何尺寸 (Width, Height)
-    props.push_back({"矩形几何", "宽度", m_size.x(), PROP_TYPE::NUMBER, [this](QVariant v){
-        m_size.x() = v.toDouble();
+    props.push_back({"矩形几何", "宽度", Units::internal_to_mm(m_size.x()) , PROP_TYPE::NUMBER, [this](QVariant v){
+        m_size.x() = Units::mm_to_internal(v.toDouble()) ;
         // updateBoundingBox(); // 尺寸变化需更新包围盒
     }});
 
-    props.push_back({"矩形几何", "高度", m_size.y(), PROP_TYPE::NUMBER, [this](QVariant v){
-        m_size.y() = v.toDouble();
+    props.push_back({"矩形几何", "高度", Units::internal_to_mm(m_size.y()), PROP_TYPE::NUMBER, [this](QVariant v){
+        m_size.y() =Units::mm_to_internal(v.toDouble()) ;
         // updateBoundingBox();
     }});
 

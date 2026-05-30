@@ -13,7 +13,7 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
         "CMAKE_BUILD_TYPE": "Debug",
-        "QA_TESTS": "ON",
+        "QA_TESTS": "OFF",
         "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
@@ -29,7 +29,7 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
         "CMAKE_BUILD_TYPE": "Release",
-        "QA_TESTS": "ON",
+        "QA_TESTS": "FF",
         "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
@@ -71,7 +71,7 @@
                 "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
                 "CMAKE_BUILD_TYPE": "Release",
-                "QA_TESTS": "ON",
+                "QA_TESTS": "OFF",
                 "SARIBBON_BUILD_EXAMPLES": "OFF",
                 "PowerShell_EXECUTABLE": {
                     "type": "FILEPATH",

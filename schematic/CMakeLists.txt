@@ -17,6 +17,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 
+
 set( VIEW_MANAGER_SRC
         ../view/canvas.cpp
         ../view/schematic_grid.cpp
@@ -24,6 +25,10 @@ set( VIEW_MANAGER_SRC
         ../view/renderer.cpp
         ../view/schematic_scene.cpp
         schematic_context.cpp
+        status_bar_manager.cpp
+
+        ../view/selection_manager.cpp
+        # ../view/canvas_coroutine_manager.cpp
 
 )
 
@@ -31,8 +36,12 @@ set( QRC_SRC
     ../resource/resource.qrc
 )
 
-set( ACTIONS_SRC
-        draw_actions.cpp
+set( TOOL_MANAGER_SRC
+        tool_manager.cpp
+        interactions/line_draw_action.cpp
+        interactions/point_draw_action.cpp
+        interactions/rect_draw_action.cpp
+        interactions/select_action.cpp     
 )
 
 set( ITEMS_SRC
@@ -42,15 +51,23 @@ set( ITEMS_SRC
         items/pin_view_item.cpp
         items/text_view_item.cpp
         items/arc_view_item.cpp
+        items/point_view_item.cpp
         items/view_item.cpp
+        items/rect_view_item.cpp
 )
 
+set( DLG_SRC
+        ../dialogs/select_filter_panel.cpp
+        ../dialogs/general_property_panel.cpp
+        ../dialogs/viewport_property_panel.cpp
+)
 
 add_executable(SimpleEDA
                     ${VIEW_MANAGER_SRC}
                     ${QRC_SRC}
-                    ${ACTIONS_SRC}
+                    ${TOOL_MANAGER_SRC}
                     ${ITEMS_SRC}
+                    ${DLG_SRC}
                     mainwindow.h
                     mainwindow.cpp
                     main.cpp
@@ -79,6 +96,7 @@ target_link_libraries(SimpleEDA PUBLIC
                                        nlohmann_json::nlohmann_json  # link nlohmann_json 这里不能删除，因为删除以后，会导致找不到json头文件
                                        #只有链接了，CMake 才会把 -I[vcpkg_path]/include 传给 cl.exe
                                        spdlog::spdlog
+                                       SimpleEDA_headers
                                        )
                                            
 message(STATUS "CMAKE_DEBUG_POSTFIX : ${CMAKE_DEBUG_POSTFIX}")
@@ -96,9 +114,9 @@ else()
 endif()
 
 set_target_properties(SimpleEDA PROPERTIES
-    AUTOMOC ON
-    AUTORCC ON
-    AUTOUIC ON
+    # AUTOMOC ON
+    # AUTORCC ON
+    # AUTOUIC ON
     CXX_EXTENSIONS OFF
     DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
     EXPORT_NAME UseNativeFrameExample

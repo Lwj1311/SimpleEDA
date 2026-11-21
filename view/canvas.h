@@ -18,10 +18,18 @@
 
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
-#include "../include/core/core_basic_types.h"
+#include <core/core_basic_types.h>
+
 
 class SCHEMATIC_GRID;
 class SCHEMATIC_CONTEXT;
+
+// namespace eda {
+// namespace graphics {
+//     class CANVAS_COROUTINE_MANAGER;
+// }}
+
+// using namespace eda::graphics;
 
 class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions
 {
@@ -52,6 +60,15 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    
+    // Keyboard event handler
+    void keyPressEvent(QKeyEvent *event) override;
+
+    
+
+// //协程
+// private:
+//     eda::graphics::CANVAS_COROUTINE_MANAGER*  m_coroutine_manager;
 
 private:
     // View properties
@@ -61,12 +78,15 @@ private:
     // Mouse interaction
     bool m_is_panning;
     QPoint m_last_mouse_pos;
+    bool m_is_dragging; // Whether we're dragging selected items
 
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
 
     // Grid
     SCHEMATIC_GRID* m_grid;
+
+    double  mouse_move_sensitivity = 0.5; // Adjust this value to control panning speed
 };
 
 #endif // CANVAS_H

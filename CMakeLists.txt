@@ -19,6 +19,24 @@ cmake_minimum_required(VERSION 3.16)
 
 project(SimpleEDA LANGUAGES CXX)
 
+
+#强制指定，不然总是会报错
+set(QT_EXECUTABLE_PATH "D:/Qt/6.10.2/msvc2022_64/bin")
+
+set(QT_UIC_EXECUTABLE "${QT_EXECUTABLE_PATH}/uic.exe")
+set(QT_RCC_EXECUTABLE "${QT_EXECUTABLE_PATH}/rcc.exe")
+set(QT_MOC_EXECUTABLE "${QT_EXECUTABLE_PATH}/moc.exe")
+
+# 告诉 CMake 不要自己去探测这些工具的可执行性，直接信任我给的路径
+set(CMAKE_AUTOUIC_EXECUTABLE ${QT_UIC_EXECUTABLE})
+set(CMAKE_AUTOMOC_EXECUTABLE ${QT_MOC_EXECUTABLE})
+set(CMAKE_AUTORCC_EXECUTABLE ${QT_RCC_EXECUTABLE})
+
+# 然后再执行你的自动化设置
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
 set(PROJECT_VERSION_MAJOR 1)
 set(PROJECT_VERSION_MINOR 0)
 set(PROJECT_VERSION_PATCH 0)
@@ -34,6 +52,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Choose the type of build." FORCE)
 endif()
+
+add_definitions(-DNOMINMAX)
 
 # 编译SARibbon的示例程序
 option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
@@ -52,6 +72,11 @@ set( SIMPLE_EDA_MIN_QT_VERSION 5.8 )
 find_package(QT NAMES Qt6 Qt5  COMPONENTS Core  REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} ${SIMPLE_EDA_MIN_QT_VERSION} COMPONENTS Core Gui Widgets OpenGLWidgets REQUIRED)
 message(STATUS "current Qt version is Qt${QT_VERSION_MAJOR}.${QT_VERSION_MINOR}.${QT_VERSION_PATCH}")
+
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
 
 # 查找OpenGL库
 find_package(OpenGL REQUIRED)
@@ -150,10 +175,15 @@ set_target_properties(SARibbonBarLib PROPERTIES
     INTERFACE_SARIBBON_DLL "$<TARGET_FILE:SARibbonBarLib>"
 )
 
+find_package(Eigen3 REQUIRED CONFIG)
 # Create an INTERFACE target for project headers so subtargets can opt-in
 # to the public include directory instead of using a global include_directories().
 add_library(SimpleEDA_headers INTERFACE)
 target_include_directories(SimpleEDA_headers INTERFACE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(SimpleEDA_headers INTERFACE 
+    Eigen3::Eigen  # Eigen3 的命名空间目标（find_package 后自动生成）
+)
+
 # Optional alias so subprojects can use the canonical namespaced form
 add_library(SimpleEDA::headers ALIAS SimpleEDA_headers)
 

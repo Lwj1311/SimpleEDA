@@ -18,9 +18,10 @@
 #define CORE_BASIC_TYPES_H
 
 // 仅引入Eigen核心必要头文件
-#include <eigen3/Eigen/Core>
-#include <eigen3/Eigen/Geometry>
-
+// #include <eigen3/Eigen/Core>
+// #include <eigen3/Eigen/Geometry>
+#include <Eigen/Core>
+#include <Eigen/Geometry>
 
 // ========== 圆周率常量定义 ==========
 #ifndef PI

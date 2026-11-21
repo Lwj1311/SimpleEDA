@@ -19,14 +19,14 @@
 
 #include "SARibbonBar.h"
 #include "SARibbonMainWindow.h"
+#include "core/core_basic_types.h"
 
 class SCHEMATIC_CONTEXT;
-class DRAW_ACTIONS;
-// class QAction;
-namespace eda::graphics {
-class LINE_VIEW_ITEM;
-}
-using eda::graphics::LINE_VIEW_ITEM;
+class TOOL_MANAGER;
+class SELECTION_FILTER_PANEL;
+class SELECTION_MASK;
+class GENERAL_PROPERTY_PANEL;
+class VIEWPORT_PROPERTY_PANEL;
 
 class MainWindow : public SARibbonMainWindow
 {
@@ -43,7 +43,20 @@ private:
     void create_view_panel(SARibbonCategory* category);
     void create_draw_panel(SARibbonCategory* category);
     void create_ribbon_applicationButton();
+    //创建SELECTION_FILTER_PANEL
+    void create_selection_filter_panel();
+    //创建属性panel
+    void create_general_property_panel();
+
+    void create_viewport_panel();
+
+public:
+    // Status bar public methods
+    // void update_coordinates(const POINT2D& pos);
     
+    // void onSelectionFilterChanged(const SELECTION_MASK &mask);
+
+    void resizeEvent(QResizeEvent *event) override;
     
 
 private Q_SLOTS:
@@ -60,20 +73,17 @@ private Q_SLOTS:
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
-    
-    // Slots for Draw panel actions
-    void on_action_draw_line_triggered();
-    void on_action_draw_circle_triggered();
-    void on_action_draw_arc_triggered();
-    void on_action_draw_polyline_triggered();
-    void on_action_draw_spline_triggered();
+
+private:
+    SELECTION_FILTER_PANEL* m_selection_filter_panel;
+    GENERAL_PROPERTY_PANEL* m_general_property_panel;
+    VIEWPORT_PROPERTY_PANEL* m_view_port_panel;
+
+
 
 private:
     // Schematic context
     SCHEMATIC_CONTEXT* m_context;
-
-    // Test line item
-    LINE_VIEW_ITEM* m_test_line_item;
 
 };
 

@@ -18,20 +18,29 @@
 #include "view/view_manager.h"
 #include "view/renderer.h"
 #include "view/schematic_scene.h"
+#include "view/selection_manager.h"
 #include "view/units.h"
-
+#include "log/log_manager.h"
+#include "status_bar_manager.h"
+#include "./items/view_item.h"
+#include <QPoint>
 // Include OpenGL headers for rendering
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 #include <GL/gl.h>
+#include "../dialogs/viewport_property_panel.h"
+#include <viewport_state_data.h>
 
 SCHEMATIC_CONTEXT::SCHEMATIC_CONTEXT(QWidget* parent)
-    : m_canvas(nullptr)
+    : m_parent(parent)
+    , m_canvas(nullptr)
     , m_view_manager(new eda::graphics::VIEW_MANAGER())
     , m_renderer(new RENDERER())
     , m_scene(new eda::core::SCHEMATIC_SCENE())
+    , m_selection_manager(new SELECTION_MANAGER())
+    , m_status_bar_manager( new STATUS_BAR_MANAGER(parent))
 {
     if (parent) {
         create_canvas(parent);
@@ -43,6 +52,7 @@ SCHEMATIC_CONTEXT::~SCHEMATIC_CONTEXT()
     delete m_view_manager;
     delete m_renderer;
     delete m_scene;
+    delete m_selection_manager;
     // Don't delete m_canvas here because it's parented to the main window
 }
 
@@ -55,20 +65,17 @@ void SCHEMATIC_CONTEXT::create_canvas(QWidget* parent)
     // Initialize canvas with this context
     m_canvas = canvas;
     canvas->set_schematic_context(this);
+    
+    // Set canvas and context for selection manager
+    // m_selection_manager->set_canvas(canvas);
+    m_selection_manager->set_context(this);
 }
 
-void SCHEMATIC_CONTEXT::initialize(CANVAS_SHOW* canvas)
-{
-    m_canvas = canvas;
-    if (canvas) {
-        canvas->set_schematic_context(this);
-    }
-}
 
-void SCHEMATIC_CONTEXT::zoom_in()
+void SCHEMATIC_CONTEXT::zoom_in(const POINT2D& screen_pos)
 {
     if (m_view_manager) {
-        m_view_manager->zoom_in();
+        m_view_manager->zoom_in(screen_pos);
     }
     
     if (m_canvas) {
@@ -76,10 +83,10 @@ void SCHEMATIC_CONTEXT::zoom_in()
     }
 }
 
-void SCHEMATIC_CONTEXT::zoom_out()
+void SCHEMATIC_CONTEXT::zoom_out(const POINT2D& screen_pos)
 {
     if (m_view_manager) {
-        m_view_manager->zoom_out();
+        m_view_manager->zoom_out(screen_pos);
     }
     
     if (m_canvas) {
@@ -109,30 +116,37 @@ void SCHEMATIC_CONTEXT::pan(const POINT2D& delta)
     }
 }
 
-void SCHEMATIC_CONTEXT::update_view(double scale, const POINT2D& offset)
+void SCHEMATIC_CONTEXT::update_viewport_panel_message()
 {
-    if (m_view_manager) {
-        m_view_manager->set_scale(scale);
-        m_view_manager->set_offset(offset);
+    if( m_view_port_panel )
+    {
+        VIEWPORT_STATE_DATA  view_port_state{};
+        view_port_state.canvasSize = POINT2D( m_canvas->width(), m_canvas->height());
+        view_port_state.scaleFactor = m_view_manager->get_scale();
+        view_port_state.translateVec = m_view_manager->get_offset();
+        view_port_state.viewMatrix = m_view_manager->get_view_matrix();
+        view_port_state.viewPort =  get_current_viewport_world();
+        view_port_state.centerPoint = view_port_state.viewPort.center();
+        m_view_port_panel->setData(view_port_state);
     }
-    
-    if (m_canvas) {
+}
+
+void SCHEMATIC_CONTEXT::update_canvas()
+{
+    if( m_canvas )
+    {
         m_canvas->update();
     }
 }
 
-// 当 UI 触发缩放动作时（例如点击了按钮）
-void SCHEMATIC_CONTEXT::perform_zoom_in()
+
+void SCHEMATIC_CONTEXT::insert_items_to_scene(std::shared_ptr<eda::graphics::VIEW_ITEM> item)
 {
-    if (m_view_manager) {
-        m_view_manager->zoom_in();
-    }
-    
-    if (m_canvas) {
-        m_canvas->update(); // 在这里统一触发刷新
+    if( m_scene)
+    {
+        m_scene->insert_item(item);
     }
 }
-
 // 当 Canvas 发生鼠标拖拽时，通知 Manager 计算，然后刷新
 void SCHEMATIC_CONTEXT::on_canvas_panned(const POINT2D& delta)
 {
@@ -148,6 +162,11 @@ void SCHEMATIC_CONTEXT::on_canvas_panned(const POINT2D& delta)
 CANVAS_SHOW* SCHEMATIC_CONTEXT::get_canvas() const
 {
     return m_canvas;
+}
+
+int SCHEMATIC_CONTEXT::get_canvas_height()
+{
+    return m_canvas->height();
 }
 
 VIEW_MANAGER* SCHEMATIC_CONTEXT::get_view_manager() const
@@ -166,6 +185,12 @@ SCHEMATIC_SCENE* SCHEMATIC_CONTEXT::get_scene() const
     return m_scene;
 }
 
+// Get selection manager
+SELECTION_MANAGER* SCHEMATIC_CONTEXT::get_selection_manager() const
+{
+    return m_selection_manager;
+}
+
 // Get current viewport in world coordinates
 RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
 {
@@ -181,14 +206,14 @@ RECT_BOX SCHEMATIC_CONTEXT::get_current_viewport_world() const
     POINT2D world_min = m_view_manager->screen_to_world(screen_min);
     POINT2D world_max = m_view_manager->screen_to_world(screen_max);
 
-    // 3. 将世界坐标转换为内部单位
-    // 注意：这里假设世界坐标的单位是毫米
+    // // 3. 将世界坐标转换为内部单位
+    // // 注意：这里假设世界坐标的单位是毫米
     POINT2D internal_min(Units::mm_to_internal(world_min.x()), Units::mm_to_internal(world_min.y()));
     POINT2D internal_max(Units::mm_to_internal(world_max.x()), Units::mm_to_internal(world_max.y()));
 
+
+
     // 4. 构造 RECT_BOX
-    // 注意：如果坐标系有翻转（如 Y 轴向上），internal_min 的 y 可能会大于 internal_max 的 y
-    // Eigen::AlignedBox 会自动处理 min/max 的顺序
     RECT_BOX viewport;
     viewport.extend(internal_min);
     viewport.extend(internal_max);
@@ -216,9 +241,11 @@ POINT2D SCHEMATIC_CONTEXT::get_offset() const
 // Set view parameters to canvas
 void SCHEMATIC_CONTEXT::set_view_parameters_to_canvas()
 {
-    if (m_canvas && m_view_manager) {
+    if (m_canvas && m_view_manager) 
+    {
         m_canvas->set_view_parameters(m_view_manager->get_scale(), m_view_manager->get_offset());
     }
+    update_viewport_panel_message();
 }
 
 // Render all elements
@@ -244,10 +271,50 @@ void SCHEMATIC_CONTEXT::render_all()
     // 获取当前视口（世界坐标）
     RECT_BOX viewport = get_current_viewport_world();
     m_renderer->render_scene(m_scene, viewport);
-    
-    // 如果你有其他图层，也可以在这里调用
-    // m_renderer->draw_components();
-    
-    // 4. 如果是 Qt 环境，可能需要触发 Canvas 的更新
-    // m_canvas->update();
+}
+
+// Coordinate conversion: screen to world
+POINT2D SCHEMATIC_CONTEXT::screen_to_world(const POINT2D& screen_pos) const
+{
+    if (m_view_manager) {
+        return m_view_manager->screen_to_world(screen_pos);
+    }
+    return screen_pos;
+}
+
+POINT2D SCHEMATIC_CONTEXT::get_internal_pos_from_screen_pos(const QPoint& screen_pos, bool y_reversed)
+{
+    POINT2D world_pos;
+    if( y_reversed == false)
+    {
+        world_pos = screen_to_world(POINT2D(screen_pos.x(), screen_pos.y()));
+    }else
+    {
+        POINT2D screen_pos_revesed(screen_pos.x(), get_canvas_height() - screen_pos.y());
+        world_pos = screen_to_world(screen_pos_revesed);
+    }
+    return POINT2D(Units::mm_to_internal(world_pos.x()), Units::mm_to_internal(world_pos.y()));
+}
+
+// Get parent widget
+QWidget* SCHEMATIC_CONTEXT::parent() const
+{
+    return m_parent;
+}
+
+void SCHEMATIC_CONTEXT::update_status_message(const QString& message)
+{
+    if( m_status_bar_manager)
+    {
+        m_status_bar_manager->update_status_message(message);
+    }
+}
+
+
+void SCHEMATIC_CONTEXT::update_coordinates(const POINT2D& pos)
+{
+    if( m_status_bar_manager)
+    {
+        m_status_bar_manager->update_coordinates(pos);
+    }
 }

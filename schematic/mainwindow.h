@@ -1,90 +1,61 @@
-/*
- * mainwindow.h
- *
- * Author: Liu Weijian
- * Date: 2026-02-07
- * Email: lweijian210@gmail.com
- *
- * Description: Main window class for SimpleEDA application, providing
- *              the main user interface with ribbon bar functionality.
- *
- * Last Modified: 2026-02-07
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include "SARibbonBar.h"
+#include "editor_controller.h"
+#include "tool_manager.h"
 #include "SARibbonMainWindow.h"
-#include "core/core_basic_types.h"
 
-class SCHEMATIC_CONTEXT;
-class TOOL_MANAGER;
+class SARibbonCategory;
+class CANVAS_SHOW;
 class SELECTION_FILTER_PANEL;
-class SELECTION_MASK;
 class GENERAL_PROPERTY_PANEL;
 class VIEWPORT_PROPERTY_PANEL;
+class COMPONENT_LIBRARY_PANEL;
+class STATUS_BAR_MANAGER;
+class QCloseEvent;
 
-class MainWindow : public SARibbonMainWindow
-{
+class MainWindow : public SARibbonMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
-    ~MainWindow();
+    explicit MainWindow(QWidget* parent = nullptr);
+    ~MainWindow() override = default;
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     void init_ui();
     void create_ribbon_tabs();
+    void create_ribbon_application_button();
     void create_file_panel(SARibbonCategory* category);
     void create_edit_panel(SARibbonCategory* category);
     void create_view_panel(SARibbonCategory* category);
     void create_draw_panel(SARibbonCategory* category);
-    void create_ribbon_applicationButton();
-    //创建SELECTION_FILTER_PANEL
-    void create_selection_filter_panel();
-    //创建属性panel
-    void create_general_property_panel();
+    void create_place_panel(SARibbonCategory* category);
+    void create_dock_panels();
 
-    void create_viewport_panel();
+    bool confirm_discard_changes();
+    bool save_as();
+    void update_window_title();
 
-public:
-    // Status bar public methods
-    // void update_coordinates(const POINT2D& pos);
-    
-    // void onSelectionFilterChanged(const SELECTION_MASK &mask);
-
-    void resizeEvent(QResizeEvent *event) override;
-    
-
-private Q_SLOTS:
-    // Slots for File panel actions
     void on_action_new_triggered();
     void on_action_open_triggered();
     void on_action_save_triggered();
-    
-    // Slots for Edit panel actions
+    void on_action_save_as_triggered();
     void on_action_undo_triggered();
     void on_action_redo_triggered();
-    
-    // Slots for View panel actions
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
 
-private:
-    SELECTION_FILTER_PANEL* m_selection_filter_panel;
-    GENERAL_PROPERTY_PANEL* m_general_property_panel;
-    VIEWPORT_PROPERTY_PANEL* m_view_port_panel;
-
-
-
-private:
-    // Schematic context
-    SCHEMATIC_CONTEXT* m_context;
-
+    EditorController m_editor;
+    ToolController m_tools;
+    CANVAS_SHOW* m_canvas = nullptr;
+    SELECTION_FILTER_PANEL* m_selection_filter_panel = nullptr;
+    GENERAL_PROPERTY_PANEL* m_general_property_panel = nullptr;
+    VIEWPORT_PROPERTY_PANEL* m_view_port_panel = nullptr;
+    COMPONENT_LIBRARY_PANEL* m_component_library_panel = nullptr;
+    STATUS_BAR_MANAGER* m_status_bar = nullptr;
 };
 
 #endif

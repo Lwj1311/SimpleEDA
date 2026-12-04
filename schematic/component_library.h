@@ -1,0 +1,126 @@
+#ifndef COMPONENT_LIBRARY_H
+#define COMPONENT_LIBRARY_H
+
+#include "core/object.h"
+
+#include <QByteArray>
+#include <QMimeData>
+#include <QString>
+#include <vector>
+
+// 元器件库拖拽使用的 MIME 类型；载荷为内置模板下标。
+inline QByteArray component_mime_type()
+{
+    return QByteArrayLiteral("application/x-simpleeda-component");
+}
+
+inline QMimeData* make_component_mime_data(int index)
+{
+    auto* data = new QMimeData;
+    data->setData(component_mime_type(), QByteArray::number(index));
+    data->setText(QStringLiteral("component:%1").arg(index));
+    return data;
+}
+
+inline int component_index_from_mime(const QMimeData* data)
+{
+    if (data == nullptr || !data->hasFormat(component_mime_type())) {
+        return -1;
+    }
+    bool ok = false;
+    const int index = data->data(component_mime_type()).toInt(&ok);
+    return ok ? index : -1;
+}
+
+// 内置示例元器件模板：本轮不读取库文件，先提供 R / C / U 三个基础件。
+// prototype.body 与 pins[].position 均为本地坐标（相对器件原点），随放置位姿变换。
+struct COMPONENT_TEMPLATE {
+    QString name;
+    QString category;
+    QString reference_prefix;
+    eda::core::Component prototype;
+    std::vector<eda::core::Pin> pins;
+};
+
+namespace component_library_detail {
+
+inline eda::core::Pin make_pin(const char* number,
+                               double x,
+                               double y,
+                               eda::core::PinElectricalType type,
+                               eda::core::PinOrientation orientation,
+                               double length)
+{
+    eda::core::Pin pin;
+    pin.number = number;
+    pin.position = eda::core::Point2(x, y);
+    pin.electrical_type = type;
+    pin.orientation = orientation;
+    pin.length = length;
+    return pin;
+}
+
+} // namespace component_library_detail
+
+inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
+{
+    using namespace eda::core;
+    using namespace component_library_detail;
+
+    // 电阻：矩形本体，左右各一引脚。
+    auto resistor = [] {
+        COMPONENT_TEMPLATE item;
+        item.name = QStringLiteral("电阻");
+        item.category = QStringLiteral("基础");
+        item.reference_prefix = QStringLiteral("R");
+        item.prototype.value = "10k";
+        item.prototype.footprint = "0603";
+        item.prototype.body = {Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}};
+        item.pins = {
+            make_pin("1", -5.08, 0.0, PinElectricalType::Passive, PinOrientation::Right, 2.54),
+            make_pin("2", 5.08, 0.0, PinElectricalType::Passive, PinOrientation::Left, 2.54),
+        };
+        return item;
+    }();
+
+    // 电容：双极板，左右各一引脚，引脚线端点正好接到极板。
+    auto capacitor = [] {
+        COMPONENT_TEMPLATE item;
+        item.name = QStringLiteral("电容");
+        item.category = QStringLiteral("基础");
+        item.reference_prefix = QStringLiteral("C");
+        item.prototype.value = "100nF";
+        item.prototype.footprint = "0603";
+        item.prototype.body = {
+            Line{Point2(-0.762, -2.54), Point2(-0.762, 2.54)},
+            Line{Point2(0.762, -2.54), Point2(0.762, 2.54)},
+        };
+        item.pins = {
+            make_pin("1", -5.08, 0.0, PinElectricalType::Passive, PinOrientation::Right, 4.318),
+            make_pin("2", 5.08, 0.0, PinElectricalType::Passive, PinOrientation::Left, 4.318),
+        };
+        return item;
+    }();
+
+    // 芯片：矩形本体，左侧两输入、右侧一输出。
+    auto chip = [] {
+        COMPONENT_TEMPLATE item;
+        item.name = QStringLiteral("芯片");
+        item.category = QStringLiteral("芯片");
+        item.reference_prefix = QStringLiteral("U");
+        item.prototype.value = "LM358";
+        item.prototype.footprint = "SOIC-8";
+        item.prototype.body = {Rectangle{Point2(-5.08, -3.81), Vector2(10.16, 7.62)}};
+        item.pins = {
+            make_pin("1", -7.62, 2.54, PinElectricalType::Input, PinOrientation::Right, 2.54),
+            make_pin("2", -7.62, -2.54, PinElectricalType::Input, PinOrientation::Right, 2.54),
+            make_pin("3", 7.62, 0.0, PinElectricalType::Output, PinOrientation::Left, 2.54),
+        };
+        return item;
+    }();
+
+    static const std::vector<COMPONENT_TEMPLATE> templates = {resistor, capacitor, chip};
+    return templates;
+}
+
+#endif // COMPONENT_LIBRARY_H

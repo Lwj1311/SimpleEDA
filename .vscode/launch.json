@@ -5,15 +5,16 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "SimpleEDA",
-            "type": "cppvsdbg",
+            "name": "SimpleEDA (CodeLLDB)",
+            "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/build/Debug/bin/SimpleEDAd.exe",
             "args": [],
             "stopAtEntry": false,
-            "cwd": "${fileDirname}",
-            "environment": [],
-            "console": "externalTerminal"
+            "cwd": "${workspaceFolder}/build/Debug/bin",
+            "env": {
+                "PATH": "D:/Qt/6.10.2/msvc2022_64/bin;${env:PATH}"
+            }
         }
 
     ]

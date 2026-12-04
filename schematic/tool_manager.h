@@ -1,96 +1,56 @@
-/*
- * tool_manager.h
- *
- * Author: Liu Weijian
- * Date: 2026-02-08
- * Email: lweijian210@gmail.com
- *
- * Description: Class for managing drawing actions in SimpleEDA application,
- *              including line, circle, arc, polyline, and spline drawing actions.
- *
- * Last Modified: 2026-02-08
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
 #ifndef TOOL_MANAGER_H
 #define TOOL_MANAGER_H
 
+#include "core/geometry.h"
+
+#include <QList>
 #include <QObject>
-#include <QAction>
+#include <memory>
 
-class SCHEMATIC_CONTEXT;
+class QAction;
 class BASE_ACTION;
+class EditorController;
 
-class TOOL_MANAGER : public QObject
-{
+class ToolController : public QObject {
     Q_OBJECT
-
 public:
-    explicit TOOL_MANAGER(QObject* parent = nullptr);
-    ~TOOL_MANAGER();
+    explicit ToolController(EditorController& editor, QObject* parent = nullptr);
+    ~ToolController() override;
 
-    // 核心接口：获取当前正在工作的 Action（给 Canvas 使用）
-    BASE_ACTION* get_current_action() const { return m_current_action.get(); }
+    EditorController& editor() { return m_editor; }
+    BASE_ACTION* current_action() const { return m_current_action.get(); }
 
-    // 切换到特定工具
+    QAction* select_action() const { return m_select; }
+    QAction* line_action() const { return m_draw_line; }
+    QAction* rectangle_action() const { return m_draw_rectangle; }
+    QAction* point_action() const { return m_draw_point; }
+    QAction* wire_action() const { return m_draw_wire; }
+    const QList<QAction*>& place_actions() const { return m_place_actions; }
+
+    void activate_select();
+    void activate_wire();
+    // 装载内置库第 index 个模板并进入放置态。
+    void activate_place(int index);
+    // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
+    void place_component_at(int index, const eda::core::Point2& world);
+    void refresh();
+    void notify_status(const QString& message);
+
+signals:
+    void update_requested();
+    void status_message(const QString& message);
+
+private:
     void set_current_action(std::unique_ptr<BASE_ACTION> action);
 
-    void on_action_select_triggered();
-
-    //清空函数
-    void clear_current_action();
-
-    // Singleton instance access
-    static TOOL_MANAGER* instance();
-
-    // Getters for drawing actions
-    QAction* get_action_draw_line() const;
-    QAction* get_action_draw_circle() const;
-    QAction* get_action_draw_arc() const;
-    QAction* get_action_draw_polyline() const;
-    QAction* get_action_draw_spline() const;
-    QAction* get_action_draw_point() const;
-    QAction* get_action_draw_rect() const;
-
-    void set_action_connection();
-
-    void set_schematic_context(SCHEMATIC_CONTEXT* context) {
-        m_context = context;
-    }
-        
-
-private Q_SLOTS:
-    void on_action_draw_line_triggered();
-    void on_action_draw_circle_triggered();
-    void on_action_draw_arc_triggered();
-    void on_action_draw_polyline_triggered();
-    void on_action_draw_spline_triggered();
-    void on_action_draw_point_triggered();
-    void on_action_draw_rect_triggered();
-
-private:
-    // Initialize all drawing actions
-    void init_actions();
-
-    // Drawing actions
-    QAction* m_action_draw_line;    // Draw line action
-    QAction* m_action_draw_circle;  // Draw circle action
-    QAction* m_action_draw_arc;     // Draw arc action
-    QAction* m_action_draw_polyline;// Draw polyline action
-    QAction* m_action_draw_spline;  // Draw spline action
-    QAction* m_action_draw_point;   // Draw point action
-    QAction* m_action_draw_rect;
-
-    // Singleton instance
-    static TOOL_MANAGER* s_instance;
-
-    SCHEMATIC_CONTEXT* m_context;
-
-private:
-    // 当前活跃的交互逻辑对象
+    EditorController& m_editor;
     std::unique_ptr<BASE_ACTION> m_current_action;
+    QAction* m_select = nullptr;
+    QAction* m_draw_wire = nullptr;
+    QAction* m_draw_line = nullptr;
+    QAction* m_draw_rectangle = nullptr;
+    QAction* m_draw_point = nullptr;
+    QList<QAction*> m_place_actions;
 };
 
-#endif // TOOL_MANAGER_H
+#endif

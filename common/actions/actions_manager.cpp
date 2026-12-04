@@ -25,6 +25,7 @@ ACTIONS_MANAGER::ACTIONS_MANAGER(QObject* parent)
     , m_action_new(nullptr)
     , m_action_open(nullptr)
     , m_action_save(nullptr)
+    , m_action_save_as(nullptr)
     , m_action_undo(nullptr)
     , m_action_redo(nullptr)
     , m_action_zoom_in(nullptr)
@@ -44,6 +45,11 @@ ACTIONS_MANAGER::ACTIONS_MANAGER(QObject* parent)
     m_action_save->setText(tr("Save"));
     m_action_save->setObjectName("actionSave");
     m_action_save->setShortcut(QKeySequence::Save);
+
+    m_action_save_as = new QAction(this);
+    m_action_save_as->setText(tr("Save As"));
+    m_action_save_as->setObjectName("actionSaveAs");
+    m_action_save_as->setShortcut(QKeySequence::SaveAs);
 
     m_action_undo = new QAction(this);
     m_action_undo->setText(tr("Undo"));
@@ -95,6 +101,11 @@ QAction* ACTIONS_MANAGER::get_action_open() const
 QAction* ACTIONS_MANAGER::get_action_save() const
 {
     return m_action_save;
+}
+
+QAction* ACTIONS_MANAGER::get_action_save_as() const
+{
+    return m_action_save_as;
 }
 
 QAction* ACTIONS_MANAGER::get_action_undo() const

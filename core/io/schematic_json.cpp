@@ -1,0 +1,472 @@
+#include "core/io/schematic_json.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <set>
+#include <sstream>
+#include <utility>
+#include <vector>
+
+namespace eda::core {
+namespace {
+
+using Json = nlohmann::json;
+
+constexpr std::string_view kFormat = "simpleeda-schematic";
+constexpr std::uint64_t kFormatVersion = 2;
+
+[[noreturn]] void fail(const std::string& message) {
+    throw SchematicJsonError(message);
+}
+
+const Json& required(const Json& value, const char* key, const std::string& context) {
+    if (!value.is_object()) {
+        fail(context + " must be an object");
+    }
+    const auto iterator = value.find(key);
+    if (iterator == value.end()) {
+        fail(context + " is missing required field '" + key + "'");
+    }
+    return *iterator;
+}
+
+std::uint64_t read_u64(const Json& value, const std::string& context) {
+    if (value.is_number_unsigned()) {
+        return value.get<std::uint64_t>();
+    }
+    if (value.is_number_integer()) {
+        const auto signed_value = value.get<std::int64_t>();
+        if (signed_value >= 0) {
+            return static_cast<std::uint64_t>(signed_value);
+        }
+    }
+    fail(context + " must be a non-negative integer");
+}
+
+std::uint32_t read_u32(const Json& value, const std::string& context) {
+    const std::uint64_t result = read_u64(value, context);
+    if (result > std::numeric_limits<std::uint32_t>::max()) {
+        fail(context + " exceeds uint32 range");
+    }
+    return static_cast<std::uint32_t>(result);
+}
+
+double read_double(const Json& value, const std::string& context) {
+    if (!value.is_number()) {
+        fail(context + " must be a number");
+    }
+    const double result = value.get<double>();
+    if (!std::isfinite(result)) {
+        fail(context + " must be finite");
+    }
+    return result;
+}
+
+Point2 read_point(const Json& value, const std::string& context) {
+    return Point2(read_double(required(value, "x", context), context + ".x"),
+                  read_double(required(value, "y", context), context + ".y"));
+}
+
+Json point_json(const Point2& point) {
+    return Json{{"x", point.x()}, {"y", point.y()}};
+}
+
+Style read_style(const Json& value, const std::string& context) {
+    Style style;
+    style.stroke_color = read_u32(required(value, "stroke_color", context),
+                                  context + ".stroke_color");
+    style.fill_color = read_u32(required(value, "fill_color", context), context + ".fill_color");
+    style.line_width = read_double(required(value, "line_width", context), context + ".line_width");
+    if (!is_valid(style)) {
+        fail(context + ".line_width must be finite and non-negative");
+    }
+    return style;
+}
+
+Json style_json(const Style& style) {
+    return Json{
+        {"stroke_color", style.stroke_color},
+        {"fill_color", style.fill_color},
+        {"line_width", style.line_width},
+    };
+}
+
+std::string read_string(const Json& value, const std::string& context) {
+    if (!value.is_string()) {
+        fail(context + " must be a string");
+    }
+    return value.get<std::string>();
+}
+
+bool read_bool(const Json& value, const std::string& context) {
+    if (!value.is_boolean()) {
+        fail(context + " must be a boolean");
+    }
+    return value.get<bool>();
+}
+
+std::string_view electrical_type_name(PinElectricalType type) noexcept {
+    switch (type) {
+    case PinElectricalType::Unspecified:
+        return "unspecified";
+    case PinElectricalType::Input:
+        return "input";
+    case PinElectricalType::Output:
+        return "output";
+    case PinElectricalType::Bidirectional:
+        return "bidirectional";
+    case PinElectricalType::Power:
+        return "power";
+    case PinElectricalType::Passive:
+        return "passive";
+    }
+    return "unspecified";
+}
+
+PinElectricalType read_electrical_type(const Json& value, const std::string& context) {
+    const std::string text = read_string(value, context);
+    if (text == "unspecified") {
+        return PinElectricalType::Unspecified;
+    }
+    if (text == "input") {
+        return PinElectricalType::Input;
+    }
+    if (text == "output") {
+        return PinElectricalType::Output;
+    }
+    if (text == "bidirectional") {
+        return PinElectricalType::Bidirectional;
+    }
+    if (text == "power") {
+        return PinElectricalType::Power;
+    }
+    if (text == "passive") {
+        return PinElectricalType::Passive;
+    }
+    fail(context + " has unknown electrical type '" + text + "'");
+}
+
+std::string_view orientation_name(PinOrientation orientation) noexcept {
+    switch (orientation) {
+    case PinOrientation::Right:
+        return "right";
+    case PinOrientation::Left:
+        return "left";
+    case PinOrientation::Up:
+        return "up";
+    case PinOrientation::Down:
+        return "down";
+    }
+    return "right";
+}
+
+PinOrientation read_orientation(const Json& value, const std::string& context) {
+    const std::string text = read_string(value, context);
+    if (text == "right") {
+        return PinOrientation::Right;
+    }
+    if (text == "left") {
+        return PinOrientation::Left;
+    }
+    if (text == "up") {
+        return PinOrientation::Up;
+    }
+    if (text == "down") {
+        return PinOrientation::Down;
+    }
+    fail(context + " has unknown pin orientation '" + text + "'");
+}
+
+Json shape_json(const Shape& shape) {
+    Json value = Json::object();
+    value["type"] = std::string(type_name(type_of(shape)));
+    std::visit([&value](const auto& shape_value) {
+        using T = std::decay_t<decltype(shape_value)>;
+        if constexpr (std::is_same_v<T, Line>) {
+            value["start"] = point_json(shape_value.start);
+            value["end"] = point_json(shape_value.end);
+        } else if constexpr (std::is_same_v<T, Rectangle>) {
+            value["position"] = point_json(shape_value.position);
+            value["size"] = point_json(shape_value.size);
+        } else {
+            value["position"] = point_json(shape_value.position);
+        }
+    }, shape);
+    return value;
+}
+
+Shape shape_from_json(const Json& value, const std::string& context) {
+    const std::string type = read_string(required(value, "type", context), context + ".type");
+    if (type == "line") {
+        return Line{
+            read_point(required(value, "start", context), context + ".start"),
+            read_point(required(value, "end", context), context + ".end"),
+        };
+    }
+    if (type == "rectangle") {
+        return Rectangle{
+            read_point(required(value, "position", context), context + ".position"),
+            read_point(required(value, "size", context), context + ".size"),
+        };
+    }
+    if (type == "point") {
+        return Point{read_point(required(value, "position", context), context + ".position")};
+    }
+    fail(context + " has unsupported body shape type '" + type + "'");
+}
+
+Entity read_entity(const Json& value, const std::string& type, const std::string& context) {
+    if (type == "line") {
+        return Line{
+            read_point(required(value, "start", context), context + ".start"),
+            read_point(required(value, "end", context), context + ".end"),
+        };
+    }
+    if (type == "rectangle") {
+        return Rectangle{
+            read_point(required(value, "position", context), context + ".position"),
+            read_point(required(value, "size", context), context + ".size"),
+        };
+    }
+    if (type == "point") {
+        return Point{read_point(required(value, "position", context), context + ".position")};
+    }
+    if (type == "wire") {
+        return Wire{
+            read_point(required(value, "start", context), context + ".start"),
+            read_point(required(value, "end", context), context + ".end"),
+        };
+    }
+    if (type == "junction") {
+        return Junction{read_point(required(value, "position", context), context + ".position")};
+    }
+    if (type == "netlabel") {
+        NetLabel label;
+        label.position = read_point(required(value, "position", context), context + ".position");
+        label.text = read_string(required(value, "text", context), context + ".text");
+        label.rotation = read_double(required(value, "rotation", context), context + ".rotation");
+        return label;
+    }
+    if (type == "component") {
+        Component component;
+        component.position =
+            read_point(required(value, "position", context), context + ".position");
+        component.rotation =
+            read_double(required(value, "rotation", context), context + ".rotation");
+        component.mirrored = read_bool(required(value, "mirrored", context), context + ".mirrored");
+        component.reference =
+            read_string(required(value, "reference", context), context + ".reference");
+        component.value = read_string(required(value, "value", context), context + ".value");
+        component.footprint =
+            read_string(required(value, "footprint", context), context + ".footprint");
+        component.manufacturer_part_number =
+            read_string(required(value, "manufacturer_part_number", context),
+                        context + ".manufacturer_part_number");
+
+        const Json& body = required(value, "body", context);
+        if (!body.is_array()) {
+            fail(context + ".body must be an array");
+        }
+        for (std::size_t index = 0; index < body.size(); ++index) {
+            component.body.push_back(shape_from_json(
+                body[index], context + ".body[" + std::to_string(index) + "]"));
+        }
+        return component;
+    }
+    if (type == "pin") {
+        Pin pin;
+        pin.parent_id =
+            ObjectId{read_u64(required(value, "parent_id", context), context + ".parent_id")};
+        pin.position = read_point(required(value, "position", context), context + ".position");
+        pin.number = read_string(required(value, "number", context), context + ".number");
+        pin.name = read_string(required(value, "name", context), context + ".name");
+        pin.electrical_type =
+            read_electrical_type(required(value, "electrical_type", context),
+                                 context + ".electrical_type");
+        pin.orientation = read_orientation(required(value, "orientation", context),
+                                           context + ".orientation");
+        pin.length = read_double(required(value, "length", context), context + ".length");
+        return pin;
+    }
+    fail(context + " has unknown object type '" + type + "'");
+}
+
+Object read_object(const Json& value, std::size_t index) {
+    const std::string context = "objects[" + std::to_string(index) + "]";
+    Object object;
+    object.id = ObjectId{read_u64(required(value, "id", context), context + ".id")};
+    if (!object.id) {
+        fail(context + ".id must be greater than zero");
+    }
+
+    const std::string type = read_string(required(value, "type", context), context + ".type");
+    object.entity = read_entity(value, type, context);
+
+    object.style = read_style(required(value, "style", context), context + ".style");
+    object.visible = read_bool(required(value, "visible", context), context + ".visible");
+    object.locked = read_bool(required(value, "locked", context), context + ".locked");
+    if (!is_valid(object)) {
+        fail(context + " is not a valid object");
+    }
+    return object;
+}
+
+Json object_json(const Object& object) {
+    Json value = Json::object();
+    value["id"] = object.id.value;
+    value["type"] = std::string(type_name(type_of(object)));
+    value["style"] = style_json(object.style);
+    value["visible"] = object.visible;
+    value["locked"] = object.locked;
+
+    std::visit([&value](const auto& entity) {
+        using T = std::decay_t<decltype(entity)>;
+        if constexpr (std::is_same_v<T, Line>) {
+            value["start"] = point_json(entity.start);
+            value["end"] = point_json(entity.end);
+        } else if constexpr (std::is_same_v<T, Rectangle>) {
+            value["position"] = point_json(entity.position);
+            value["size"] = point_json(entity.size);
+        } else if constexpr (std::is_same_v<T, Point>) {
+            value["position"] = point_json(entity.position);
+        } else if constexpr (std::is_same_v<T, Wire>) {
+            value["start"] = point_json(entity.start);
+            value["end"] = point_json(entity.end);
+        } else if constexpr (std::is_same_v<T, Junction>) {
+            value["position"] = point_json(entity.position);
+        } else if constexpr (std::is_same_v<T, NetLabel>) {
+            value["position"] = point_json(entity.position);
+            value["text"] = entity.text;
+            value["rotation"] = entity.rotation;
+        } else if constexpr (std::is_same_v<T, Component>) {
+            value["position"] = point_json(entity.position);
+            value["rotation"] = entity.rotation;
+            value["mirrored"] = entity.mirrored;
+            value["reference"] = entity.reference;
+            value["value"] = entity.value;
+            value["footprint"] = entity.footprint;
+            value["manufacturer_part_number"] = entity.manufacturer_part_number;
+            Json body = Json::array();
+            for (const Shape& shape : entity.body) {
+                body.push_back(shape_json(shape));
+            }
+            value["body"] = std::move(body);
+        } else if constexpr (std::is_same_v<T, Pin>) {
+            value["parent_id"] = entity.parent_id.value;
+            value["position"] = point_json(entity.position);
+            value["number"] = entity.number;
+            value["name"] = entity.name;
+            value["electrical_type"] = std::string(electrical_type_name(entity.electrical_type));
+            value["orientation"] = std::string(orientation_name(entity.orientation));
+            value["length"] = entity.length;
+        }
+    }, object.entity);
+    return value;
+}
+
+} // namespace
+
+std::string to_json(const Document& document, int indent) {
+    Json root = {
+        {"format", std::string(kFormat)},
+        {"format_version", kFormatVersion},
+        {"next_id", document.next_id().value},
+        {"objects", Json::array()},
+    };
+    for (const auto& [id, object] : document.objects()) {
+        (void)id;
+        root["objects"].push_back(object_json(object));
+    }
+    return root.dump(indent);
+}
+
+Document from_json(std::string_view text) {
+    try {
+        const Json root = Json::parse(text.begin(), text.end());
+        if (!root.is_object()) {
+            fail("Schematic root must be an object");
+        }
+
+        const std::string format = required(root, "format", "root").get<std::string>();
+        if (format != kFormat) {
+            fail("Unsupported schematic format");
+        }
+        const std::uint64_t version = read_u64(required(root, "format_version", "root"),
+                                               "format_version");
+        if (version == 1) {
+            fail("unsupported format version 1: please recreate the schematic in version 2");
+        }
+        if (version != kFormatVersion) {
+            fail("Unsupported schematic format version");
+        }
+        const ObjectId next_id{read_u64(required(root, "next_id", "root"), "next_id")};
+        if (!next_id) {
+            fail("next_id must be greater than zero");
+        }
+
+        const Json& objects_json = required(root, "objects", "root");
+        if (!objects_json.is_array()) {
+            fail("objects must be an array");
+        }
+
+        std::vector<Object> objects;
+        objects.reserve(objects_json.size());
+        std::set<ObjectId> ids;
+        for (std::size_t index = 0; index < objects_json.size(); ++index) {
+            Object object = read_object(objects_json[index], index);
+            if (!ids.insert(object.id).second) {
+                fail("Duplicate object ID " + std::to_string(object.id.value));
+            }
+            objects.push_back(std::move(object));
+        }
+        return Document(objects, next_id);
+    } catch (const SchematicJsonError&) {
+        throw;
+    } catch (const std::exception& error) {
+        throw SchematicJsonError(std::string("Invalid schematic JSON: ") + error.what());
+    }
+}
+
+void load_from_json(Document& document, std::string_view text) {
+    Document temporary = from_json(text);
+    document = std::move(temporary);
+}
+
+void save_json(const Document& document, const std::filesystem::path& path, int indent) {
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    if (!stream) {
+        throw SchematicJsonError("Cannot open schematic for writing: " + path.string());
+    }
+
+    const std::string text = to_json(document, indent);
+    stream.write(text.data(), static_cast<std::streamsize>(text.size()));
+    stream.flush();
+    if (!stream) {
+        throw SchematicJsonError("Cannot write schematic: " + path.string());
+    }
+}
+
+Document load_json(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) {
+        throw SchematicJsonError("Cannot open schematic for reading: " + path.string());
+    }
+
+    const std::string text{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    if (stream.bad()) {
+        throw SchematicJsonError("Cannot read schematic: " + path.string());
+    }
+    return from_json(text);
+}
+
+void load_json(Document& document, const std::filesystem::path& path) {
+    Document temporary = load_json(path);
+    document = std::move(temporary);
+}
+
+} // namespace eda::core

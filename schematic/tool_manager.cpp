@@ -1,261 +1,124 @@
-/*
- * draw_actions.cpp
- *
- * Author: Liu Weijian
- * Date: 2026-02-08
- * Email: lweijian210@gmail.com
- *
- * Description: Implementation of DRAW_ACTIONS class for managing drawing actions
- *              in SimpleEDA application.
- *
- * Last Modified: 2026-02-08
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
 #include "tool_manager.h"
-#include "log/log_manager.h"
-#include "schematic_context.h"
-#include "./items/line_view_item.h"
-#include "./items/point_view_item.h"
-#include "./view/units.h"
-#include "./interactions/base_action.h"
-#include "./interactions/line_draw_action.h"
-#include "./interactions/point_draw_action.h"
-#include "./interactions/rect_draw_action.h"
-#include "./interactions/select_action.h"
-// Initialize the static singleton instance
-TOOL_MANAGER* TOOL_MANAGER::s_instance = nullptr;
 
-TOOL_MANAGER::TOOL_MANAGER(QObject* parent) : QObject(parent)
-    , m_action_draw_line(nullptr)
-    , m_action_draw_circle(nullptr)
-    , m_action_draw_arc(nullptr)
-    , m_action_draw_polyline(nullptr)
-    , m_action_draw_spline(nullptr)
-    , m_action_draw_point(nullptr)
-    , m_action_draw_rect(nullptr)
-    , m_context(nullptr)
+#include "component_library.h"
+#include "interactions/line_draw_action.h"
+#include "interactions/place_component_action.h"
+#include "interactions/point_draw_action.h"
+#include "interactions/rect_draw_action.h"
+#include "interactions/select_action.h"
+#include "interactions/wire_draw_action.h"
+#include <QAction>
+#include <QActionGroup>
+#include <QIcon>
+
+ToolController::ToolController(EditorController& editor, QObject* parent)
+    : QObject(parent)
+    , m_editor(editor)
 {
-    init_actions();
-}
+    m_select = new QAction(QIcon(":/icon/select.svg"), tr("Select"), this);
+    m_draw_wire = new QAction(QIcon(":/icon/polyline.svg"), tr("Wire"), this);
+    m_draw_wire->setToolTip(tr("布线 (W)"));
+    m_draw_line = new QAction(QIcon(":/icon/line.svg"), tr("Line"), this);
+    m_draw_rectangle = new QAction(QIcon(":/icon/rect.svg"), tr("Rectangle"), this);
+    m_draw_point = new QAction(QIcon(":/icon/point.svg"), tr("Point"), this);
 
-TOOL_MANAGER::~TOOL_MANAGER()
-{
-    // Clean up actions
-    delete m_action_draw_line;
-    delete m_action_draw_circle;
-    delete m_action_draw_arc;
-    delete m_action_draw_polyline;
-    delete m_action_draw_spline;
-    delete m_action_draw_point;
-    delete m_action_draw_rect;
-}
-
-TOOL_MANAGER* TOOL_MANAGER::instance()
-{
-    if (s_instance == nullptr) {
-        s_instance = new TOOL_MANAGER();
-    }
-    return s_instance;
-}
-
-void TOOL_MANAGER::init_actions()
-{
-    // Create draw line action
-    m_action_draw_line = new QAction(tr("Line"), this);
-    m_action_draw_line->setObjectName("actionDrawLine");
-    m_action_draw_line->setToolTip(tr("Draw a line"));
-    m_action_draw_line->setIcon(QIcon(":/icon/line.svg"));
-
-    // Create draw circle action
-    m_action_draw_circle = new QAction(tr("Circle"), this);
-    m_action_draw_circle->setObjectName("actionDrawCircle");
-    m_action_draw_circle->setToolTip(tr("Draw a circle"));
-    m_action_draw_circle->setIcon(QIcon(":/icon/circle.svg"));
-
-    // Create draw arc action
-    m_action_draw_arc = new QAction(tr("Arc"), this);
-    m_action_draw_arc->setObjectName("actionDrawArc");
-    m_action_draw_arc->setToolTip(tr("Draw an arc"));
-    m_action_draw_arc->setIcon(QIcon(":/icon/arc.svg"));
-
-    // Create draw polyline action
-    m_action_draw_polyline = new QAction(tr("Polyline"), this);
-    m_action_draw_polyline->setObjectName("actionDrawPolyline");
-    m_action_draw_polyline->setToolTip(tr("Draw a polyline"));
-    m_action_draw_polyline->setIcon(QIcon(":/icon/polyline.svg"));
-
-    // Create draw spline action
-    m_action_draw_spline = new QAction(tr("Spline"), this);
-    m_action_draw_spline->setObjectName("actionDrawSpline");
-    m_action_draw_spline->setToolTip(tr("Draw a spline"));
-    m_action_draw_spline->setIcon(QIcon(":/icon/spline.svg"));
-    
-    // Create draw point action
-    m_action_draw_point = new QAction(tr("Point"), this);
-    m_action_draw_point->setObjectName("actionDrawPoint");
-    m_action_draw_point->setToolTip(tr("Draw a point"));
-    m_action_draw_point->setIcon(QIcon(":/icon/point.svg"));
-
-    m_action_draw_rect = new QAction(tr("Rect"), this);
-    m_action_draw_rect->setObjectName("actionDrawRect");
-    m_action_draw_rect->setToolTip(tr("Draw a rect"));
-    m_action_draw_rect->setIcon(QIcon(":/icon/rect.svg"));
-}
-
-QAction* TOOL_MANAGER::get_action_draw_line() const
-{
-    return m_action_draw_line;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_circle() const
-{
-    return m_action_draw_circle;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_arc() const
-{
-    return m_action_draw_arc;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_polyline() const
-{
-    return m_action_draw_polyline;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_spline() const
-{
-    return m_action_draw_spline;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_point() const
-{
-    return m_action_draw_point;
-}
-
-QAction* TOOL_MANAGER::get_action_draw_rect() const
-{
-    return m_action_draw_rect;
-}
-
-void TOOL_MANAGER::set_action_connection()
-{
-
-    if( m_action_draw_line)
-    {
-        connect(m_action_draw_line, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_line_triggered);
+    const QList<QAction*> actions = {m_select, m_draw_wire, m_draw_line, m_draw_rectangle,
+                                     m_draw_point};
+    auto* group = new QActionGroup(this);
+    group->setExclusive(true);
+    for (QAction* action : actions) {
+        action->setCheckable(true);
+        group->addAction(action);
     }
 
-    if( m_action_draw_circle )
-    {
-        connect(m_action_draw_circle, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_circle_triggered);
-    }
-    
-    if( m_action_draw_arc)
-    {
-        connect(m_action_draw_arc, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_arc_triggered);
-    }
+    connect(m_select, &QAction::triggered, this, &ToolController::activate_select);
+    connect(m_draw_wire, &QAction::triggered, this, &ToolController::activate_wire);
+    connect(m_draw_line, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<LINE_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_rectangle, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<RECT_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_point, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<POINT_DRAW_ACTION>(*this));
+    });
 
-    if( m_action_draw_polyline)
-    {
-        connect(m_action_draw_polyline, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_polyline_triggered);
-    }
-
-    if( m_action_draw_spline )
-    {
-        connect(m_action_draw_spline, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_spline_triggered);
-    }
-
-    if( m_action_draw_point )
-    {
-        connect(m_action_draw_point, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_point_triggered);
+    const auto& templates = builtin_component_templates();
+    for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
+        const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
+        auto* action = new QAction(item.name, this);
+        action->setCheckable(true);
+        action->setToolTip(tr("放置%1").arg(item.name));
+        group->addAction(action);
+        connect(action, &QAction::triggered, this, [this, index] { activate_place(index); });
+        m_place_actions.append(action);
     }
 
-    if( m_action_draw_rect )
-    {
-        connect(m_action_draw_rect, &QAction::triggered, this, &TOOL_MANAGER::on_action_draw_rect_triggered);
-    }
-
-
+    activate_select();
 }
 
-
-void TOOL_MANAGER::on_action_draw_rect_triggered()
-{
-    LOG_INFO("Draw line action triggered");
-
-    set_current_action(std::make_unique<RECT_DRAW_ACTION>());
-}
-
-
-void TOOL_MANAGER::on_action_draw_line_triggered()
-{
-    LOG_INFO("Draw line action triggered");
-
-    set_current_action(std::make_unique<LINE_DRAW_ACTION>());
-}
-
-
-void TOOL_MANAGER::on_action_draw_circle_triggered()
-{
-    LOG_INFO("Draw circle action triggered");
-    // TODO: Implement draw circle functionality
-}
-
-void TOOL_MANAGER::on_action_draw_arc_triggered()
-{
-    LOG_INFO("Draw arc action triggered");
-    // TODO: Implement draw arc functionality
-}
-
-void TOOL_MANAGER::on_action_draw_polyline_triggered()
-{
-    LOG_INFO("Draw polyline action triggered");
-    // TODO: Implement draw polyline functionality
-}
-
-void TOOL_MANAGER::on_action_draw_spline_triggered()
-{
-    LOG_INFO("Draw spline action triggered");
-    // TODO: Implement draw spline functionality
-}
-
-void TOOL_MANAGER::on_action_draw_point_triggered()
-{
-    LOG_INFO("Draw point action triggered");
-    
-    // // Toggle point drawing mode
-    set_current_action(std::make_unique<POINT_DRAW_ACTION>());
-}
-
-void TOOL_MANAGER::set_current_action(std::unique_ptr<BASE_ACTION> next_action) 
+ToolController::~ToolController()
 {
     if (m_current_action) {
-        m_current_action->onDeactivate(m_context);
-    }
-
-    m_current_action = std::move(next_action);
-
-    if (m_current_action) {
-        m_current_action->onActivate(m_context);
+        m_current_action->on_deactivate();
     }
 }
 
-
-void TOOL_MANAGER::clear_current_action()
+void ToolController::set_current_action(std::unique_ptr<BASE_ACTION> action)
 {
     if (m_current_action) {
-        m_current_action->onDeactivate(m_context);
-        m_current_action.reset(); // 彻底销毁当前 Action 对象
-        LOG_INFO("Current action cleared. Back to idle state.");
+        m_current_action->on_deactivate();
+    }
+    m_current_action = std::move(action);
+    if (m_current_action) {
+        m_current_action->on_activate();
+    }
+    refresh();
+}
+
+void ToolController::activate_select()
+{
+    m_select->setChecked(true);
+    set_current_action(std::make_unique<SELECT_ACTION>(*this));
+}
+
+void ToolController::activate_wire()
+{
+    m_draw_wire->setChecked(true);
+    set_current_action(std::make_unique<WIRE_DRAW_ACTION>(*this));
+}
+
+void ToolController::activate_place(int index)
+{
+    const auto& templates = builtin_component_templates();
+    if (index < 0 || index >= static_cast<int>(templates.size())) {
+        return;
+    }
+    if (index < m_place_actions.size()) {
+        m_place_actions[index]->setChecked(true);
+    }
+    set_current_action(std::make_unique<PLACE_COMPONENT_ACTION>(
+        *this, templates[static_cast<std::size_t>(index)]));
+}
+
+void ToolController::place_component_at(int index, const eda::core::Point2& world)
+{
+    const auto& templates = builtin_component_templates();
+    if (index < 0 || index >= static_cast<int>(templates.size())) {
+        return;
+    }
+    activate_place(index);
+    if (auto* action = dynamic_cast<PLACE_COMPONENT_ACTION*>(m_current_action.get())) {
+        action->place_at(world);
     }
 }
 
-// 当点击“选择”按钮，或按下 ESC 时触发
-void TOOL_MANAGER::on_action_select_triggered() {
-    LOG_INFO("Switching to Select Tool");
-    set_current_action(std::make_unique<SELECT_ACTION>());
-    
+void ToolController::refresh()
+{
+    emit update_requested();
+}
+
+void ToolController::notify_status(const QString& message)
+{
+    emit status_message(message);
 }

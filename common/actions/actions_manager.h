@@ -44,6 +44,7 @@ public:
     QAction* get_action_new() const;
     QAction* get_action_open() const;
     QAction* get_action_save() const;
+    QAction* get_action_save_as() const;
 
     // Edit panel actions
     QAction* get_action_undo() const;
@@ -59,6 +60,7 @@ private:
     QAction* m_action_new;
     QAction* m_action_open;
     QAction* m_action_save;
+    QAction* m_action_save_as;
 
     // Edit panel actions
     QAction* m_action_undo;

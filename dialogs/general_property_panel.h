@@ -1,44 +1,43 @@
 #ifndef GENERAL_PROPERTY_PANEL_H
 #define GENERAL_PROPERTY_PANEL_H
 
-
-#ifndef PROPERTY_PANEL_H
-#define PROPERTY_PANEL_H
-
+#include "core/object.h"
+#include <QString>
+#include <QStringList>
 #include <QWidget>
-#include <QTreeWidget>
-#include <QComboBox>
-#include <QSpinBox>
-#include <QLabel>
+#include <functional>
 
-namespace eda::graphics {
-    class VIEW_ITEM;
-}
-
-class PROPERTY_ENTRY;
+class EditorController;
+class QTreeWidget;
+class QTreeWidgetItem;
 
 class GENERAL_PROPERTY_PANEL : public QWidget {
     Q_OBJECT
 public:
-    explicit GENERAL_PROPERTY_PANEL(QWidget *parent = nullptr);
+    explicit GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget* parent = nullptr);
+    void refresh();
 
-    void setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> weak_item);
-
-    void setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>>& item_list);
 private:
-    void setupUi();
-    QTreeWidget *m_treeWidget;
+    using NumberSetter = std::function<void(eda::core::Object&, double)>;
+    using ColorSetter = std::function<void(eda::core::Object&, std::uint32_t)>;
+    using TextSetter = std::function<void(eda::core::Object&, const QString&)>;
 
-    // 自定义属性项辅助函数
-    void addProperty(QTreeWidgetItem *parent, QString name, QWidget *editor);
+    QTreeWidgetItem* group(const QString& name);
+    void add_read_only(QTreeWidgetItem* group, const QString& name, const QString& value);
+    void add_number(QTreeWidgetItem* group, const QString& name, double value,
+                    eda::core::ObjectId id, const NumberSetter& setter);
+    void add_color(QTreeWidgetItem* group, const QString& name, std::uint32_t value,
+                   eda::core::ObjectId id, const ColorSetter& setter);
+    void add_text(QTreeWidgetItem* group, const QString& name, const QString& value,
+                  eda::core::ObjectId id, const TextSetter& setter);
+    void add_bool(QTreeWidgetItem* group, const QString& name, bool value,
+                  const std::function<void(bool)>& callback);
+    void add_choice(QTreeWidgetItem* group, const QString& name, const QStringList& options,
+                    int current, const std::function<void(int)>& callback);
+    void add_component_group(const eda::core::Component& component, eda::core::ObjectId id);
 
-    
-
-    QWidget* createEditor(const PROPERTY_ENTRY& entry);
+    EditorController& m_editor;
+    QTreeWidget* m_tree = nullptr;
 };
-
-#endif
-
-
 
 #endif

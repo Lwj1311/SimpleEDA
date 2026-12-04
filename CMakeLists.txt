@@ -17,30 +17,19 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-project(SimpleEDA LANGUAGES CXX)
+project(SimpleEDA VERSION 1.0.0 LANGUAGES CXX)
 
+# 显式读取工具链变量，避免重复配置时 CMake 报 “Manually-specified variables were not used”
+if(CMAKE_TOOLCHAIN_FILE)
+    message(STATUS "Using toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
+endif()
 
-#强制指定，不然总是会报错
-set(QT_EXECUTABLE_PATH "D:/Qt/6.10.2/msvc2022_64/bin")
+include(CTest)
 
-set(QT_UIC_EXECUTABLE "${QT_EXECUTABLE_PATH}/uic.exe")
-set(QT_RCC_EXECUTABLE "${QT_EXECUTABLE_PATH}/rcc.exe")
-set(QT_MOC_EXECUTABLE "${QT_EXECUTABLE_PATH}/moc.exe")
-
-# 告诉 CMake 不要自己去探测这些工具的可执行性，直接信任我给的路径
-set(CMAKE_AUTOUIC_EXECUTABLE ${QT_UIC_EXECUTABLE})
-set(CMAKE_AUTOMOC_EXECUTABLE ${QT_MOC_EXECUTABLE})
-set(CMAKE_AUTORCC_EXECUTABLE ${QT_RCC_EXECUTABLE})
-
-# 然后再执行你的自动化设置
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-set(PROJECT_VERSION_MAJOR 1)
-set(PROJECT_VERSION_MINOR 0)
-set(PROJECT_VERSION_PATCH 0)
-set(PROJECT_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
 message(STATUS "Configuring SimpleEDA ${PROJECT_VERSION}")
 
 # 1. 设置 C++ 标准
@@ -55,6 +44,11 @@ endif()
 
 add_definitions(-DNOMINMAX)
 
+# 源码统一按 UTF-8 解析，避免 MSVC 在无 BOM 时按本地代码页误读中文注释导致换行被吞
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 # 编译SARibbon的示例程序
 option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
 
@@ -64,14 +58,10 @@ option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
 #     option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" OFF  )
 # endif() 
 
-# 编译QA测试程序
-option(QA_TESTS "Build the QA tests" OFF)
-
 # 查找Qt库
-set( SIMPLE_EDA_MIN_QT_VERSION 5.8 )
-find_package(QT NAMES Qt6 Qt5  COMPONENTS Core  REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} ${SIMPLE_EDA_MIN_QT_VERSION} COMPONENTS Core Gui Widgets OpenGLWidgets REQUIRED)
-message(STATUS "current Qt version is Qt${QT_VERSION_MAJOR}.${QT_VERSION_MINOR}.${QT_VERSION_PATCH}")
+set(QT_VERSION_MAJOR 6)
+find_package(Qt6 6.0 COMPONENTS Core Gui Widgets OpenGLWidgets REQUIRED)
+message(STATUS "current Qt version is Qt${Qt6_VERSION}")
 
 
 set(CMAKE_AUTOMOC ON)
@@ -82,13 +72,7 @@ set(CMAKE_AUTOUIC ON)
 find_package(OpenGL REQUIRED)
 message(STATUS "OpenGL found: ${OPENGL_FOUND}")
 
-# 查找nlohmann_json库
-find_package(nlohmann_json CONFIG)
-if(nlohmann_json_FOUND)
-    message(STATUS "JSON FOUND at: ${nlohmann_json_DIR}")
-else()
-    message(WARNING "JSON NOT FOUND!")
-endif()
+find_package(nlohmann_json CONFIG REQUIRED)
 
 # 查找spdlog库
 find_package(spdlog CONFIG REQUIRED)
@@ -189,6 +173,7 @@ add_library(SimpleEDA::headers ALIAS SimpleEDA_headers)
 
 
 # 添加子目录
+add_subdirectory(core)
 add_subdirectory(common)
 
 # 添加EDA主程序子目录
@@ -201,11 +186,7 @@ if(SARIBBON_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-# 编译QA测试程序
-message(STATUS "QA_TESTS: ${QA_TESTS}")
-if(QA_TESTS)
-    include(CTest)
-    enable_testing()
+if(BUILD_TESTING)
     add_subdirectory(qa)
 endif()
 

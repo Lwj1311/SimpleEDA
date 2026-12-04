@@ -3,7 +3,7 @@
 
 #include <QObject>
 #include <QString>
-#include "core/core_basic_types.h"
+#include "core/geometry.h"
 
 class QWidget;
 class QLabel;
@@ -24,7 +24,7 @@ public:
     void update_status_message(const QString& message);
 
     // 更新坐标显示
-    void update_coordinates(const POINT2D& pos);
+    void update_coordinates(const eda::core::Point2& pos);
 
 private:
     // 私有成员：状态栏和标签控件

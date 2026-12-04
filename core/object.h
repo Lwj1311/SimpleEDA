@@ -1,0 +1,229 @@
+#pragma once
+
+#include "core/geometry.h"
+
+#include <compare>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace eda::core {
+
+struct ObjectId {
+    std::uint64_t value = 0;
+
+    constexpr explicit operator bool() const noexcept { return value != 0; }
+    auto operator<=>(const ObjectId&) const = default;
+};
+
+struct Style {
+    std::uint32_t stroke_color = 0xff000000;
+    std::uint32_t fill_color = 0x00000000;
+    double line_width = 0.2;
+
+    bool operator==(const Style&) const = default;
+};
+
+// --- 装饰图形（无电气语义，可独立存在，也可作为 Component 的 body） ---
+
+struct Line {
+    Point2 start = Point2::Zero();
+    Point2 end = Point2::Zero();
+
+    bool operator==(const Line& other) const noexcept {
+        return start.x() == other.start.x() && start.y() == other.start.y() &&
+               end.x() == other.end.x() && end.y() == other.end.y();
+    }
+};
+
+struct Rectangle {
+    Point2 position = Point2::Zero();
+    Vector2 size = Vector2::Zero();
+
+    bool operator==(const Rectangle& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               size.x() == other.size.x() && size.y() == other.size.y();
+    }
+};
+
+struct Point {
+    Point2 position = Point2::Zero();
+
+    bool operator==(const Point& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y();
+    }
+};
+
+using Shape = std::variant<Line, Rectangle, Point>;
+
+// --- 电气语义类型 ---
+
+enum class PinElectricalType {
+    Unspecified,
+    Input,
+    Output,
+    Bidirectional,
+    Power,
+    Passive,
+};
+
+enum class PinOrientation {
+    Right,
+    Left,
+    Up,
+    Down,
+};
+
+// 引脚：作为 Component 的子对象，存世界坐标；position 是导线连接的端点。
+struct Pin {
+    ObjectId parent_id;        // 所属 Component
+    Point2 position = Point2::Zero();
+    std::string number;        // 引脚编号，如 "1"
+    std::string name;          // 引脚名称，如 "VCC"，可空
+    PinElectricalType electrical_type = PinElectricalType::Unspecified;
+    PinOrientation orientation = PinOrientation::Right;
+    double length = 2.5;       // 引脚长度 mm（从 body 边缘伸出）
+
+    bool operator==(const Pin& other) const noexcept {
+        return parent_id == other.parent_id && position.x() == other.position.x() &&
+               position.y() == other.position.y() && number == other.number &&
+               name == other.name && electrical_type == other.electrical_type &&
+               orientation == other.orientation && length == other.length;
+    }
+};
+
+// 元器件实例：符号装饰图形内联在 body，引脚作为独立子对象通过 parent_id 关联。
+struct Component {
+    Point2 position = Point2::Zero();   // 世界原点
+    double rotation = 0.0;              // 角度（预留，90° 倍数）
+    bool mirrored = false;              // 预留
+    std::string reference;              // 位号，如 "R1"
+    std::string value;                  // 值，如 "10k"
+    std::string footprint;              // 封装，如 "0603"
+    std::string manufacturer_part_number;
+    std::vector<Shape> body;            // 符号外形装饰图形（本地坐标，随 position/rotation 变换）
+
+    bool operator==(const Component& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               rotation == other.rotation && mirrored == other.mirrored &&
+               reference == other.reference && value == other.value &&
+               footprint == other.footprint &&
+               manufacturer_part_number == other.manufacturer_part_number && body == other.body;
+    }
+};
+
+// 导线：两个世界端点。
+struct Wire {
+    Point2 start = Point2::Zero();
+    Point2 end = Point2::Zero();
+
+    bool operator==(const Wire& other) const noexcept {
+        return start.x() == other.start.x() && start.y() == other.start.y() &&
+               end.x() == other.end.x() && end.y() == other.end.y();
+    }
+};
+
+// 连接点：表示多条导线在该位置的电气连接。
+struct Junction {
+    Point2 position = Point2::Zero();
+
+    bool operator==(const Junction& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y();
+    }
+};
+
+// 网络标签：命名网络；同位置或同网络上的标签决定网络名。
+struct NetLabel {
+    Point2 position = Point2::Zero();
+    std::string text;          // 网络名
+    double rotation = 0.0;     // 角度
+
+    bool operator==(const NetLabel& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               text == other.text && rotation == other.rotation;
+    }
+};
+
+// 顶层实体 variant：装饰图形 + 电气实体。
+using Entity = std::variant<Line, Rectangle, Point, Component, Pin, Wire, Junction, NetLabel>;
+
+struct Object {
+    ObjectId id;
+    Entity entity = Line{};
+    Style style;
+    bool visible = true;
+    bool locked = false;
+
+    bool operator==(const Object&) const = default;
+};
+
+enum class ObjectType {
+    Line,
+    Rectangle,
+    Point,
+    Component,
+    Pin,
+    Wire,
+    Junction,
+    NetLabel,
+};
+
+[[nodiscard]] ObjectType type_of(const Shape& shape) noexcept;
+[[nodiscard]] ObjectType type_of(const Entity& entity) noexcept;
+[[nodiscard]] ObjectType type_of(const Object& object) noexcept;
+[[nodiscard]] std::string_view type_name(ObjectType type) noexcept;
+
+[[nodiscard]] bool is_valid(const Shape& shape) noexcept;
+[[nodiscard]] bool is_valid(const Entity& entity) noexcept;
+[[nodiscard]] bool is_valid(const Style& style) noexcept;
+[[nodiscard]] bool is_valid(const Object& object) noexcept;
+
+[[nodiscard]] Rect2 bounds(const Shape& shape) noexcept;
+[[nodiscard]] Rect2 bounds(const Entity& entity) noexcept;
+[[nodiscard]] Rect2 bounds(const Object& object) noexcept;
+
+void translate(Shape& shape, const Vector2& delta) noexcept;
+void translate(Entity& entity, const Vector2& delta) noexcept;
+[[nodiscard]] Shape translated(Shape shape, const Vector2& delta) noexcept;
+[[nodiscard]] Entity translated(Entity entity, const Vector2& delta) noexcept;
+
+// 位姿变换：局部偏移先镜像 x，再按 rotation（度，逆时针）旋转。
+[[nodiscard]] Vector2 transform_local(const Vector2& local,
+                                      double rotation,
+                                      bool mirrored) noexcept;
+// transform_local 的逆变换：由世界偏移还原局部偏移。
+[[nodiscard]] Vector2 inverse_transform_local(const Vector2& world_offset,
+                                              double rotation,
+                                              bool mirrored) noexcept;
+// 引脚朝向随位姿一起变换。
+[[nodiscard]] PinOrientation transform_orientation(PinOrientation orientation,
+                                                   double rotation,
+                                                   bool mirrored) noexcept;
+// 引脚朝向对应的单位方向向量。
+[[nodiscard]] Vector2 orientation_direction(PinOrientation orientation) noexcept;
+// 本地图形在给定位姿下的世界包围盒。
+[[nodiscard]] Rect2 transformed_bounds(const Shape& local,
+                                       const Point2& origin,
+                                       double rotation,
+                                       bool mirrored) noexcept;
+
+[[nodiscard]] bool hit_test(const Object& object,
+                            const Point2& point,
+                            double tolerance = 0.0) noexcept;
+[[nodiscard]] bool intersects(const Object& object, const Rect2& rect) noexcept;
+
+} // namespace eda::core
+
+namespace std {
+
+template <>
+struct hash<eda::core::ObjectId> {
+    std::size_t operator()(eda::core::ObjectId id) const noexcept {
+        return std::hash<std::uint64_t>{}(id.value);
+    }
+};
+
+} // namespace std

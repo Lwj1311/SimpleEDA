@@ -1,261 +1,218 @@
-/*
- * canvas.cpp
- *
- * Author: Liu Weijian
- * Date: 2026-02-07
- * Email: lweijian210@gmail.com
- *
- * Description: Implementation of Canvas class for EDA drawing area with light warm color background and canvas-related functionality.
- *
- * Last Modified: 2026-02-08
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
 #include "canvas.h"
-#include "schematic_grid.h"
-#include "../schematic/schematic_context.h"
-// #include "../schematic/mainwindow.h"
-#include "renderer.h"
-#include "../schematic/tool_manager.h"
-#include "../schematic/items/line_view_item.h"
-#include "../schematic/items/point_view_item.h"
-#include "log/log_manager.h"
+
+#include "component_library.h"
+#include "editor_controller.h"
+#include "interactions/base_action.h"
+#include "tool_manager.h"
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QKeyEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QWheelEvent>
-#include <QKeyEvent>
-#include "selection_manager.h"
-#include "units.h"
-#include "../schematic/interactions/base_action.h"
 
-// 直线绘制相关的静态变量
-static POINT2D g_line_start;
-static POINT2D g_line_end;
-static bool g_is_drawing_line = false;
-static std::shared_ptr<eda::graphics::LINE_VIEW_ITEM> g_line_item;
-
-CANVAS_SHOW::CANVAS_SHOW(QWidget *parent) : QOpenGLWidget(parent)
-    , m_scale(1.0)
-    , m_offset(POINT2D(0.0, 0.0))
-    , m_is_panning(false)
-    , m_is_dragging(false)
-    , m_context(nullptr)
-    , m_grid(new SCHEMATIC_GRID())
+CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent)
+    : QOpenGLWidget(parent)
+    , m_editor(editor)
+    , m_tools(tools)
 {
     setObjectName("canvas");
     setMouseTracking(true);
-    setFocusPolicy(Qt::StrongFocus); // Enable keyboard focus to receive key events
-}
-
-CANVAS_SHOW::~CANVAS_SHOW()
-{
-    delete m_grid;
-}
-
-void CANVAS_SHOW::set_view_parameters(double scale, const POINT2D& offset)
-{
-    m_scale = scale;
-    m_offset = offset;
-}
-
-
-void CANVAS_SHOW::set_schematic_context(SCHEMATIC_CONTEXT* context)
-{
-    m_context = context;
-}
-
-void CANVAS_SHOW::draw_grid(const MATRIX3D& view_matrix)
-{
-    // 设置网格的视图矩阵
-    m_grid->set_view_matrix(view_matrix);
-
-    // 调用网格的draw方法
-    m_grid->draw();
+    setFocusPolicy(Qt::StrongFocus);
+    setAcceptDrops(true);
+    connect(&m_editor, &EditorController::document_changed, this, [this] { update(); });
+    connect(&m_editor, &EditorController::selection_changed, this, [this] { update(); });
+    connect(&m_tools, &ToolController::update_requested, this, [this] { update(); });
 }
 
 void CANVAS_SHOW::initializeGL()
 {
-    // LOG_INFO("Initializing OpenGL in CANVAS_SHOW");
     initializeOpenGLFunctions();
-    // LOG_INFO("OpenGL functions initialized successfully in CANVAS_SHOW");
-    // Set modern light gray background for better visual appeal
-    glClearColor(0.92f, 0.94f, 0.96f, 1.0f);
-    // LOG_INFO("Set OpenGL clear color to light gray");
-    
-    // Get Context 里的 renderer 并初始化
-    if(m_context && m_context->get_renderer()) {
-        // LOG_INFO("Initializing renderer from context");
-        m_context->get_renderer()->initialize();
-        // LOG_INFO("Renderer initialized successfully");
-    }
-    
-    // Check for OpenGL errors
-    GLenum err = glGetError();
-    if (err != GL_NO_ERROR) {
-        // LOG_ERROR(QString("OpenGL error in initializeGL: %1").arg(err).toStdString());
-    }
+    m_renderer.initialize();
+    glClearColor(0.94f, 0.95f, 0.97f, 1.0f);
 }
-
-
 
 void CANVAS_SHOW::paintGL()
 {
-    // LOG_INFO("Starting paintGL in CANVAS_SHOW");
-    // 1. 清屏
-    glClearColor(0.9f, 0.9f, 0.9f, 1.0f); 
     glClear(GL_COLOR_BUFFER_BIT);
-    // LOG_INFO("Cleared OpenGL color buffer with light warm background");
-    
-    // Check for OpenGL errors
-    GLenum err = glGetError();
-    if (err != GL_NO_ERROR) {
-        // LOG_ERROR(QString("OpenGL error after clear: %1").arg(err).toStdString());
-    } else {
-        // LOG_INFO("No OpenGL errors after clear");
+    const auto matrix = m_view.view_matrix();
+    m_renderer.begin_frame(matrix);
+    m_grid.draw(viewport_rect(), m_view.scale());
+    m_renderer.render_scene(m_editor.document(), m_editor.scene(), m_editor.selection(),
+                            viewport_rect());
+    if (auto* action = m_tools.current_action()) {
+        for (const auto& preview : action->preview()) {
+            m_renderer.draw_shape(preview.data, preview.style);
+        }
     }
-    
-    
-    // 3. 核心：让 Context 调用逻辑绘制
-    if(m_context) {
-        // LOG_INFO("Schematic context is valid, calling render_all()");
-        m_context->render_all();
-        // LOG_INFO("render_all() completed");
-
-    } else {
-        // LOG_INFO("Schematic context is null");
-    }
-    
-    // Check for OpenGL errors
-    err = glGetError();
-    if (err != GL_NO_ERROR) {
-        // LOG_ERROR(QString("OpenGL error after drawing: %1").arg(err).toStdString());
-    } else {
-        // LOG_INFO("No OpenGL errors after drawing");
-    }
-    // LOG_INFO("Finished paintGL in CANVAS_SHOW");
+    m_renderer.end_frame();
 }
 
-void CANVAS_SHOW::resizeGL(int w, int h)
+void CANVAS_SHOW::resizeGL(int width, int height)
 {
-    glViewport(0, 0, w, h);
-    
-    // 通知renderer窗口大小变化
-    if (m_context && m_context->get_renderer()) {
-        m_context->get_renderer()->set_window_size(w, h);
+    glViewport(0, 0, width, height);
+    m_renderer.set_window_size(width, height);
+    if (!m_view_initialized && width > 0 && height > 0) {
+        m_view.reset_view(width, height);
+        m_view_initialized = true;
     }
+    emit view_changed();
 }
 
-void CANVAS_SHOW::mousePressEvent(QMouseEvent *event)
+void CANVAS_SHOW::mousePressEvent(QMouseEvent* event)
 {
+    setFocus();
     if (event->button() == Qt::MiddleButton) {
         m_is_panning = true;
         m_last_mouse_pos = event->pos();
         setCursor(Qt::ClosedHandCursor);
+        event->accept();
         return;
     }
-
-    if (m_context) {
-        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
-        if (current_action) {
-            current_action->onMousePress(event, m_context);
-        }
+    if (auto* action = m_tools.current_action()) {
+        action->on_mouse_press(event->pos(), world_point(event->pos()), event->button(),
+                               event->modifiers());
     }
-
-    return;
 }
 
-void CANVAS_SHOW::mouseMoveEvent(QMouseEvent *event)
+void CANVAS_SHOW::mouseMoveEvent(QMouseEvent* event)
 {
-    if (m_is_panning && m_context) {
-        QPoint delta = event->pos() - m_last_mouse_pos;
-        // 调整平移因子，使鼠标移动和视图平移更加匹配
-        // 使用固定的平移因子，确保在不同缩放级别下平移速度一致
-        m_context->pan(POINT2D(delta.x() * mouse_move_sensitivity, -delta.y() * mouse_move_sensitivity));
+    if (m_is_panning) {
+        const QPoint delta = event->pos() - m_last_mouse_pos;
+        m_view.pan({static_cast<double>(delta.x()), static_cast<double>(-delta.y())});
         m_last_mouse_pos = event->pos();
+        emit view_changed();
+        update();
+    } else if (auto* action = m_tools.current_action()) {
+        action->on_mouse_move(event->pos(), world_point(event->pos()), event->modifiers());
     }
-
-    
-
-    if (m_context) 
-    {
-        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
-        if (current_action) {
-            current_action->onMouseMove(event, m_context);
-        }
-    }
-
-    // 更新状态栏中的坐标信息
-    if (m_context) {
-        // 将屏幕坐标转换为世界坐标
-        POINT2D screen_pos(event->pos().x(), height() - event->pos().y());
-        POINT2D world_pos = m_context->screen_to_world(screen_pos);
-        
-        m_context->update_coordinates(world_pos);
-    }
-
-    return;
+    const auto world = world_point(event->pos());
+    emit coordinates_changed(world.x(), world.y());
 }
 
-void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent *event)
+void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent* event)
 {
-    if (event->button() == Qt::MiddleButton) {
+    if (event->button() == Qt::MiddleButton && m_is_panning) {
         m_is_panning = false;
-        setCursor(Qt::ArrowCursor);
+        unsetCursor();
+        event->accept();
+        return;
     }
-
-    if (m_context) 
-    {
-        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
-        if (current_action) {
-            current_action->onMouseRelease(event, m_context);
-        }
+    if (auto* action = m_tools.current_action()) {
+        action->on_mouse_release(event->pos(), world_point(event->pos()), event->button(),
+                                 event->modifiers());
     }
-    return;
-
 }
 
-void CANVAS_SHOW::wheelEvent(QWheelEvent *event)
+void CANVAS_SHOW::wheelEvent(QWheelEvent* event)
 {
-    // Zoom in or out based on wheel direction
-    POINT2D pos(event->position().x(), height() - event->position().y());
-    if (m_context) {
-        if (event->angleDelta().y() > 0) {
-            
-            m_context->zoom_in(pos);
-        } else {
-            m_context->zoom_out(pos);
-        }
-
-        POINT2D world_pos = m_context->screen_to_world(pos);
-        m_context->update_coordinates(world_pos);
+    const auto screen = screen_point(event->position().toPoint());
+    if (event->angleDelta().y() > 0) {
+        m_view.zoom_in(screen);
+    } else if (event->angleDelta().y() < 0) {
+        m_view.zoom_out(screen);
     }
+    emit view_changed();
+    update();
+    event->accept();
 }
 
-void CANVAS_SHOW::update()
+void CANVAS_SHOW::keyPressEvent(QKeyEvent* event)
 {
-    // Set view parameters before updating
-    if (m_context) {
-        m_context->set_view_parameters_to_canvas();
+    if (auto* action = m_tools.current_action()) {
+        action->on_key_press(*event);
     }
-    
-    QOpenGLWidget::update();
+    if (!event->isAccepted()) {
+        QOpenGLWidget::keyPressEvent(event);
+    }
 }
 
-void CANVAS_SHOW::keyPressEvent(QKeyEvent *event)
+namespace {
+
+bool accepts_component_drag(const QMimeData* mime)
 {
-    if (!m_context) return;
-
-    if (m_context) 
-    {
-        BASE_ACTION* current_action = TOOL_MANAGER::instance()->get_current_action();
-        if (current_action) {
-            current_action->onKeyPress(event, m_context);
-        }
-    }
-    return;
+    const int index = component_index_from_mime(mime);
+    return index >= 0 && index < static_cast<int>(builtin_component_templates().size());
 }
 
+} // namespace
 
+void CANVAS_SHOW::dragEnterEvent(QDragEnterEvent* event)
+{
+    if (accepts_component_drag(event->mimeData())) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
 
+void CANVAS_SHOW::dragMoveEvent(QDragMoveEvent* event)
+{
+    if (accepts_component_drag(event->mimeData())) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
 
+void CANVAS_SHOW::dropEvent(QDropEvent* event)
+{
+    const int index = component_index_from_mime(event->mimeData());
+    if (index < 0 || index >= static_cast<int>(builtin_component_templates().size())) {
+        event->ignore();
+        return;
+    }
+    setFocus();
+    m_tools.place_component_at(index, world_point(event->position().toPoint()));
+    event->acceptProposedAction();
+}
+
+void CANVAS_SHOW::zoom_in()
+{
+    m_view.zoom_in(screen_point(QPoint(width() / 2, height() / 2)));
+    emit view_changed();
+    update();
+}
+
+void CANVAS_SHOW::zoom_out()
+{
+    m_view.zoom_out(screen_point(QPoint(width() / 2, height() / 2)));
+    emit view_changed();
+    update();
+}
+
+void CANVAS_SHOW::reset_view()
+{
+    m_view.reset_view(width(), height());
+    m_view_initialized = true;
+    emit view_changed();
+    update();
+}
+
+eda::core::Point2 CANVAS_SHOW::screen_point(const QPoint& point) const
+{
+    return {static_cast<double>(point.x()), static_cast<double>(height() - point.y())};
+}
+
+eda::core::Point2 CANVAS_SHOW::world_point(const QPoint& point) const
+{
+    return m_view.screen_to_world(screen_point(point));
+}
+
+eda::core::Rect2 CANVAS_SHOW::viewport_rect() const
+{
+    return eda::core::make_rect(world_point({0, 0}), world_point({width(), height()}));
+}
+
+VIEWPORT_STATE_DATA CANVAS_SHOW::viewport_state() const
+{
+    VIEWPORT_STATE_DATA state;
+    state.canvasSize = {width() / m_view.scale(), height() / m_view.scale()};
+    state.scaleFactor = m_view.scale();
+    state.translateVec = m_view.offset();
+    state.centerPoint = world_point({width() / 2, height() / 2});
+    state.viewMatrix = m_view.view_matrix();
+    state.viewPort = viewport_rect();
+    return state;
+}

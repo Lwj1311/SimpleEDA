@@ -3,21 +3,23 @@
 
 #include <QWidget>
 #include <QList>
-#include <selection_mask.h>
+#include "selection_mask.h"
+
 class QCheckBox;
 
 class SELECTION_FILTER_PANEL : public QWidget {
     Q_OBJECT
 public:
-    SELECTION_FILTER_PANEL(QWidget *parent = nullptr);
+    explicit SELECTION_FILTER_PANEL(QWidget* parent = nullptr);
 
 signals:
-    void filter_changed(const SELECTION_MASK &mask);
+    void filter_changed(const SELECTION_MASK& mask);
 
 private:
     void update_mask();
+
     QList<QCheckBox*> m_checkBoxes;
-    QCheckBox *m_cbAll;
+    QCheckBox* m_cbAll = nullptr;
 };
 
 #endif

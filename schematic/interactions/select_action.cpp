@@ -1,245 +1,245 @@
 #include "select_action.h"
-#include "../schematic_context.h"
-#include "../view/selection_manager.h"
-#include "../view/units.h"
-#include "../items/view_item.h"
-#include "../items/point_view_item.h"
-#include "../items/line_view_item.h"
-#include <QCursor>
+
+#include "editor_controller.h"
+#include "snap.h"
+#include "tool_manager.h"
 #include <QGuiApplication>
-#include "../view/canvas.h"
-#include <core/eda_defs.h>
-#include "../dialogs/general_property_panel.h"
-#include <QGuiApplication>
+#include <QKeyEvent>
 #include <QStyleHints>
 
+void SELECT_ACTION::on_mouse_press(const QPoint& screen, const eda::core::Point2& point,
+                                   Qt::MouseButton button, Qt::KeyboardModifiers)
+{
+    if (button != Qt::LeftButton) {
+        return;
+    }
+    m_start_screen = screen;
+    m_start = point;
+    m_current = point;
+    m_hit = m_owner.editor().hit_test(point);
 
-void SELECT_ACTION::onActivate(SCHEMATIC_CONTEXT* ctx) {
-    QGuiApplication::restoreOverrideCursor();
-    m_mode = InteractionMode::IDLE;
-}
-
-void SELECT_ACTION::onDeactivate(SCHEMATIC_CONTEXT* ctx) {
-    m_mode = InteractionMode::IDLE;
-    m_clicked_unselected_item = nullptr;
-}
-
-void SELECT_ACTION::onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    if (event->button() != Qt::LeftButton) return;
-
-    m_start_screen_pos = event->pos();
-    m_last_mouse_pos = event->pos();
-    
-    // 1. 统一转换坐标到内部单位
-    POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
-    auto manager = ctx->get_selection_manager();
-
-    // 2. 命中测试：看看点到了什么
-    auto hit_item = manager->QueryItemAt(internal_pos);
-
-    if (hit_item) {
-        if (manager->IsSelected(hit_item)) {
-            // 情况 A: 点在已选中物体上 -> 准备整体拖动
-            m_mode = InteractionMode::WAIT_DRAG;
-        } else {
-            // 情况 B: 点在未选中物体上 -> 暂存，如果没动就是单选，如果动了就是选它并拖拽
-            m_clicked_unselected_item = hit_item;
-            m_mode = InteractionMode::WAIT_DRAG;
+    // 导线端点优先于整体拖动：命中端点时进入端点拖拽。
+    if (const auto endpoint = find_wire_endpoint(point)) {
+        auto& editor = m_owner.editor();
+        if (!editor.is_selected(endpoint->id)) {
+            editor.select_only(endpoint->id);
         }
-    } else {
-        // 情况 C: 点在空白处 -> 开启框选模式
-        m_mode = InteractionMode::BOX_SELECTING;
-        m_selection_box.setEmpty();
-        m_selection_box.extend(internal_pos);
+        m_wire_id = endpoint->id;
+        m_moving_start = endpoint->move_start;
+        m_fixed_endpoint = endpoint->grabbed;
+        m_other_endpoint = endpoint->other;
+        m_wire_drag_active = false;
+        m_mode = Mode::DraggingWireEndpoint;
+        m_owner.refresh();
+        return;
+    }
+
+    m_mode = m_hit ? Mode::Pressed : Mode::BoxSelecting;
+}
+
+void SELECT_ACTION::on_mouse_move(const QPoint& screen, const eda::core::Point2& point,
+                                  Qt::KeyboardModifiers modifiers)
+{
+    m_current = point;
+    auto& editor = m_owner.editor();
+    if (m_mode == Mode::DraggingWireEndpoint) {
+        if (!m_wire_drag_active && dragged_far_enough(screen)) {
+            m_wire_drag_active = true;
+        }
+        if (m_wire_drag_active) {
+            m_current = wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
+                                           modifiers.testFlag(Qt::AltModifier),
+                                           modifiers.testFlag(Qt::ShiftModifier));
+            m_owner.refresh();
+        }
+        return;
+    }
+    if (m_mode == Mode::Pressed && dragged_far_enough(screen)) {
+        if (!editor.is_selected(m_hit)) {
+            if (modifiers & Qt::ControlModifier) {
+                editor.toggle_selection(m_hit);
+            } else {
+                editor.select_only(m_hit);
+            }
+        }
+        m_mode = Mode::Dragging;
+    }
+    if (m_mode == Mode::Dragging || m_mode == Mode::BoxSelecting) {
+        m_owner.refresh();
     }
 }
 
-void SELECT_ACTION::onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    QPoint current_pos = event->pos();
-    
-    // 阈值判断：移动超过一定像素才认为不是单击
-    int drag_threshold = QGuiApplication::styleHints()->startDragDistance();
-    bool moved_enough = (current_pos - m_start_screen_pos).manhattanLength() > drag_threshold;
-
+void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Point2& point,
+                                     Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
+{
+    if (button != Qt::LeftButton) {
+        return;
+    }
+    m_current = point;
+    auto& editor = m_owner.editor();
+    const bool additive = modifiers.testFlag(Qt::ControlModifier);
     switch (m_mode) {
-        case InteractionMode::WAIT_DRAG:
-            if (moved_enough) {
-                // 转换状态：从“等待”进入“正式拖拽”
-                if (m_clicked_unselected_item) {
-                    // 如果之前点的是未选中的，现在正式选中它
-                    ctx->get_selection_manager()->Clear();
-                    ctx->get_selection_manager()->Add(m_clicked_unselected_item);
-                    m_clicked_unselected_item = nullptr;
-                }
-                m_mode = InteractionMode::DRAGGING;
-                ctx->get_canvas()->setCursor(Qt::SizeAllCursor);
-            }
-            break;
-
-        case InteractionMode::DRAGGING:
-            handleDragging(event, ctx);
-            break;
-
-        case InteractionMode::BOX_SELECTING:
-            handleBoxSelecting(event, ctx);
-            break;
-
-        default:
-            break;
-    }
-}
-
-void SELECT_ACTION::onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    if (event->button() != Qt::LeftButton) return;
-
-    QPoint current_pos = event->pos();
-
-    auto manager = ctx->get_selection_manager();
-
-    if (m_mode == InteractionMode::WAIT_DRAG) {
-        // 情况 1: 用户只是点了一下，没怎么动 -> 执行“单选”逻辑
-        if (!(event->modifiers() & Qt::ControlModifier)) {
-            manager->Clear(); // 非 Ctrl 下清除旧选择
-        }
-
-        POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
-        auto item = manager->QueryItemAt(internal_pos);
-        if (item) manager->Add(item);
-    } 
-    else if (m_mode == InteractionMode::BOX_SELECTING) {
-        // 情况 2: 框选结束 -> 查找框内物体
-        if (!(event->modifiers() & Qt::ControlModifier)) {
-            manager->Clear();
-        }
-
-         // 阈值判断：移动超过一定像素才认为不是单击
-        int drag_threshold = QGuiApplication::styleHints()->startDragDistance();
-        bool moved_enough = (current_pos - m_start_screen_pos).manhattanLength() > drag_threshold;
-
-        if(moved_enough)
-        {
-            std::vector<std::shared_ptr<eda::graphics::VIEW_ITEM>> box_items;
-            manager->QueryItemsInBox(m_selection_box, box_items , m_left_to_right);
-            for (auto item : box_items) 
-            {
-                manager->Add(item);
-            }
-            
-        }
-
-        
-    }
-
-    // 重置
-    m_mode = InteractionMode::IDLE;
-    m_clicked_unselected_item = nullptr;
-    ctx->get_canvas()->setCursor(Qt::ArrowCursor);
-
-    //更新属性列表
-    ctx->get_prop_panel()->setItems(manager->get_selected_items());
-    //更新状态栏
-    ctx->update_status_message(QString("selected items size : %1").arg(manager->Count()));
-    ctx->update_canvas();
-}
-
-void SELECT_ACTION::handleDragging(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    POINT2D delta = calculateInternalDelta(m_last_mouse_pos, event->pos(), ctx);
-    
-    auto manager = ctx->get_selection_manager();
-    for (auto& weak_ptr : manager->get_selected_items()) 
-    {
-
-        if (auto item = weak_ptr.lock())
-        {
-            item->Move(delta); // 虚函数调用，实现多态移动
-        }
-    }
-    
-    m_last_mouse_pos = event->pos();
-    ctx->update_canvas();
-}
-
-void SELECT_ACTION::handleBoxSelecting(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    POINT2D internal_pos = ctx->get_internal_pos_from_screen_pos(event->pos(), true);
-    POINT2D start_internal = ctx->get_internal_pos_from_screen_pos(m_start_screen_pos, true);
-
-    m_selection_box.setEmpty();
-    m_selection_box.extend(start_internal);
-    m_selection_box.extend(internal_pos);
-    m_left_to_right = (start_internal.x() < internal_pos.x());
-    
-    ctx->update_canvas(); // 这里的重绘会让 Canvas 绘制预览框
-}
-
-POINT2D SELECT_ACTION::calculateInternalDelta(const QPoint& last, const QPoint& current, SCHEMATIC_CONTEXT* ctx) {
-    // 将屏幕像素差转换为世界坐标差，再转为内部单位
-    POINT2D p1 = ctx->get_internal_pos_from_screen_pos(last, true);
-    POINT2D p2 = ctx->get_internal_pos_from_screen_pos(current, true);
-    return p2 - p1;
-}
-
-void SELECT_ACTION::onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {
-    auto manager = ctx->get_selection_manager();
-
-    // 1. 处理 ESC 键：多级退出逻辑
-    if (event->key() == Qt::Key_Escape) {
-        if (m_mode != InteractionMode::IDLE) {
-            // 如果正在拖拽或框选，先取消当前动作，不清除选中集
-            m_mode = InteractionMode::IDLE;
-            m_clicked_unselected_item = nullptr;
-            ctx->get_canvas()->setCursor(Qt::ArrowCursor);
-            // 注意：如果是取消拖拽，通常需要一种机制回滚位置，这里简单处理为停止动作
+    case Mode::Pressed:
+        if (additive) {
+            editor.toggle_selection(m_hit);
         } else {
-            // 如果处于空闲状态，则清空选择集
-            manager->Clear();
+            editor.select_only(m_hit);
         }
-        ctx->update_status_message("press Key_Escape.");
-        ctx->update_canvas();
-        return;
-    }
-
-    // 2. 处理删除键 (Delete / Backspace)
-    if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
-        auto& selected = manager->get_selected_items();
-        if (!selected.empty()) {
-            // 建议：调用 context 的删除接口，以便处理 Undo/Redo
-            // ctx->delete_items(selected); 
-            manager->Clear(); // 删除后清空选择列表
-            ctx->update_canvas();
-        }
-        return;
-    }
-
-    // 3. 处理全选 (Ctrl + A)
-    if (event->key() == Qt::Key_A && (event->modifiers() & Qt::ControlModifier)) {
-        manager->Clear();
-        // 这里的逻辑应该是从 Scene 获取所有允许类型的图元并 Add
-        // std::vector<std::shared_ptr<VIEW_ITEM>> all_items;
-        // ctx->get_scene()->get_all_items(all_items);
-        // for(auto& item : all_items) { if(manager->IsTypeAllowed(item->getType())) manager->Add(item); }
-        ctx->update_canvas();
-        return;
-    }
-
-    // 4. 处理方向键微调 (Nudging)
-    if (m_mode == InteractionMode::IDLE) {
-        POINT2D nudge_delta(0, 0);
-        double step = Units::mm_to_internal(0.1); // 默认微调步长 0.1mm
-
-        switch (event->key()) {
-            case Qt::Key_Up:    nudge_delta = POINT2D(0, step);  break;
-            case Qt::Key_Down:  nudge_delta = POINT2D(0, -step); break;
-            case Qt::Key_Left:  nudge_delta = POINT2D(-step, 0); break;
-            case Qt::Key_Right: nudge_delta = POINT2D(step, 0);  break;
-            default: return;
-        }
-
-        auto& selected = manager->get_selected_items();
-        for (auto& weak_ptr : selected) {
-            if (auto item = weak_ptr.lock()) {
-                item->Move(nudge_delta);
+        break;
+    case Mode::Dragging:
+        editor.move_selected(m_current - m_start);
+        break;
+    case Mode::DraggingWireEndpoint:
+        if (m_wire_drag_active) {
+            const eda::core::Point2 target =
+                wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
+                                   modifiers.testFlag(Qt::AltModifier),
+                                   modifiers.testFlag(Qt::ShiftModifier));
+            // 避免拖成零长度导线。
+            if (!target.isApprox(m_fixed_endpoint, 1e-9) &&
+                !target.isApprox(m_other_endpoint, 1e-9)) {
+                editor.move_wire_endpoint(m_wire_id, m_moving_start, target);
             }
         }
-        ctx->update_canvas();
+        break;
+    case Mode::BoxSelecting:
+        if (dragged_far_enough(screen)) {
+            editor.select_rectangle(m_start, m_current, additive);
+        } else if (!additive) {
+            editor.clear_selection();
+        }
+        break;
+    case Mode::Idle:
+        break;
     }
+    reset_interaction();
+    m_owner.refresh();
+}
+
+void SELECT_ACTION::on_key_press(QKeyEvent& event)
+{
+    auto& editor = m_owner.editor();
+    if (event.key() == Qt::Key_Escape) {
+        if (m_mode == Mode::Idle) {
+            editor.clear_selection();
+        } else {
+            reset_interaction();
+        }
+        m_owner.refresh();
+        event.accept();
+    } else if (event.key() == Qt::Key_Delete || event.key() == Qt::Key_Backspace) {
+        editor.delete_selection();
+        event.accept();
+    } else if (event.key() == Qt::Key_A && event.modifiers().testFlag(Qt::ControlModifier)) {
+        editor.select_all();
+        event.accept();
+    }
+}
+
+std::vector<PREVIEW_PRIMITIVE> SELECT_ACTION::preview() const
+{
+    eda::core::Style style;
+    style.stroke_color = 0xFF0078D4;
+    style.line_width = 0.1;
+    if (m_mode == Mode::BoxSelecting) {
+        const auto rect = eda::core::make_rect(m_start, m_current);
+        return {{eda::core::Rectangle{rect.min(), rect.diagonal()}, style}};
+    }
+    if (m_mode == Mode::DraggingWireEndpoint) {
+        if (!m_wire_drag_active) {
+            return {};
+        }
+        return {{eda::core::Entity{eda::core::Wire{m_fixed_endpoint, m_current}}, style}};
+    }
+    if (m_mode != Mode::Dragging) {
+        return {};
+    }
+
+    std::vector<PREVIEW_PRIMITIVE> result;
+    const auto delta = m_current - m_start;
+    const auto& editor = m_owner.editor();
+
+    // Pin 的拖动重定向为拖动父器件，预览需与移动结果保持一致。
+    std::vector<eda::core::ObjectId> ids;
+    for (const auto id : editor.selected_ids()) {
+        const auto* object = editor.document().find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            ids.push_back(pin->parent_id);
+        } else {
+            ids.push_back(id);
+        }
+    }
+    for (const auto id : editor.document().expand_with_children(ids)) {
+        const auto* object = editor.document().find(id);
+        if (object && !object->locked) {
+            result.push_back({eda::core::translated(object->entity, delta), object->style});
+        }
+    }
+    return result;
+}
+
+std::optional<SELECT_ACTION::WireEndpointHit> SELECT_ACTION::find_wire_endpoint(
+    const eda::core::Point2& point) const
+{
+    constexpr double kGrabRadius = 0.8;
+    const auto& editor = m_owner.editor();
+    const auto& document = editor.document();
+    const auto try_wire = [&point, kGrabRadius](const eda::core::Object& object,
+                                                std::optional<WireEndpointHit>& best,
+                                                double& best_distance) {
+        const auto* wire = std::get_if<eda::core::Wire>(&object.entity);
+        if (wire == nullptr) {
+            return;
+        }
+        const double start_distance = (wire->start - point).norm();
+        if (start_distance <= best_distance) {
+            best_distance = start_distance;
+            best = WireEndpointHit{object.id, true, wire->start, wire->end};
+        }
+        const double end_distance = (wire->end - point).norm();
+        if (end_distance <= best_distance) {
+            best_distance = end_distance;
+            best = WireEndpointHit{object.id, false, wire->end, wire->start};
+        }
+    };
+
+    // 优先当前选中的导线，避免共享端点处误拖其他导线。
+    std::optional<WireEndpointHit> best;
+    double best_distance = kGrabRadius;
+    for (const eda::core::ObjectId id : editor.selected_ids()) {
+        if (const eda::core::Object* object = document.find(id)) {
+            if (!object->locked) {
+                try_wire(*object, best, best_distance);
+            }
+        }
+    }
+    if (best) {
+        return best;
+    }
+
+    for (const auto& [id, object] : document.objects()) {
+        (void)id;
+        if (!object.locked) {
+            try_wire(object, best, best_distance);
+        }
+    }
+    return best;
+}
+
+bool SELECT_ACTION::dragged_far_enough(const QPoint& screen) const
+{
+    return (screen - m_start_screen).manhattanLength() >=
+           QGuiApplication::styleHints()->startDragDistance();
+}
+
+void SELECT_ACTION::reset_interaction()
+{
+    m_mode = Mode::Idle;
+    m_hit = {};
+    m_wire_id = {};
+    m_moving_start = false;
+    m_wire_drag_active = false;
 }

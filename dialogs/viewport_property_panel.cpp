@@ -1,5 +1,4 @@
 #include "viewport_property_panel.h"
-#include "../view/units.h"
 #include <QVBoxLayout>
 #include <QTreeWidget>
 #include <QPushButton>
@@ -69,7 +68,6 @@ void VIEWPORT_PROPERTY_PANEL::setData(const VIEWPORT_STATE_DATA &data)
     // --- 视图变换 (REAL, VECTOR2D) ---
     entries.push_back({"视图变换", "缩放比例", QString::fromStdString(data.getZoomString()), PROP_TYPE::READ_ONLY});
 
-    // QString posStr = QString("X:%1, Y:%2").arg(Units::internal_to_mm(data.centerPoint.x()), 0, 'f', 2).arg(Units::internal_to_mm(data.centerPoint.y()), 0, 'f', 2);
     entries.push_back({"视图变换", "中心坐标", QString::fromStdString(data.getCenterPointDescription()), PROP_TYPE::READ_ONLY});
 
     entries.push_back({"视图变换", "视口大小", QString::fromStdString(data.getViewportDescription()), PROP_TYPE::READ_ONLY});

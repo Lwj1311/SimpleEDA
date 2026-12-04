@@ -53,6 +53,9 @@ TEST_F(ActionsManagerTest, FileActions)
     
     QAction* action_save = manager->get_action_save();
     EXPECT_NE(action_save, nullptr);
+
+    QAction* action_save_as = manager->get_action_save_as();
+    EXPECT_NE(action_save_as, nullptr);
 }
 
 TEST_F(ActionsManagerTest, EditActions)

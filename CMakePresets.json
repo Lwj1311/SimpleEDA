@@ -11,95 +11,66 @@
         "strategy": "external"
       },
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "CMAKE_BUILD_TYPE": "Debug",
-        "QA_TESTS": "OFF",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "BUILD_TESTING": "ON",
         "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
     {
       "name": "VS2022-Release",
-      "generator": "Visual Studio 17 2022",
+      "inherits": "VS2022-Debug",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "installDir": "${sourceDir}/install/${presetName}",
-      "architecture": {
-        "value": "x64",
-        "strategy": "external"
-      },
+      "installDir": "${sourceDir}/install/${presetName}"
+    },
+    {
+      "name": "Ninja-Debug",
+      "displayName": "Ninja Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "CMAKE_BUILD_TYPE": "Release",
-        "QA_TESTS": "OFF",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": "ON",
         "SARIBBON_BUILD_EXAMPLES": "OFF"
       }
     },
     {
-      "name": "Ninja-Debug",
-      "displayName": "Ninja Config(Debug)",
-        "description": "Use vcpkg toolchain with wxWidgets",
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/",
-            "environment": {
-                "HTTP_PROXY": "http://127.0.0.1:51081",
-                "HTTPS_PROXY": "http://127.0.0.1:51081",
-                "ALL_PROXY": "socks5://127.0.0.1:51081"
-            },
-            "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_BUILD_TYPE": "Debug",
-                "QA_TESTS": "OFF",
-                "SARIBBON_BUILD_EXAMPLES": "OFF",
-                "PowerShell_EXECUTABLE": {
-                    "type": "FILEPATH",
-                    "value": "C:/Program Files/PowerShell/7/pwsh.exe"
-                }
-            }
-    },
-    {
       "name": "Ninja-Release",
-      "displayName": "Ninja Config(Release)",
-        "description": "Use vcpkg toolchain with wxWidgets",
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/",
-            "environment": {
-                "HTTP_PROXY": "http://127.0.0.1:51081",
-                "HTTPS_PROXY": "http://127.0.0.1:51081",
-                "ALL_PROXY": "socks5://127.0.0.1:51081"
-            },
-            "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "D:/Vcpkg/vcpkg/scripts/buildsystems/vcpkg.cmake",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_BUILD_TYPE": "Release",
-                "QA_TESTS": "OFF",
-                "SARIBBON_BUILD_EXAMPLES": "OFF",
-                "PowerShell_EXECUTABLE": {
-                    "type": "FILEPATH",
-                    "value": "C:/Program Files/PowerShell/7/pwsh.exe"
-                }
-            }
+      "displayName": "Ninja Release",
+      "inherits": "Ninja-Debug",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "Build Debug",
       "configurePreset": "Ninja-Debug",
-      "description": "Build using the default configure preset",
-      "targets": [
-        "all"
-      ],
-      "configuration": "Debug",
-      "cleanFirst": false
+      "targets": ["all"]
     },
     {
       "name": "Build Release",
       "configurePreset": "Ninja-Release",
-      "description": "Build using the default configure preset",
-      "targets": [
-        "all"
-      ],
-      "configuration": "Release",
-      "cleanFirst": false
+      "targets": ["all"]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "Test Debug",
+      "configurePreset": "Ninja-Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "Test Release",
+      "configurePreset": "Ninja-Release",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

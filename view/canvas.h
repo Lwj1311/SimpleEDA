@@ -1,92 +1,59 @@
-/*
- * canvas.h
- *
- * Author: Liu Weijian
- * Date: 2026-02-07
- * Email: lweijian210@gmail.com
- *
- * Description: Canvas class for EDA drawing area with light warm color background and canvas-related functionality.
- *
- * Last Modified: 2026-02-08
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
 #ifndef CANVAS_H
 #define CANVAS_H
 
+#include "renderer.h"
+#include "schematic_grid.h"
+#include "view_manager.h"
+#include "viewport_state_data.h"
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
-#include <core/core_basic_types.h>
 
+class EditorController;
+class ToolController;
+class QDragEnterEvent;
+class QDragMoveEvent;
+class QDropEvent;
 
-class SCHEMATIC_GRID;
-class SCHEMATIC_CONTEXT;
-
-// namespace eda {
-// namespace graphics {
-//     class CANVAS_COROUTINE_MANAGER;
-// }}
-
-// using namespace eda::graphics;
-
-class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions
-{
+class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions {
     Q_OBJECT
 public:
-    explicit CANVAS_SHOW(QWidget *parent = nullptr);
-    ~CANVAS_SHOW();
+    CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent = nullptr);
 
-    // Set view parameters
-    void set_view_parameters(double scale, const POINT2D& offset);
+    void zoom_in();
+    void zoom_out();
+    void reset_view();
+    VIEWPORT_STATE_DATA viewport_state() const;
 
-    // Set schematic context
-    void set_schematic_context(SCHEMATIC_CONTEXT* context);
-
-    // Update canvas
-    void update();
-
-    // Draw grid
-    void draw_grid(const MATRIX3D& view_matrix);
+signals:
+    void coordinates_changed(double x_mm, double y_mm);
+    void view_changed();
 
 protected:
     void initializeGL() override;
     void paintGL() override;
-    void resizeGL(int w, int h) override;
-
-    // Mouse event handlers
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
-    
-    // Keyboard event handler
-    void keyPressEvent(QKeyEvent *event) override;
-
-    
-
-// //协程
-// private:
-//     eda::graphics::CANVAS_COROUTINE_MANAGER*  m_coroutine_manager;
+    void resizeGL(int width, int height) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private:
-    // View properties
-    double m_scale;
-    POINT2D m_offset;
+    eda::core::Point2 screen_point(const QPoint& point) const;
+    eda::core::Point2 world_point(const QPoint& point) const;
+    eda::core::Rect2 viewport_rect() const;
 
-    // Mouse interaction
-    bool m_is_panning;
+    EditorController& m_editor;
+    ToolController& m_tools;
+    eda::graphics::VIEW_MANAGER m_view;
+    RENDERER m_renderer;
+    SCHEMATIC_GRID m_grid;
+    bool m_is_panning = false;
+    bool m_view_initialized = false;
     QPoint m_last_mouse_pos;
-    bool m_is_dragging; // Whether we're dragging selected items
-
-    // Schematic context
-    SCHEMATIC_CONTEXT* m_context;
-
-    // Grid
-    SCHEMATIC_GRID* m_grid;
-
-    double  mouse_move_sensitivity = 0.5; // Adjust this value to control panning speed
 };
 
-#endif // CANVAS_H
+#endif

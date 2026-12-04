@@ -1,0 +1,487 @@
+#include "editor_controller.h"
+
+#include "core/connectivity.h"
+#include "core/io/schematic_json.h"
+#include <algorithm>
+#include <cmath>
+#include <exception>
+#include <filesystem>
+
+namespace {
+
+std::filesystem::path to_path(const QString& path)
+{
+#ifdef _WIN32
+    return std::filesystem::path(path.toStdWString());
+#else
+    return std::filesystem::path(path.toUtf8().constData());
+#endif
+}
+
+void set_error(QString* error, const std::exception& exception)
+{
+    if (error) {
+        *error = QString::fromUtf8(exception.what());
+    }
+}
+
+eda::core::Style wire_style()
+{
+    eda::core::Style style;
+    style.stroke_color = 0xFF1A7F37;
+    style.line_width = 0.2;
+    return style;
+}
+
+} // namespace
+
+EditorController::EditorController(QObject* parent)
+    : QObject(parent)
+{
+    m_scene.rebuild(m_document);
+}
+
+bool EditorController::can_undo() const
+{
+    return m_history.can_undo();
+}
+
+bool EditorController::can_redo() const
+{
+    return m_history.can_redo();
+}
+
+void EditorController::new_file()
+{
+    m_document = eda::core::Document{};
+    m_scene.rebuild(m_document);
+    m_selection.clear();
+    m_history.clear();
+    m_file_path.clear();
+    set_dirty(false);
+    emit file_changed();
+    emit document_changed();
+    emit selection_changed();
+    emit history_changed();
+}
+
+bool EditorController::open_file(const QString& path, QString* error)
+{
+    try {
+        auto loaded = eda::core::load_json(to_path(path));
+        m_document = std::move(loaded);
+        m_scene.rebuild(m_document);
+        m_selection.clear();
+        m_history.clear();
+        m_file_path = path;
+        set_dirty(false);
+        emit file_changed();
+        emit document_changed();
+        emit selection_changed();
+        emit history_changed();
+        return true;
+    } catch (const std::exception& exception) {
+        set_error(error, exception);
+        return false;
+    }
+}
+
+bool EditorController::save_file(QString* error)
+{
+    if (m_file_path.isEmpty()) {
+        if (error) {
+            *error = tr("No file path. Use Save As.");
+        }
+        return false;
+    }
+    try {
+        eda::core::save_json(m_document, to_path(m_file_path));
+        set_dirty(false);
+        return true;
+    } catch (const std::exception& exception) {
+        set_error(error, exception);
+        return false;
+    }
+}
+
+bool EditorController::save_file_as(const QString& path, QString* error)
+{
+    if (path.isEmpty()) {
+        return false;
+    }
+    try {
+        eda::core::save_json(m_document, to_path(path));
+        m_file_path = path;
+        set_dirty(false);
+        emit file_changed();
+        return true;
+    } catch (const std::exception& exception) {
+        set_error(error, exception);
+        return false;
+    }
+}
+
+eda::core::ObjectId EditorController::add_line(const eda::core::Point2& start,
+                                               const eda::core::Point2& end)
+{
+    const auto change = m_history.add(m_document, eda::core::Line{start, end});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_rectangle(const eda::core::Point2& first,
+                                                    const eda::core::Point2& second)
+{
+    const auto rect = eda::core::make_rect(first, second);
+    const auto change = m_history.add(
+        m_document, eda::core::Rectangle{rect.min(), rect.diagonal()});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_point(const eda::core::Point2& position)
+{
+    const auto change = m_history.add(m_document, eda::core::Point{position});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_wire(const eda::core::Point2& start,
+                                               const eda::core::Point2& end)
+{
+    const auto points = eda::core::plan_junctions(m_document, start, end);
+    std::vector<eda::core::Junction> junctions;
+    junctions.reserve(points.size());
+    for (const auto& point : points) {
+        junctions.push_back(eda::core::Junction{point});
+    }
+    const auto change = m_history.add_wire(m_document, eda::core::Wire{start, end}, junctions,
+                                           wire_style());
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+void EditorController::begin_wire_group()
+{
+    m_history.begin_add_group();
+}
+
+void EditorController::end_wire_group()
+{
+    m_history.end_add_group();
+    // 合并期间未向撤销栈压入命令，这里补发一次历史变化以刷新撤销按钮状态。
+    emit history_changed();
+}
+
+void EditorController::move_wire_endpoint(eda::core::ObjectId id, bool move_start,
+                                          const eda::core::Point2& position)
+{
+    const auto change = m_history.move_wire_endpoint(m_document, id, move_start, position);
+    if (!change.empty()) {
+        publish_change(change);
+    }
+}
+
+eda::core::ObjectId EditorController::place_component(const eda::core::Component& component,
+                                                      const std::vector<eda::core::Pin>& pins)
+{
+    const auto change = m_history.add_component(m_document, component, pins);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+void EditorController::transform_component(eda::core::ObjectId id, double rotation, bool mirrored)
+{
+    const auto* object = m_document.find(id);
+    if (!object || object->locked) {
+        return;
+    }
+    publish_change(m_history.transform_component(m_document, id, rotation, mirrored));
+}
+
+void EditorController::rotate_selected_component(int quarter_turns)
+{
+    if (quarter_turns == 0) {
+        return;
+    }
+    eda::core::ObjectId target;
+    for (const auto id : m_selection.ids()) {
+        const auto* object = m_document.find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        if (std::get_if<eda::core::Component>(&object->entity)) {
+            target = id;
+            break;
+        }
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            target = pin->parent_id;
+            break;
+        }
+    }
+    if (!target) {
+        return;
+    }
+    const auto* object = m_document.find(target);
+    if (!object || object->locked) {
+        return;
+    }
+    const auto* component = std::get_if<eda::core::Component>(&object->entity);
+    if (!component) {
+        return;
+    }
+    double rotation = std::fmod(component->rotation + 90.0 * quarter_turns, 360.0);
+    if (rotation < 0.0) {
+        rotation += 360.0;
+    }
+    transform_component(target, rotation, component->mirrored);
+}
+
+void EditorController::update_object(const eda::core::Object& object)
+{
+    const auto* current = m_document.find(object.id);
+    if (!current || current->locked) {
+        return;
+    }
+    publish_change(m_history.update(m_document, object));
+}
+
+void EditorController::delete_selection()
+{
+    std::vector<eda::core::ObjectId> ids;
+    for (const auto id : m_selection.ids()) {
+        const auto* object = m_document.find(id);
+        if (object && !object->locked) {
+            ids.push_back(id);
+        }
+    }
+    publish_change(m_history.remove(m_document, ids));
+}
+
+void EditorController::move_selected(const eda::core::Vector2& delta)
+{
+    if (delta.isZero(0.0)) {
+        return;
+    }
+    std::vector<eda::core::ObjectId> ids;
+    for (const auto id : m_selection.ids()) {
+        const auto* object = m_document.find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        // Pin 不允许独立拖动：重定向为拖动其所属 Component，避免产生游离 Pin。
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            const auto* parent = m_document.find(pin->parent_id);
+            if (parent && !parent->locked) {
+                ids.push_back(pin->parent_id);
+            }
+        } else {
+            ids.push_back(id);
+        }
+    }
+    publish_change(m_history.move(m_document, ids, delta));
+}
+
+void EditorController::undo()
+{
+    if (m_history.can_undo()) {
+        publish_change(m_history.undo(m_document));
+    }
+}
+
+void EditorController::redo()
+{
+    if (m_history.can_redo()) {
+        publish_change(m_history.redo(m_document));
+    }
+}
+
+eda::core::ObjectId EditorController::hit_test(const eda::core::Point2& point) const
+{
+    constexpr double tolerance_mm = 0.5;
+    const auto candidates = m_scene.query_point(point, tolerance_mm);
+    const auto matches = [&](eda::core::ObjectId id, bool want_pin) {
+        const auto* object = m_document.find(id);
+        if (!object || !object->visible || object->locked || !type_allowed(*object)) {
+            return false;
+        }
+        if ((eda::core::type_of(*object) == eda::core::ObjectType::Pin) != want_pin) {
+            return false;
+        }
+        return eda::core::hit_test(*object, point, tolerance_mm);
+    };
+
+    // 引脚是布线吸附目标，必须优先于器件本体被选中。
+    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+        if (matches(*it, true)) {
+            return *it;
+        }
+    }
+    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+        if (matches(*it, false)) {
+            return *it;
+        }
+    }
+    return {};
+}
+
+bool EditorController::is_selected(eda::core::ObjectId id) const
+{
+    return m_selection.contains(id);
+}
+
+std::vector<eda::core::ObjectId> EditorController::selected_ids() const
+{
+    return m_selection.ids();
+}
+
+void EditorController::select_only(eda::core::ObjectId id)
+{
+    const auto previous = m_selection.ids();
+    m_selection.clear();
+    const auto* object = m_document.find(id);
+    if (object && object->visible && !object->locked && type_allowed(*object)) {
+        m_selection.add(id);
+    }
+    if (previous != m_selection.ids()) {
+        emit selection_changed();
+    }
+}
+
+void EditorController::toggle_selection(eda::core::ObjectId id)
+{
+    const auto previous = m_selection.ids();
+    if (m_selection.contains(id)) {
+        m_selection.remove(id);
+    } else {
+        const auto* object = m_document.find(id);
+        if (object && object->visible && !object->locked && type_allowed(*object)) {
+            m_selection.add(id);
+        }
+    }
+    if (previous != m_selection.ids()) {
+        emit selection_changed();
+    }
+}
+
+void EditorController::select_rectangle(const eda::core::Point2& first,
+                                        const eda::core::Point2& second, bool additive)
+{
+    const auto previous = m_selection.ids();
+    if (!additive) {
+        m_selection.clear();
+    }
+    const auto rect = eda::core::make_rect(first, second);
+    std::vector<eda::core::ObjectId> hits;
+    for (const auto id : m_scene.query(rect)) {
+        const auto* object = m_document.find(id);
+        if (object && object->visible && !object->locked && type_allowed(*object) &&
+            eda::core::intersects(*object, rect)) {
+            hits.push_back(id);
+        }
+    }
+    // 框选命中器件时连同其 Pin 一起选中，避免半选状态。
+    for (const auto id : m_document.expand_with_children(hits)) {
+        const auto* object = m_document.find(id);
+        if (object && object->visible && !object->locked && type_allowed(*object)) {
+            m_selection.add(id);
+        }
+    }
+    if (previous != m_selection.ids()) {
+        emit selection_changed();
+    }
+}
+
+void EditorController::select_all()
+{
+    const auto previous = m_selection.ids();
+    m_selection.clear();
+    std::vector<eda::core::ObjectId> ids;
+    ids.reserve(m_document.size());
+    for (const auto& [id, object] : m_document.objects()) {
+        (void)object;
+        ids.push_back(id);
+    }
+    for (const auto id : m_document.expand_with_children(ids)) {
+        const auto* object = m_document.find(id);
+        if (object && object->visible && !object->locked && type_allowed(*object)) {
+            m_selection.add(id);
+        }
+    }
+    if (previous != m_selection.ids()) {
+        emit selection_changed();
+    }
+}
+
+void EditorController::clear_selection()
+{
+    if (!m_selection.empty()) {
+        m_selection.clear();
+        emit selection_changed();
+    }
+}
+
+void EditorController::set_filter(const SELECTION_MASK& filter)
+{
+    m_filter = filter;
+    const auto previous = m_selection.ids();
+    for (const auto id : previous) {
+        const auto* object = m_document.find(id);
+        if (!object || !type_allowed(*object)) {
+            m_selection.remove(id);
+        }
+    }
+    if (previous != m_selection.ids()) {
+        emit selection_changed();
+    }
+}
+
+void EditorController::publish_change(const eda::core::ChangeSet& change, bool modifies_document)
+{
+    if (change.empty()) {
+        return;
+    }
+    m_scene.apply_change(m_document, change);
+    m_selection.prune(m_document);
+    for (const auto id : std::vector<eda::core::ObjectId>(m_selection.ids())) {
+        const auto* object = m_document.find(id);
+        if (!object || !object->visible || object->locked || !type_allowed(*object)) {
+            m_selection.remove(id);
+        }
+    }
+    if (modifies_document) {
+        set_dirty(true);
+    }
+    emit document_changed();
+    emit selection_changed();
+    emit history_changed();
+}
+
+void EditorController::set_dirty(bool dirty)
+{
+    if (m_dirty != dirty) {
+        m_dirty = dirty;
+        emit dirty_changed();
+    }
+}
+
+bool EditorController::type_allowed(const eda::core::Object& object) const
+{
+    switch (eda::core::type_of(object)) {
+    case eda::core::ObjectType::Line:
+        return m_filter.line;
+    case eda::core::ObjectType::Rectangle:
+        return m_filter.rectangle;
+    case eda::core::ObjectType::Point:
+        return m_filter.point;
+    case eda::core::ObjectType::Component:
+        return m_filter.component;
+    case eda::core::ObjectType::Pin:
+        return m_filter.pin;
+    case eda::core::ObjectType::Wire:
+    case eda::core::ObjectType::Junction:
+    case eda::core::ObjectType::NetLabel:
+        return true;
+    }
+    return false;
+}

@@ -1,253 +1,286 @@
 #include "general_property_panel.h"
-#include <QVBoxLayout>
-#include <QHeaderView>
-#include "../schematic/items/view_item.h"
-#include <QPushButton>
-#include <QColorDialog>
+
+#include "editor_controller.h"
 #include <QCheckBox>
+#include <QColor>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDoubleValidator>
+#include <QHeaderView>
+#include <QLabel>
 #include <QLineEdit>
-#include "../view/units.h"
-GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(QWidget *parent) : QWidget(parent)
-{
-    setupUi();
-}
+#include <QPushButton>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+#include <algorithm>
+#include <cmath>
 
-void GENERAL_PROPERTY_PANEL::setupUi()
+GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget* parent)
+    : QWidget(parent)
+    , m_editor(editor)
 {
-    // 1. 设置主布局
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-
-    // 2. 初始化 TreeWidget
-    m_treeWidget = new QTreeWidget(this);
-    m_treeWidget->setColumnCount(2);
-    m_treeWidget->setHeaderLabels({"名称", "值"});
-
-    // 3. 优化视觉与交互配置
-    m_treeWidget->header()->setStretchLastSection(true);
-    m_treeWidget->setColumnWidth(0, 100);
-    m_treeWidget->header()->setSectionResizeMode(0, QHeaderView::Interactive);
-
-    // 允许属性面板显示虚线连接符，增强层级感
-    m_treeWidget->setRootIsDecorated(true);
-
-    // 设置交替行颜色，方便阅读
-    m_treeWidget->setAlternatingRowColors(true);
-
-    // 4. 将 TreeWidget 填满布局
-    layout->addWidget(m_treeWidget);
+    m_tree = new QTreeWidget(this);
+    m_tree->setColumnCount(2);
+    m_tree->setHeaderLabels({tr("名称"), tr("值")});
+    m_tree->header()->setStretchLastSection(true);
+    m_tree->setColumnWidth(0, 110);
+    m_tree->setAlternatingRowColors(true);
+    layout->addWidget(m_tree);
 }
 
-void GENERAL_PROPERTY_PANEL::addProperty(QTreeWidgetItem *parent, QString name, QWidget *editor)
+void GENERAL_PROPERTY_PANEL::refresh()
 {
-    QTreeWidgetItem *item = new QTreeWidgetItem(parent);
+    m_tree->clear();
+    const auto selected = m_editor.selected_ids();
+    if (selected.size() != 1) {
+        if (!selected.empty()) {
+            auto* item = new QTreeWidgetItem(m_tree);
+            item->setText(0, tr("已选择 %1 个对象").arg(selected.size()));
+            item->setFirstColumnSpanned(true);
+        }
+        return;
+    }
+
+    const auto id = selected.front();
+    const auto* object = m_editor.document().find(id);
+    if (!object) {
+        return;
+    }
+    auto* basic = group(tr("对象"));
+    add_read_only(basic, tr("ID"), QString::number(id.value));
+    add_read_only(basic, tr("类型"),
+                  QString::fromLatin1(eda::core::type_name(eda::core::type_of(*object)).data()));
+
+    if (const auto* component = std::get_if<eda::core::Component>(&object->entity)) {
+        add_component_group(*component, id);
+    }
+
+    auto* geometry = group(tr("几何"));
+    if (const auto* line = std::get_if<eda::core::Line>(&object->entity)) {
+        add_number(geometry, tr("起点 X"), line->start.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Line>(value.entity).start.x() = x;
+                   });
+        add_number(geometry, tr("起点 Y"), line->start.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Line>(value.entity).start.y() = y;
+                   });
+        add_number(geometry, tr("终点 X"), line->end.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Line>(value.entity).end.x() = x;
+                   });
+        add_number(geometry, tr("终点 Y"), line->end.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Line>(value.entity).end.y() = y;
+                   });
+    } else if (const auto* rectangle = std::get_if<eda::core::Rectangle>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), rectangle->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Rectangle>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), rectangle->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Rectangle>(value.entity).position.y() = y;
+                   });
+        add_number(geometry, tr("宽度"), rectangle->size.x(), id,
+                   [](eda::core::Object& value, double width) {
+                       std::get<eda::core::Rectangle>(value.entity).size.x() = width;
+                   });
+        add_number(geometry, tr("高度"), rectangle->size.y(), id,
+                   [](eda::core::Object& value, double height) {
+                       std::get<eda::core::Rectangle>(value.entity).size.y() = height;
+                   });
+    } else if (const auto* point = std::get_if<eda::core::Point>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), point->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Point>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), point->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Point>(value.entity).position.y() = y;
+                   });
+    }
+
+    auto* style = group(tr("样式"));
+    add_number(style, tr("线宽 (mm)"), object->style.line_width, id,
+               [](eda::core::Object& value, double width) { value.style.line_width = std::max(0.0, width); });
+    add_color(style, tr("线条颜色"), object->style.stroke_color, id,
+              [](eda::core::Object& value, std::uint32_t color) { value.style.stroke_color = color; });
+    if (std::holds_alternative<eda::core::Rectangle>(object->entity)) {
+        add_color(style, tr("填充颜色"), object->style.fill_color, id,
+                  [](eda::core::Object& value, std::uint32_t color) { value.style.fill_color = color; });
+    }
+    m_tree->expandAll();
+}
+
+QTreeWidgetItem* GENERAL_PROPERTY_PANEL::group(const QString& name)
+{
+    auto* item = new QTreeWidgetItem(m_tree);
     item->setText(0, name);
-    m_treeWidget->setItemWidget(item, 1, editor);
-    // 设置编辑器的一些通用属性，防止撑开行高
-    editor->setMaximumHeight(24);
+    item->setFirstColumnSpanned(true);
+    item->setBackground(0, QColor(240, 240, 240));
+    return item;
 }
 
-void GENERAL_PROPERTY_PANEL::setItems(const std::vector<std::weak_ptr<eda::graphics::VIEW_ITEM>> &item_list)
+void GENERAL_PROPERTY_PANEL::add_read_only(QTreeWidgetItem* group, const QString& name,
+                                           const QString& value)
 {
-    if (item_list.empty() || item_list.size() > 1)
-    {
-        m_treeWidget->clear();
-        return;
-    }
-    setItem(item_list.front());
-    return;
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    m_tree->setItemWidget(item, 1, new QLabel(value, m_tree));
 }
 
-void GENERAL_PROPERTY_PANEL::setItem(std::weak_ptr<eda::graphics::VIEW_ITEM> weak_item)
+void GENERAL_PROPERTY_PANEL::add_number(QTreeWidgetItem* group, const QString& name, double value,
+                                        eda::core::ObjectId id, const NumberSetter& setter)
 {
-    // 1. 清理旧内容
-    m_treeWidget->setUpdatesEnabled(false); // 禁止界面闪烁
-    m_treeWidget->clear();
-
-    auto item = weak_item.lock();
-    if (!item)
-    {
-        m_treeWidget->setUpdatesEnabled(true);
-        return;
-    }
-
-    // 2. 获取该 Item 所有的属性列表
-    std::vector<PROPERTY_ENTRY> props = item->getProperties();
-
-    // 3. 按组名分类管理节点
-    QMap<QString, QTreeWidgetItem *> groupNodes;
-
-    for (const auto &entry : props)
-    {
-        // --- 确保分组节点存在 ---
-        QTreeWidgetItem *groupItem = groupNodes.value(entry.group);
-        if (!groupItem)
-        {
-            groupItem = new QTreeWidgetItem(m_treeWidget);
-            groupItem->setText(0, entry.group);
-            // 样式设置：让分组背景略深，区分属性行
-            groupItem->setBackground(0, QBrush(QColor(240, 240, 240)));
-            groupItem->setBackground(1, QBrush(QColor(240, 240, 240)));
-            groupItem->setFirstColumnSpanned(true); // 让分组名跨列显示
-            m_treeWidget->expandItem(groupItem);
-            groupNodes[entry.group] = groupItem;
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    auto* edit = new QLineEdit(QString::number(value, 'f', 3), m_tree);
+    auto* validator = new QDoubleValidator(edit);
+    validator->setNotation(QDoubleValidator::StandardNotation);
+    edit->setValidator(validator);
+    m_tree->setItemWidget(item, 1, edit);
+    connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, setter] {
+        bool ok = false;
+        const double value = edit->text().toDouble(&ok);
+        const auto* current = m_editor.document().find(id);
+        if (!ok || !current) {
+            return;
         }
-
-        // --- 创建具体的属性行 ---
-        QTreeWidgetItem *propertyRow = new QTreeWidgetItem(groupItem);
-        propertyRow->setText(0, entry.name);
-
-        // --- 根据类型创建编辑器 ---
-        QWidget *editor = createEditor(entry);
-
-        if (editor)
-        {
-            m_treeWidget->setItemWidget(propertyRow, 1, editor);
-        }
-    }
-
-    m_treeWidget->setUpdatesEnabled(true);
+        auto updated = *current;
+        setter(updated, value);
+        m_editor.update_object(updated);
+    });
 }
 
-QWidget *GENERAL_PROPERTY_PANEL::createEditor(const PROPERTY_ENTRY &entry)
+void GENERAL_PROPERTY_PANEL::add_color(QTreeWidgetItem* group, const QString& name,
+                                       std::uint32_t value, eda::core::ObjectId id,
+                                       const ColorSetter& setter)
 {
-    // 如果没有 setter，说明是只读属性
-    if (entry.type == PROP_TYPE::READ_ONLY || !entry.setter)
-    {
-        QLabel *label = new QLabel(entry.value.toString());
-        label->setContentsMargins(5, 0, 0, 0);
-        return label;
-    }
-
-    switch (entry.type)
-    {
-    case PROP_TYPE::NUMBER:
-    {
-        QLineEdit *edit = new QLineEdit();
-
-        // 设置初始值（保留 3 位小数）
-        double initialValue = entry.value.toDouble();
-        edit->setText(QString::number(initialValue, 'f', 2));
-
-        // 添加校验器：确保只能输入数字、负号和小数点
-        QDoubleValidator *validator = new QDoubleValidator(edit);
-        validator->setNotation(QDoubleValidator::StandardNotation);
-        edit->setValidator(validator);
-
-        // 交互逻辑选择：
-        // 对于 TextBox，建议使用 editingFinished（失去焦点或按回车触发）
-        // 因为 valueChanged 会在用户输入 "1" 的瞬间触发，导致数据不完整
-        QObject::connect(edit, &QLineEdit::editingFinished, [edit, entry]()
-                         {
-        bool ok;
-        double val = edit->text().toDouble(&ok);
-        if (ok && entry.setter) {
-            entry.setter(QVariant(val));
-        } });
-
-        return edit;
-    }
-
-    case PROP_TYPE::COLOR:
-    {
-        // 这里可以做一个带颜色背景的 QPushButton
-        QPushButton *btn = new QPushButton();
-        uint colorRgba = entry.value.toUInt();
-        QColor color = QColor::fromRgba(colorRgba);
-
-        btn->setText(color.name().toUpper());
-        btn->setStyleSheet(QString("background-color: %1; color: %2; border: 1px solid gray;")
-                               .arg(color.name())
-                               .arg(color.lightness() < 128 ? "white" : "black"));
-
-        // connect(btn, &QPushButton::clicked, [entry, btn]()
-        //         {
-        //         QColor c = QColorDialog::getColor(QColor::fromRgba(entry.value.toUInt()));
-        //         if (c.isValid()) {
-        //             entry.setter(QVariant(c.rgba()));
-        //             // 更新按钮自身颜色
-        //             btn->setStyleSheet(QString("background-color: %1;").arg(c.name()));
-        //             btn->setText(c.name());
-        //         } });
-
-        connect(btn, &QPushButton::clicked, [entry, btn]()
-        {
-            // 1. 获取初始颜色
-            QColor initialColor = QColor::fromRgba(entry.value.toUInt());
-
-            // 2. 关键：添加 QColorDialog::ShowAlphaChannel 标志位
-            // 如果你希望在 Windows 上也能看到一致的透明度滑块，建议同时添加 DontUseNativeDialog
-            QColor c = QColorDialog::getColor(
-                initialColor, 
-                nullptr, 
-                "选择颜色", 
-                QColorDialog::ShowAlphaChannel | QColorDialog::DontUseNativeDialog
-            );
-
-            if (c.isValid()) {
-    uint rgba = c.rgba();
-    entry.setter(QVariant(rgba));
-
-    // 将 0-255 转换为 0.0-1.0
-    double alphaPercent = c.alpha() / 255.0;
-    
-    // 使用 rgba(r, g, b, a) 格式，a 为 0~1 之间的浮点数
-    QString rgbaStr = QString("rgba(%1, %2, %3, %4)")
-                          .arg(c.red())
-                          .arg(c.green())
-                          .arg(c.blue())
-                          .arg(alphaPercent);
-    
-    // 关键点：设置 background-color 的同时，建议加上 outline 或明确 border 
-    // 确保 alpha 能够穿透到背景
-    btn->setStyleSheet(QString("QPushButton { background-color: %1; color: %2; border: 1px solid gray; }")
-                           .arg(rgbaStr)
-                           .arg(c.lightness() < 128 ? "white" : "black"));
-    
-    // 显示 8 位 Hex: #AARRGGBB
-    btn->setText(QString("#%1").arg(rgba, 8, 16, QChar('0')).toUpper());
-}
-        });
-
-        return btn;
-    }
-
-    case PROP_TYPE::BOOLEAN:
-    {
-        QCheckBox *cb = new QCheckBox();
-        cb->setChecked(entry.value.toBool());
-        connect(cb, &QCheckBox::toggled, [entry](bool checked)
-                { entry.setter(QVariant(checked)); });
-        return cb;
-    }
-
-    case PROP_TYPE::LIST:
-    {
-        QComboBox *combo = new QComboBox();
-
-        // 假设 entry.userData 存储了 QStringList 类型的选项列表
-        // 或者通过其他方式获取选项，这里演示从 QVariantList 获取
-        if (entry.extraData.has_value())
-        {
-            QStringList options = entry.extraData->toStringList();
-            combo->addItems(options);
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    auto* button = new QPushButton(m_tree);
+    const QColor initial = QColor::fromRgba(value);
+    button->setText(initial.name(QColor::HexArgb).toUpper());
+    m_tree->setItemWidget(item, 1, button);
+    connect(button, &QPushButton::clicked, this, [this, id, setter, initial] {
+        const QColor color = QColorDialog::getColor(initial, this, tr("选择颜色"),
+                                                    QColorDialog::ShowAlphaChannel);
+        if (!color.isValid()) {
+            return;
         }
+        const auto* current = m_editor.document().find(id);
+        if (!current) {
+            return;
+        }
+        auto updated = *current;
+        setter(updated, color.rgba());
+        m_editor.update_object(updated);
+    });
+}
 
-        // 设置当前选中项
-        QString currentText = entry.value.toString();
-        combo->setCurrentText(currentText);
+void GENERAL_PROPERTY_PANEL::add_text(QTreeWidgetItem* group, const QString& name,
+                                      const QString& value, eda::core::ObjectId id,
+                                      const TextSetter& setter)
+{
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    auto* edit = new QLineEdit(value, m_tree);
+    m_tree->setItemWidget(item, 1, edit);
+    connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, setter] {
+        const auto* current = m_editor.document().find(id);
+        if (!current) {
+            return;
+        }
+        auto updated = *current;
+        setter(updated, edit->text());
+        m_editor.update_object(updated);
+    });
+}
 
-        // 绑定信号
-        QObject::connect(combo, &QComboBox::currentTextChanged, [entry](const QString &text)
-                         {
-        if (entry.setter) {
-            entry.setter(QVariant(text));
-        } });
+void GENERAL_PROPERTY_PANEL::add_bool(QTreeWidgetItem* group, const QString& name, bool value,
+                                      const std::function<void(bool)>& callback)
+{
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    auto* box = new QCheckBox(m_tree);
+    box->setChecked(value);
+    m_tree->setItemWidget(item, 1, box);
+    connect(box, &QCheckBox::toggled, this, callback);
+}
 
-        return combo;
-    }
-    default:
-        return new QLabel(entry.value.toString());
-    }
+void GENERAL_PROPERTY_PANEL::add_choice(QTreeWidgetItem* group, const QString& name,
+                                        const QStringList& options, int current,
+                                        const std::function<void(int)>& callback)
+{
+    auto* item = new QTreeWidgetItem(group);
+    item->setText(0, name);
+    auto* combo = new QComboBox(m_tree);
+    combo->addItems(options);
+    combo->setCurrentIndex(std::clamp(current, 0, std::max(0, static_cast<int>(options.size()) - 1)));
+    m_tree->setItemWidget(item, 1, combo);
+    connect(combo, &QComboBox::activated, this, callback);
+}
+
+void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& component,
+                                                 eda::core::ObjectId id)
+{
+    auto* component_group = group(tr("元器件"));
+    add_text(component_group, tr("位号"), QString::fromStdString(component.reference), id,
+             [this, id](eda::core::Object& value, const QString& text) {
+                 const QString trimmed = text.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 for (const auto& [other_id, other] : m_editor.document().objects()) {
+                     if (other_id == id) {
+                         continue;
+                     }
+                     const auto* other_component =
+                         std::get_if<eda::core::Component>(&other.entity);
+                     if (other_component && other_component->reference == trimmed.toStdString()) {
+                         return;
+                     }
+                 }
+                 std::get<eda::core::Component>(value.entity).reference = trimmed.toStdString();
+             });
+    add_text(component_group, tr("值"), QString::fromStdString(component.value), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Component>(value.entity).value = text.trimmed().toStdString();
+             });
+    add_text(component_group, tr("封装"), QString::fromStdString(component.footprint), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Component>(value.entity).footprint =
+                     text.trimmed().toStdString();
+             });
+
+    int quarter = static_cast<int>(std::lround(component.rotation / 90.0));
+    quarter = ((quarter % 4) + 4) % 4;
+    add_choice(component_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")},
+               quarter, [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   const auto* value = std::get_if<eda::core::Component>(&current->entity);
+                   if (!value) {
+                       return;
+                   }
+                   m_editor.transform_component(id, index * 90.0, value->mirrored);
+               });
+    add_bool(component_group, tr("镜像"), component.mirrored, [this, id](bool checked) {
+        const auto* current = m_editor.document().find(id);
+        if (!current) {
+            return;
+        }
+        const auto* value = std::get_if<eda::core::Component>(&current->entity);
+        if (!value) {
+            return;
+        }
+        m_editor.transform_component(id, value->rotation, checked);
+    });
+    add_read_only(component_group, tr("引脚数"),
+                  QString::number(m_editor.document().children_of(id).size()));
 }

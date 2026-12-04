@@ -19,7 +19,7 @@
 
 #include "../config/common_export.h"
 #include <string>
-#include <core/core_basic_types.h>
+#include <Eigen/Core>
 
 template <typename T>
 struct is_matrix3d : std::false_type
@@ -51,7 +51,7 @@ private:
 namespace LOG_INTERNAL {
 
 
-    COMMON_EXPORT void do_log(int level, const MATRIX3D &value);
+    COMMON_EXPORT void do_log(int level, const Eigen::Matrix3d &value);
 
     template<typename... Args>
     void do_log(int level, const std::string& fmt_str, Args&&... args) {

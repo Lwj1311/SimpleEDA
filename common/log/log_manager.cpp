@@ -37,7 +37,7 @@
 
 namespace LOG_INTERNAL
 {
-    std::string format_matrix(const MATRIX3D &mat)
+    std::string format_matrix(const Eigen::Matrix3d &mat)
     {
         // 适配你的矩阵访问方式（比如mat(i,j)、mat.m[i][j]）
         // 这里以4x4矩阵为例，你可根据实际维度调整
@@ -50,7 +50,7 @@ namespace LOG_INTERNAL
                            mat(2, 0), mat(2, 1), mat(2, 2));     // 无mat(2,3)、mat(3,x)！
     }
 
-    void do_log(int level, const MATRIX3D &value)
+    void do_log(int level, const Eigen::Matrix3d &value)
     {
         try
         {

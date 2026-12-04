@@ -1,450 +1,339 @@
-/*
- * mainwindow.cpp
- *
- * Author: Liu Weijian
- * Date: 2026-02-07
- * Email: lweijian210@gmail.com
- *
- * Description: Implementation of MainWindow class for SimpleEDA application,
- *              responsible for initializing the main user interface.
- *
- * Last Modified: 2026-02-07
- * Last Modified By: Liu Weijian
- *
- * Copyright (c) 2026 SimpleEDA. All rights reserved.
- */
-
- #include <QAction>
-#include <QWidget>
-#include <QDebug>
-#include <QColor>
-#include <QMessageBox>
-#include <QStatusBar>
-#include <QLabel>
-#include <QDockWidget>
 #include "mainwindow.h"
+
+#include "actions/actions_manager.h"
+#include "dialogs/component_library_panel.h"
+#include "dialogs/general_property_panel.h"
+#include "dialogs/select_filter_panel.h"
+#include "dialogs/viewport_property_panel.h"
+#include "status_bar_manager.h"
+#include "view/canvas.h"
+#include "SARibbonApplicationButton.h"
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
 #include "SARibbonPanel.h"
-#include "actions/actions_manager.h"
-#include "log/log_manager.h"
-#include "schematic_context.h"
-#include "tool_manager.h"
-#include "view/canvas.h"
-#include "view/renderer.h"
-#include "view/units.h"
-#include "include/core/core_basic_types.h"
-// #include "include/items/line_view_item.h"
-#include "SARibbonStackedWidget.h"
-#include "SARibbonApplicationButton.h"
-#include "dialogs/select_filter_panel.h"
-#include "dialogs/general_property_panel.h"
-#include "dialogs/viewport_property_panel.h"
-#include <QGraphicsView>
-// #include "status_bar_manager.h"
+#include <QCloseEvent>
+#include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QKeySequence>
+#include <QMessageBox>
+#include <QShortcut>
+#include <QList>
 
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
-    , m_context(new SCHEMATIC_CONTEXT(this))
-    // , m_ptr_test_line(nullptr)
+    , m_tools(m_editor)
 {
     init_ui();
 }
 
-MainWindow::~MainWindow()
-{
-    delete m_context;
-}
-
 void MainWindow::init_ui()
 {
-    setWindowTitle(tr("SimpleEDA"));
-
+    update_window_title();
+    m_status_bar = new STATUS_BAR_MANAGER(this);
+    m_canvas = new CANVAS_SHOW(m_editor, m_tools, this);
+    setCentralWidget(m_canvas);
     create_ribbon_tabs();
+    create_dock_panels();
 
-    // Get Canvas from schematic context
-    CANVAS_SHOW* canvas = m_context->get_canvas();
-    if (canvas) {
-        setCentralWidget(canvas);
-    }
+    // W 快捷键限定在画布上下文，避免在属性面板输入框内误触发。
+    auto* wireShortcut = new QShortcut(QKeySequence(Qt::Key_W), m_canvas);
+    wireShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(wireShortcut, &QShortcut::activated, this, [this] { m_tools.activate_wire(); });
 
-    //属性窗口
-    create_general_property_panel();
-    m_context->set_prop_panel(m_general_property_panel);
-
-    //过滤器窗口
-    create_selection_filter_panel();
-
-    //视图属性窗口
-    create_viewport_panel();
-    
-    m_context->set_viewport_panel(m_view_port_panel);
-
-    showMaximized();  // 最大化主窗口
-
-    //更新视图属性
-    // m_context->update_viewport_panel_message();
+    connect(&m_tools, &ToolController::status_message, m_status_bar,
+            &STATUS_BAR_MANAGER::update_status_message);
+    connect(m_canvas, &CANVAS_SHOW::coordinates_changed, this, [this](double x, double y) {
+        m_status_bar->update_coordinates({x, y});
+    });
+    connect(m_canvas, &CANVAS_SHOW::view_changed, this, [this] {
+        if (m_view_port_panel) {
+            m_view_port_panel->setData(m_canvas->viewport_state());
+        }
+    });
+    connect(&m_editor, &EditorController::file_changed, this, &MainWindow::update_window_title);
+    connect(&m_editor, &EditorController::dirty_changed, this, &MainWindow::update_window_title);
+    connect(&m_editor, &EditorController::history_changed, this, [this] {
+        auto* actions = ACTIONS_MANAGER::instance();
+        actions->get_action_undo()->setEnabled(m_editor.can_undo());
+        actions->get_action_redo()->setEnabled(m_editor.can_redo());
+    });
+    ACTIONS_MANAGER::instance()->get_action_undo()->setEnabled(false);
+    ACTIONS_MANAGER::instance()->get_action_redo()->setEnabled(false);
+    showMaximized();
 }
 
 void MainWindow::create_ribbon_tabs()
 {
-    SARibbonBar* ribbon = ribbonBar();
+    auto* ribbon = ribbonBar();
     if (!ribbon) {
         return;
     }
-
-    // Set ribbon theme
     setRibbonTheme(SARibbonTheme::RibbonThemeOffice2016Blue);
+    create_ribbon_application_button();
 
-    create_ribbon_applicationButton();
-    // Create File tab
-    SARibbonCategory* category_file = ribbon->addCategoryPage(tr("&File"));
-    category_file->setObjectName("categoryFile");
-    create_file_panel(category_file);
-
-    // Create Edit tab
-    SARibbonCategory* category_edit = ribbon->addCategoryPage(tr("&Edit"));
-    category_edit->setObjectName("categoryEdit");
-    create_edit_panel(category_edit);
-
-    // Create View tab
-    SARibbonCategory* category_view = ribbon->addCategoryPage(tr("&View"));
-    category_view->setObjectName("categoryView");
-    create_view_panel(category_view);
-
-    // Create Draw tab
-    SARibbonCategory* category_draw = ribbon->addCategoryPage(tr("&Draw"));
-    category_draw->setObjectName("categoryDraw");
-    create_draw_panel(category_draw);
+    auto* file = ribbon->addCategoryPage(tr("&File"));
+    file->setObjectName("categoryFile");
+    create_file_panel(file);
+    auto* edit = ribbon->addCategoryPage(tr("&Edit"));
+    edit->setObjectName("categoryEdit");
+    create_edit_panel(edit);
+    auto* view = ribbon->addCategoryPage(tr("&View"));
+    view->setObjectName("categoryView");
+    create_view_panel(view);
+    auto* draw = ribbon->addCategoryPage(tr("&Draw"));
+    draw->setObjectName("categoryDraw");
+    create_draw_panel(draw);
+    auto* place = ribbon->addCategoryPage(tr("&Place"));
+    place->setObjectName("categoryPlace");
+    create_place_panel(place);
 }
 
-void MainWindow::create_ribbon_applicationButton()
+void MainWindow::create_ribbon_application_button()
 {
-    SARibbonBar* ribbon = ribbonBar();
-    if (!ribbon) {
-        return;
+    if (auto* button = ribbonBar()->applicationButton()) {
+        button->setText(tr("&Home"));
     }
-    QAbstractButton* btn = ribbon->applicationButton();
-    if (!btn) {
-        //! cn: SARibbonBar默认就会创建一个SARibbonApplicationButton，因此，在正常情况下，这个位置不会进入
-        //! en: SARibbonBar creates a SARibbonApplicationButton by default. Therefore, under normal circumstances, this location will not enter
-        btn = new SARibbonApplicationButton(this);
-        ribbon->setApplicationButton(btn);
-    }
-    btn->setText(("&Home"));
 }
 
 void MainWindow::create_file_panel(SARibbonCategory* category)
 {
-    SARibbonPanel* panel = category->addPanel(tr("File"));
-    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
-
-    // New action with large icon
-    QAction* action_new = action_manager->get_action_new();
-    action_new->setIcon(QIcon(":/icon/new.svg"));
-    connect(action_new, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
-    panel->addLargeAction(action_new);
-
-    // Open action with large icon
-    QAction* action_open = action_manager->get_action_open();
-    action_open->setIcon(QIcon(":/icon/open.svg"));
-    connect(action_open, &QAction::triggered, this, &MainWindow::on_action_open_triggered);
-    panel->addLargeAction(action_open);
-
-    // Save action with large icon
-    QAction* action_save = action_manager->get_action_save();
-    action_save->setIcon(QIcon(":/icon/save.svg"));
-    connect(action_save, &QAction::triggered, this, &MainWindow::on_action_save_triggered);
-    panel->addLargeAction(action_save);
-    addAction(action_save);  // Add to main window for global shortcut
+    auto* panel = category->addPanel(tr("File"));
+    auto* actions = ACTIONS_MANAGER::instance();
+    const QList<QAction*> fileActions = {actions->get_action_new(), actions->get_action_open(),
+                                         actions->get_action_save(), actions->get_action_save_as()};
+    fileActions[0]->setIcon(QIcon(":/icon/new.svg"));
+    fileActions[1]->setIcon(QIcon(":/icon/open.svg"));
+    fileActions[2]->setIcon(QIcon(":/icon/save.svg"));
+    fileActions[3]->setIcon(QIcon(":/icon/save.svg"));
+    for (auto* action : fileActions) {
+        panel->addLargeAction(action);
+        addAction(action);
+    }
+    connect(fileActions[0], &QAction::triggered, this, &MainWindow::on_action_new_triggered);
+    connect(fileActions[1], &QAction::triggered, this, &MainWindow::on_action_open_triggered);
+    connect(fileActions[2], &QAction::triggered, this, &MainWindow::on_action_save_triggered);
+    connect(fileActions[3], &QAction::triggered, this, &MainWindow::on_action_save_as_triggered);
 }
 
 void MainWindow::create_edit_panel(SARibbonCategory* category)
 {
-    SARibbonPanel* panel = category->addPanel(tr("Edit"));
-    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
-
-    // Undo action
-    QAction* action_undo = action_manager->get_action_undo();
-    action_undo->setIcon(QIcon(":/icon/undo.svg"));
-    connect(action_undo, &QAction::triggered, this, &MainWindow::on_action_undo_triggered);
-    panel->addLargeAction(action_undo);
-
-    // Redo action
-    QAction* action_redo = action_manager->get_action_redo();
-    action_redo->setIcon(QIcon(":/icon/redo.svg"));
-    connect(action_redo, &QAction::triggered, this, &MainWindow::on_action_redo_triggered);
-    panel->addLargeAction(action_redo);
+    auto* panel = category->addPanel(tr("Edit"));
+    auto* actions = ACTIONS_MANAGER::instance();
+    auto* undo = actions->get_action_undo();
+    auto* redo = actions->get_action_redo();
+    undo->setIcon(QIcon(":/icon/undo.svg"));
+    redo->setIcon(QIcon(":/icon/redo.svg"));
+    panel->addLargeAction(undo);
+    panel->addLargeAction(redo);
+    addAction(undo);
+    addAction(redo);
+    connect(undo, &QAction::triggered, this, &MainWindow::on_action_undo_triggered);
+    connect(redo, &QAction::triggered, this, &MainWindow::on_action_redo_triggered);
 }
 
 void MainWindow::create_view_panel(SARibbonCategory* category)
 {
-    SARibbonPanel* panel = category->addPanel(tr("View"));
-    ACTIONS_MANAGER* action_manager = ACTIONS_MANAGER::instance();
-
-    // Zoom in action
-    QAction* action_zoom_in = action_manager->get_action_zoom_in();
-    action_zoom_in->setIcon(QIcon(":/icon/zoom_in.svg"));
-    connect(action_zoom_in, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
-    panel->addLargeAction(action_zoom_in);
-
-    // Zoom out action
-    QAction* action_zoom_out = action_manager->get_action_zoom_out();
-    action_zoom_out->setIcon(QIcon(":/icon/zoom_out.svg"));
-    connect(action_zoom_out, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
-    panel->addLargeAction(action_zoom_out);
-
-    // Center view action
-    QAction* action_center_view = action_manager->get_action_center_view();
-    action_center_view->setIcon(QIcon(":/icon/center_view.svg"));
-    connect(action_center_view, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
-    panel->addLargeAction(action_center_view);
+    auto* panel = category->addPanel(tr("View"));
+    auto* actions = ACTIONS_MANAGER::instance();
+    auto* zoomIn = actions->get_action_zoom_in();
+    auto* zoomOut = actions->get_action_zoom_out();
+    auto* center = actions->get_action_center_view();
+    zoomIn->setIcon(QIcon(":/icon/zoom_in.svg"));
+    zoomOut->setIcon(QIcon(":/icon/zoom_out.svg"));
+    center->setIcon(QIcon(":/icon/center_view.svg"));
+    panel->addLargeAction(zoomIn);
+    panel->addLargeAction(zoomOut);
+    panel->addLargeAction(center);
+    addAction(zoomIn);
+    addAction(zoomOut);
+    connect(zoomIn, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
+    connect(zoomOut, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
+    connect(center, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
 }
 
 void MainWindow::create_draw_panel(SARibbonCategory* category)
 {
-    SARibbonPanel* panel = category->addPanel(tr("Draw"));
-    TOOL_MANAGER* tool_manager = TOOL_MANAGER::instance();
-    //提供上下文
-    tool_manager->set_schematic_context(m_context);
-    // LOG_INFO("tool_manager instance created");
-
-    // Draw line action
-    QAction* action_draw_line = tool_manager->get_action_draw_line();
-    panel->addLargeAction(action_draw_line);
-
-    // Draw circle action
-    QAction* action_draw_circle = tool_manager->get_action_draw_circle();
-    // connect(action_draw_circle, &QAction::triggered, this, &MainWindow::on_action_draw_circle_triggered);
-    panel->addLargeAction(action_draw_circle);
-
-    // Draw arc action
-    QAction* action_draw_arc = tool_manager->get_action_draw_arc();
-    // connect(action_draw_arc, &QAction::triggered, this, &MainWindow::on_action_draw_arc_triggered);
-    panel->addLargeAction(action_draw_arc);
-
-    // Draw polyline action
-    QAction* action_draw_polyline = tool_manager->get_action_draw_polyline();
-    // connect(action_draw_polyline, &QAction::triggered, this, &MainWindow::on_action_draw_polyline_triggered);
-    panel->addLargeAction(action_draw_polyline);
-
-    // Draw spline action
-    QAction* action_draw_spline = tool_manager->get_action_draw_spline();
-    //connect(action_draw_spline, &QAction::triggered, this, &MainWindow::on_action_draw_spline_triggered);
-    panel->addLargeAction(action_draw_spline);
-    
-    // Draw point action
-    QAction* action_draw_point = tool_manager->get_action_draw_point();
-    //connect(action_draw_point, &QAction::triggered, this, &MainWindow::on_action_draw_point_triggered);
-    panel->addLargeAction(action_draw_point);
-
-    QAction* action_draw_rect = tool_manager->get_action_draw_rect();
-    panel->addLargeAction(action_draw_rect);
-
-    //设置响应函数
-    tool_manager->set_action_connection();
+    auto* panel = category->addPanel(tr("Draw"));
+    panel->addLargeAction(m_tools.select_action());
+    panel->addLargeAction(m_tools.wire_action());
+    panel->addLargeAction(m_tools.line_action());
+    panel->addLargeAction(m_tools.rectangle_action());
+    panel->addLargeAction(m_tools.point_action());
 }
 
+void MainWindow::create_place_panel(SARibbonCategory* category)
+{
+    auto* panel = category->addPanel(tr("元器件"));
+    for (auto* action : m_tools.place_actions()) {
+        panel->addLargeAction(action);
+    }
+}
 
+void MainWindow::create_dock_panels()
+{
+    auto* propertyDock = new QDockWidget(tr("常规属性"), this);
+    propertyDock->setObjectName("GeneralPropertyDock");
+    m_general_property_panel = new GENERAL_PROPERTY_PANEL(m_editor, propertyDock);
+    propertyDock->setWidget(m_general_property_panel);
+    addDockWidget(Qt::RightDockWidgetArea, propertyDock);
 
-// ========== File Panel Slots ==========
+    auto* filterDock = new QDockWidget(tr("选择筛选器"), this);
+    filterDock->setObjectName("SelectionFilterDock");
+    m_selection_filter_panel = new SELECTION_FILTER_PANEL(filterDock);
+    filterDock->setWidget(m_selection_filter_panel);
+    addDockWidget(Qt::RightDockWidgetArea, filterDock);
+
+    auto* viewportDock = new QDockWidget(tr("视图属性"), this);
+    viewportDock->setObjectName("ViewPortPanel");
+    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(viewportDock);
+    viewportDock->setWidget(m_view_port_panel);
+    addDockWidget(Qt::LeftDockWidgetArea, viewportDock);
+
+    auto* libraryDock = new QDockWidget(tr("元器件库"), this);
+    libraryDock->setObjectName("ComponentLibraryDock");
+    libraryDock->setMinimumWidth(220);
+    m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, libraryDock);
+    libraryDock->setWidget(m_component_library_panel);
+    addDockWidget(Qt::LeftDockWidgetArea, libraryDock);
+    splitDockWidget(libraryDock, viewportDock, Qt::Vertical);
+
+    connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
+            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
+    connect(&m_editor, &EditorController::selection_changed, m_general_property_panel,
+            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
+    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed,
+            &m_editor, &EditorController::set_filter);
+}
 
 void MainWindow::on_action_new_triggered()
 {
-    LOG_INFO("New file action triggered");
-    // TODO: Implement new file functionality
+    if (!confirm_discard_changes()) {
+        return;
+    }
+    m_editor.new_file();
+    m_tools.activate_select();
+    m_canvas->reset_view();
 }
 
 void MainWindow::on_action_open_triggered()
 {
-    LOG_INFO("Open file action triggered");
-    // TODO: Implement open file functionality
+    if (!confirm_discard_changes()) {
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open Schematic"), QString(),
+                                                      tr("SimpleEDA (*.json);;All Files (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    QString error;
+    if (!m_editor.open_file(path, &error)) {
+        QMessageBox::critical(this, tr("Open Failed"), error);
+        return;
+    }
+    m_tools.activate_select();
+    m_canvas->reset_view();
 }
 
 void MainWindow::on_action_save_triggered()
 {
-    LOG_INFO("Save file action triggered");
-    // TODO: Implement save file functionality
+    if (m_editor.file_path().isEmpty()) {
+        save_as();
+        return;
+    }
+    QString error;
+    if (!m_editor.save_file(&error)) {
+        QMessageBox::critical(this, tr("Save Failed"), error);
+    }
 }
 
-// ========== Edit Panel Slots ==========
+void MainWindow::on_action_save_as_triggered()
+{
+    save_as();
+}
+
+bool MainWindow::save_as()
+{
+    QString path = QFileDialog::getSaveFileName(this, tr("Save Schematic"), m_editor.file_path(),
+                                                tr("SimpleEDA (*.json);;All Files (*)"));
+    if (path.isEmpty()) {
+        return false;
+    }
+    if (QFileInfo(path).suffix().isEmpty()) {
+        path += ".json";
+    }
+    QString error;
+    if (!m_editor.save_file_as(path, &error)) {
+        QMessageBox::critical(this, tr("Save Failed"), error);
+        return false;
+    }
+    return true;
+}
 
 void MainWindow::on_action_undo_triggered()
 {
-    LOG_INFO("Undo action triggered");
-    // TODO: Implement undo functionality
+    m_editor.undo();
 }
 
 void MainWindow::on_action_redo_triggered()
 {
-    LOG_INFO("Redo action triggered");
-    // TODO: Implement redo functionality
+    m_editor.redo();
 }
-
-// ========== View Panel Slots ==========
 
 void MainWindow::on_action_zoom_in_triggered()
 {
-    LOG_INFO("Zoom in action triggered");
-    if (m_context) {
-        m_context->zoom_in(POINT2D(0,0));
-    }
+    m_canvas->zoom_in();
 }
 
 void MainWindow::on_action_zoom_out_triggered()
 {
-    LOG_INFO("Zoom out action triggered");
-    if (m_context) {
-        m_context->zoom_out(POINT2D(0, 0));
-    }
+    m_canvas->zoom_out();
 }
 
 void MainWindow::on_action_center_view_triggered()
 {
-    LOG_INFO("Center view action triggered");
-    if (m_context) {
-        m_context->reset_view();
+    m_canvas->reset_view();
+}
+
+bool MainWindow::confirm_discard_changes()
+{
+    if (!m_editor.is_dirty()) {
+        return true;
     }
+    const auto choice = QMessageBox::warning(
+        this, tr("Unsaved Changes"), tr("Save changes to the current schematic?"),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (choice == QMessageBox::Cancel) {
+        return false;
+    }
+    if (choice == QMessageBox::Discard) {
+        return true;
+    }
+    if (m_editor.file_path().isEmpty()) {
+        return save_as();
+    }
+    QString error;
+    if (!m_editor.save_file(&error)) {
+        QMessageBox::critical(this, tr("Save Failed"), error);
+        return false;
+    }
+    return true;
 }
 
-void MainWindow::create_selection_filter_panel() 
+void MainWindow::update_window_title()
 {
-    // 1. 创建 DockWidget 容器，设置标题为 "选择筛选器"
-    QDockWidget *filterDock = new QDockWidget(tr("选择筛选器"), this);
-    
-    // 2. 设置 ObjectName（这对保存布局 saveState/restoreState 非常重要）
-    filterDock->setObjectName("SelectionFilterDock");
-
-    // 3. 实例化你的自定义筛选器控件
-    // 注意：这里将 filterDock 作为父对象，方便内存管理
-    m_selection_filter_panel = new SELECTION_FILTER_PANEL(filterDock);
-
-    // 4. 将控件放入 Dock 中
-    filterDock->setWidget(m_selection_filter_panel);
-
-    // 5. 设置停靠特性
-    // DockWidgetMovable: 可移动, DockWidgetFloatable: 可浮动, DockWidgetClosable: 可关闭
-    filterDock->setFeatures(QDockWidget::DockWidgetMovable | 
-                            QDockWidget::DockWidgetFloatable | 
-                            QDockWidget::DockWidgetClosable);
-
-    // 6. 限制允许停靠的区域（可选，通常 CAD 软件放在左右）
-    filterDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-
-    // 7. 将 Dock 添加到主窗口的初始位置（例如右侧）
-    addDockWidget(Qt::RightDockWidgetArea, filterDock);
-
-    // connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed, 
-    //         this, &MainWindow::onSelectionFilterChanged);
-
-    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed, 
-        this, [this](const SELECTION_MASK& mask){
-            // 核心：更新上下文中的状态
-            m_context->set_selection_mask(mask);
-            
-        });
-    
-    // 8. (可选) 如果你希望默认是显示的
-    filterDock->show();
+    const QString name = m_editor.file_path().isEmpty()
+                             ? tr("Untitled")
+                             : QFileInfo(m_editor.file_path()).fileName();
+    setWindowTitle(name + "[*] - SimpleEDA");
+    setWindowModified(m_editor.is_dirty());
 }
 
-void MainWindow::create_viewport_panel()
+void MainWindow::closeEvent(QCloseEvent* event)
 {
-     // 1. 创建 DockWidget 容器
-    QDockWidget *dock = new QDockWidget(tr("视图属性"), this);
-    
-    // 2. 设置 ObjectName（用于恢复布局）
-    dock->setObjectName("ViewPortPanel");
-
-    // 3. 实例化自定义属性面板控件
-    // 假设 m_general_property_panel 已经在 MainWindow.h 中声明为成员变量
-    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(dock);
-
-    // 4. 将控件放入 Dock 中
-    dock->setWidget(m_view_port_panel);
-
-    // 5. 设置特性：可移动、可浮动、可关闭
-    dock->setFeatures(QDockWidget::DockWidgetMovable | 
-                            QDockWidget::DockWidgetFloatable | 
-                            QDockWidget::DockWidgetClosable);
-
-    // 6. 设置允许停靠的区域（通常属性栏固定在左右侧）
-    dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-
-    // 7. 将 Dock 添加到主窗口
-    // 如果已经有 RightDockWidgetArea 的插件，addDockWidget 会默认垂直排列它们
-    addDockWidget(Qt::LeftDockWidgetArea, dock);
-
-    // 8. 信号槽连接
-    // 假设属性面板修改了某个值，需要通知 Context 或刷新视图
-    // connect(m_general_property_panel, &GENERAL_PROPERTY_PANEL::property_changed, 
-    //     this, [this](){
-    //         // 更新场景或重新渲染
-    //         if(m_context) {
-    //             m_context->update_viewer(); 
-    //         }
-    //     });
-
-    // 9. (可选) 与 Selection Filter Panel 堆叠在一起（形成 Tab 标签页）
-    // 如果你希望它们共享空间而不是上下排布，可以解开下面这行的注释：
-    // tabifyDockWidget(findChild<QDockWidget*>("SelectionFilterDock"), propDock);
-
-    // 10. 显示面板
-    dock->show();
-
-    return;
-}
-
-void MainWindow::create_general_property_panel()
-{
-    // 1. 创建 DockWidget 容器
-    QDockWidget *propDock = new QDockWidget(tr("常规属性"), this);
-    
-    // 2. 设置 ObjectName（用于恢复布局）
-    propDock->setObjectName("GeneralPropertyDock");
-
-    // 3. 实例化自定义属性面板控件
-    // 假设 m_general_property_panel 已经在 MainWindow.h 中声明为成员变量
-    m_general_property_panel = new GENERAL_PROPERTY_PANEL(propDock);
-
-    // 4. 将控件放入 Dock 中
-    propDock->setWidget(m_general_property_panel);
-
-    // 5. 设置特性：可移动、可浮动、可关闭
-    propDock->setFeatures(QDockWidget::DockWidgetMovable | 
-                            QDockWidget::DockWidgetFloatable | 
-                            QDockWidget::DockWidgetClosable);
-
-    // 6. 设置允许停靠的区域（通常属性栏固定在左右侧）
-    propDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-
-    // 7. 将 Dock 添加到主窗口
-    // 如果已经有 RightDockWidgetArea 的插件，addDockWidget 会默认垂直排列它们
-    addDockWidget(Qt::RightDockWidgetArea, propDock);
-
-    // 8. 信号槽连接
-    // 假设属性面板修改了某个值，需要通知 Context 或刷新视图
-    // connect(m_general_property_panel, &GENERAL_PROPERTY_PANEL::property_changed, 
-    //     this, [this](){
-    //         // 更新场景或重新渲染
-    //         if(m_context) {
-    //             m_context->update_viewer(); 
-    //         }
-    //     });
-
-    // 9. (可选) 与 Selection Filter Panel 堆叠在一起（形成 Tab 标签页）
-    // 如果你希望它们共享空间而不是上下排布，可以解开下面这行的注释：
-    // tabifyDockWidget(findChild<QDockWidget*>("SelectionFilterDock"), propDock);
-
-    // 10. 显示面板
-    propDock->show();
-
-    return;
-}
-
-void MainWindow::resizeEvent(QResizeEvent *event)
-{
-    QMainWindow::resizeEvent(event);
-    // 只要窗口大小变了，就自动更新面板，无论是因为最大化还是手动拖拽
-    m_context->update_viewport_panel_message();
+    if (confirm_discard_changes()) {
+        event->accept();
+    } else {
+        event->ignore();
+    }
 }

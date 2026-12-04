@@ -21,7 +21,12 @@
     {
       "name": "fmt",
       "version>=": "10.1.1"
-    }
+    },
+    {
+      "name":"curl",
+      "version>=": "8.20.0#1"
+    },
+    "gtest"
   ],
   "builtin-baseline": "57c08a3223a1ec03c3a31986ee38d32e90b6039c",
   "overrides": [  

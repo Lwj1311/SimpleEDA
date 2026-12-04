@@ -17,7 +17,9 @@ class EdaJsonSettingsTest : public ::testing::Test
 {
 protected:
     void SetUp() override {
-        // Setup code if needed
+        // 每个用例由 CTest 独立进程执行，先加载一次以保证单例已初始化
+        //（配置文件不存在时会生成默认配置）
+        EDA_JSON_SETTINGS::load();
     }
     
     void TearDown() override {
@@ -63,8 +65,3 @@ TEST_F(EdaJsonSettingsTest, SaveConfig)
     EXPECT_TRUE(result);
 }
 
-int main(int argc, char **argv)
-{
-    ::testing::InitGoogleTest(&argc, argv);
-    return RUN_ALL_TESTS();
-}

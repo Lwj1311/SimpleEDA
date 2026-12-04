@@ -1,22 +1,27 @@
+#ifndef LINE_DRAW_ACTION_H
+#define LINE_DRAW_ACTION_H
+
 #include "base_action.h"
-#include "../items/line_view_item.h"
+#include <optional>
 
 class LINE_DRAW_ACTION : public BASE_ACTION {
 public:
-    void onActivate(SCHEMATIC_CONTEXT* ctx) override;
+    using BASE_ACTION::BASE_ACTION;
 
-    void onDeactivate(SCHEMATIC_CONTEXT* ctx) override;
-
-    void onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) override;
-
-    void onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) override ;
-
-    void onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) override;
-
-    void onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) override;
+    void on_activate() override;
+    void on_deactivate() override;
+    void on_mouse_press(const QPoint&, const eda::core::Point2& point, Qt::MouseButton button,
+                        Qt::KeyboardModifiers modifiers) override;
+    void on_mouse_move(const QPoint&, const eda::core::Point2& point,
+                       Qt::KeyboardModifiers modifiers) override;
+    void on_mouse_release(const QPoint&, const eda::core::Point2&, Qt::MouseButton,
+                          Qt::KeyboardModifiers) override {}
+    void on_key_press(QKeyEvent& event) override;
+    std::vector<PREVIEW_PRIMITIVE> preview() const override;
 
 private:
-    void cancelDrawing(SCHEMATIC_CONTEXT* ctx);
-
-    std::shared_ptr<eda::graphics::LINE_VIEW_ITEM> m_line_item;
+    std::optional<eda::core::Point2> m_start;
+    eda::core::Point2 m_current = eda::core::Point2::Zero();
 };
+
+#endif

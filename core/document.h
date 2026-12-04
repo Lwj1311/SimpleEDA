@@ -1,0 +1,79 @@
+#pragma once
+
+#include "core/object.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace eda::core {
+
+struct ChangeSet {
+    std::uint64_t revision = 0;
+    std::vector<ObjectId> added;
+    std::vector<ObjectId> removed;
+    std::vector<ObjectId> updated;
+
+    [[nodiscard]] bool empty() const noexcept {
+        return added.empty() && removed.empty() && updated.empty();
+    }
+};
+
+class Document {
+public:
+    using ObjectMap = std::map<ObjectId, Object>;
+
+    Document() = default;
+    Document(const std::vector<Object>& objects, ObjectId next_id);
+
+    [[nodiscard]] std::size_t size() const noexcept { return objects_.size(); }
+    [[nodiscard]] bool empty() const noexcept { return objects_.empty(); }
+    [[nodiscard]] std::uint64_t revision() const noexcept { return revision_; }
+    [[nodiscard]] ObjectId next_id() const noexcept { return next_id_; }
+
+    [[nodiscard]] const Object* find(ObjectId id) const noexcept;
+    [[nodiscard]] const ObjectMap& objects() const noexcept { return objects_; }
+
+    // 返回 parent_id 指向 id 的子对象（当前即 Component 下的 Pin）。
+    [[nodiscard]] std::vector<ObjectId> children_of(ObjectId id) const;
+
+    // 返回 ids 及其级联影响的子对象（Component 的 Pin），排序去重。
+    [[nodiscard]] std::vector<ObjectId> expand_with_children(const std::vector<ObjectId>& ids) const;
+
+    ChangeSet add(Entity entity, Style style = {});
+    // 原子写入一个 Component 及其全部 Pin：Pin 的 parent_id 由本函数赋值，
+    // 全部校验通过后才落库，返回单个 ChangeSet（added 中 Component 在前）。
+    ChangeSet add_component(Component component, std::vector<Pin> pins);
+    // 原子写入一条导线与自动规划出的连接点：全部校验通过后一次 revision，
+    // 返回单个 ChangeSet（added 中 Wire 在前）。
+    ChangeSet add_wire(Wire wire, std::vector<Junction> junctions, Style style = {});
+    // 改变 Component 位姿，并同步重算其全部 Pin 的世界坐标与朝向；一次 revision。
+    ChangeSet transform_component(ObjectId id, double rotation, bool mirrored);
+    // 扫描同前缀位号，返回下一个可用位号（如 "R1" 已存在则返回 "R2"）。
+    [[nodiscard]] std::string next_reference(std::string_view prefix) const;
+    ChangeSet restore(Object object);
+    ChangeSet restore(const std::vector<Object>& objects);
+
+    // 删除对象；若为 Component，则级联删除其 Pin，整体记为一次 revision。
+    ChangeSet remove(ObjectId id);
+    ChangeSet remove(const std::vector<ObjectId>& ids);
+
+    // 移动对象；若为 Component，则其 Pin 同步平移，整体记为一次 revision。
+    ChangeSet move(ObjectId id, const Vector2& delta);
+    ChangeSet move(const std::vector<ObjectId>& ids, const Vector2& delta);
+
+    ChangeSet update(Object object);
+    ChangeSet update(const std::vector<Object>& objects);
+
+private:
+    [[nodiscard]] ChangeSet no_change() const noexcept;
+
+    ObjectMap objects_;
+    ObjectId next_id_{1};
+    std::uint64_t revision_ = 0;
+};
+
+} // namespace eda::core

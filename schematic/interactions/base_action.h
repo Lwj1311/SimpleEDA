@@ -1,30 +1,36 @@
 #ifndef BASE_ACTION_H
 #define BASE_ACTION_H
 
-#include <QMouseEvent>
-#include <QKeyEvent>
+#include "core/object.h"
+#include <Qt>
+#include <QPoint>
+#include <vector>
 
+class QKeyEvent;
+class ToolController;
 
-
-class SCHEMATIC_CONTEXT;
+struct PREVIEW_PRIMITIVE {
+    eda::core::Entity data;
+    eda::core::Style style;
+};
 
 class BASE_ACTION {
 public:
+    explicit BASE_ACTION(ToolController& owner) : m_owner(owner) {}
     virtual ~BASE_ACTION() = default;
 
-    // 当工具被激活（如点击按钮）时调用
-    virtual void onActivate(SCHEMATIC_CONTEXT* ctx) {}
-    
-    // 当工具被取消（如切换工具或按ESC）时调用
-    virtual void onDeactivate(SCHEMATIC_CONTEXT* ctx) {}
+    virtual void on_activate() {}
+    virtual void on_deactivate() {}
+    virtual void on_mouse_press(const QPoint&, const eda::core::Point2&, Qt::MouseButton,
+                                Qt::KeyboardModifiers) = 0;
+    virtual void on_mouse_move(const QPoint&, const eda::core::Point2&, Qt::KeyboardModifiers) = 0;
+    virtual void on_mouse_release(const QPoint&, const eda::core::Point2&, Qt::MouseButton,
+                                  Qt::KeyboardModifiers) = 0;
+    virtual void on_key_press(QKeyEvent&) {}
+    virtual std::vector<PREVIEW_PRIMITIVE> preview() const { return {}; }
 
-    // 鼠标核心事件
-    virtual void onMousePress(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) = 0;
-    virtual void onMouseMove(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) = 0;
-    virtual void onMouseRelease(QMouseEvent* event, SCHEMATIC_CONTEXT* ctx) = 0;
-
-    // 键盘事件（处理 ESC 取消）
-    virtual void onKeyPress(QKeyEvent* event, SCHEMATIC_CONTEXT* ctx) {}
+protected:
+    ToolController& m_owner;
 };
 
 #endif

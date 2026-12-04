@@ -50,7 +50,7 @@ void STATUS_BAR_MANAGER::update_status_message(const QString& message)
     }
 }
 
-void STATUS_BAR_MANAGER::update_coordinates(const POINT2D& pos)
+void STATUS_BAR_MANAGER::update_coordinates(const eda::core::Point2& pos)
 {
     if (m_coordinatesLabel) {
         // 格式化坐标显示，保留2位小数

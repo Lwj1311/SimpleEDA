@@ -66,7 +66,17 @@ void RENDERER::render_scene(const eda::core::Document& document, const eda::core
     if (!m_initialized) {
         return;
     }
-    for (const auto id : scene.query(viewport)) {
+    std::vector<eda::core::ObjectId> ordered = scene.query(viewport);
+    std::sort(ordered.begin(), ordered.end(), [&document](eda::core::ObjectId first,
+                                                          eda::core::ObjectId second) {
+        const auto* lhs = document.find(first);
+        const auto* rhs = document.find(second);
+        if (lhs == nullptr || rhs == nullptr) {
+            return first < second;
+        }
+        return eda::core::z_order_less(*lhs, *rhs);
+    });
+    for (const auto id : ordered) {
         if (!hidden.empty() &&
             std::find(hidden.begin(), hidden.end(), id) != hidden.end()) {
             continue;
@@ -184,6 +194,14 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             // 总线：加粗线段；名称由画布用 QPainter 叠加绘制。
             set_color(stroke);
             glLineWidth(std::max(2.5f, static_cast<float>(style.line_width * m_scale * 1.5)));
+            glBegin(GL_LINES);
+            glVertex2d(value.start.x(), value.start.y());
+            glVertex2d(value.end.x(), value.end.y());
+            glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::BusEntry>) {
+            // 总线入口：总线侧到导线侧的细斜线，不在两端短接网络。
+            set_color(stroke);
+            glLineWidth(std::max(1.5f, static_cast<float>(style.line_width * m_scale)));
             glBegin(GL_LINES);
             glVertex2d(value.start.x(), value.start.y());
             glVertex2d(value.end.x(), value.end.y());

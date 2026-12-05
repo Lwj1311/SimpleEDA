@@ -212,16 +212,25 @@ struct NetLabel {
     }
 };
 
+enum class PortDirection {
+    Input,
+    Output,
+    Bidirectional,
+    Passive,
+};
+
 // 端口：层次接口，命名语义与 NetLabel 一致（所在网络以端口名命名），
 // 同一网络上端口名与标签名不一致时按冲突报告。
 struct Port {
     Point2 position = Point2::Zero();
     std::string name;          // 端口名
     double rotation = 0.0;     // 角度
+    // 旧文件未保存方向时按无源处理，不参与多驱动检查。
+    PortDirection direction = PortDirection::Passive;
 
     bool operator==(const Port& other) const noexcept {
         return position.x() == other.position.x() && position.y() == other.position.y() &&
-               name == other.name && rotation == other.rotation;
+               name == other.name && rotation == other.rotation && direction == other.direction;
     }
 };
 
@@ -238,22 +247,45 @@ struct Bus {
     }
 };
 
-// 文字：纯装饰文本，不参与电气推导；height 为字高（mm），position 为基线左端点。
+// 总线入口：start 落在总线上，end 接入某个总线成员网络。
+// 两端不做电气短接，仅 end 作为导线侧终端参与连通推导。
+struct BusEntry {
+    Point2 start = Point2::Zero();
+    Point2 end = Point2::Zero();
+
+    bool operator==(const BusEntry& other) const noexcept {
+        return start.x() == other.start.x() && start.y() == other.start.y() &&
+               end.x() == other.end.x() && end.y() == other.end.y();
+    }
+};
+
+enum class TextAlignment {
+    Left,
+    Center,
+    Right,
+};
+
+// 文字：纯装饰文本，不参与电气推导；height 为字高（mm）。
+// position 为首行基线的对齐锚点，'\n' 分隔后续行。
 struct Text {
     Point2 position = Point2::Zero();
     std::string text;
     double rotation = 0.0;     // 角度
     double height = 2.5;       // 字高 mm
+    TextAlignment alignment = TextAlignment::Left;
+    bool bold = false;
+    bool italic = false;
 
     bool operator==(const Text& other) const noexcept {
         return position.x() == other.position.x() && position.y() == other.position.y() &&
-               text == other.text && rotation == other.rotation && height == other.height;
+               text == other.text && rotation == other.rotation && height == other.height &&
+               alignment == other.alignment && bold == other.bold && italic == other.italic;
     }
 };
 
 // 顶层实体 variant：装饰图形 + 电气实体。
 using Entity = std::variant<Line, Rectangle, Point, Circle, Arc, Polyline, Spline, Component, Pin,
-                            Wire, Junction, NetLabel, Port, Bus, Text>;
+                            Wire, Junction, NetLabel, Port, Bus, BusEntry, Text>;
 
 struct Object {
     ObjectId id;
@@ -261,6 +293,8 @@ struct Object {
     Style style;
     bool visible = true;
     bool locked = false;
+    // 绘制与命中层级；相同层级时 ObjectId 较大者在上。旧文件缺省为 0。
+    std::int64_t z_order = 0;
 
     bool operator==(const Object&) const = default;
 };
@@ -280,12 +314,15 @@ enum class ObjectType {
     NetLabel,
     Port,
     Bus,
+    BusEntry,
     Text,
 };
 
 [[nodiscard]] ObjectType type_of(const Shape& shape) noexcept;
 [[nodiscard]] ObjectType type_of(const Entity& entity) noexcept;
 [[nodiscard]] ObjectType type_of(const Object& object) noexcept;
+// 从下到上的稳定层级顺序：先比较 z_order，再比较 ObjectId。
+[[nodiscard]] bool z_order_less(const Object& first, const Object& second) noexcept;
 [[nodiscard]] std::string_view type_name(ObjectType type) noexcept;
 
 [[nodiscard]] bool is_valid(const Shape& shape) noexcept;

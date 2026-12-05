@@ -305,18 +305,45 @@ Rect2 point_entity_bounds(const Point2& position, double padding) noexcept {
     return Rect2(position - half, position + half);
 }
 
-// 文字实体的估算包围盒：position 为基线左端点，字宽按 0.6 × 字高估算，
-// 四角随 rotation 旋转后取轴对齐包围盒。
+// 文字估算包围盒：按最长行估算宽度，行距为 1.2 × 字高；
+// position 是首行基线的左/中/右对齐锚点，后续行沿本地下方向排列。
 Rect2 text_bounds(const Text& text) noexcept {
-    const double width = std::max(0.5, 0.6 * text.height * static_cast<double>(text.text.size()));
-    const double height = std::max(0.5, text.height);
+    std::size_t max_characters = 0;
+    std::size_t line_count = 1;
+    std::size_t line_start = 0;
+    for (std::size_t index = 0; index <= text.text.size(); ++index) {
+        if (index != text.text.size() && text.text[index] != '\n') {
+            continue;
+        }
+        max_characters = std::max(max_characters, index - line_start);
+        if (index != text.text.size()) {
+            ++line_count;
+            line_start = index + 1;
+        }
+    }
+
+    const double width = std::max(0.5, 0.6 * text.height *
+                                           static_cast<double>(max_characters));
+    const double line_spacing = 1.2 * text.height;
+    double left = 0.0;
+    double right = width;
+    if (text.alignment == TextAlignment::Center) {
+        left = -width * 0.5;
+        right = width * 0.5;
+    } else if (text.alignment == TextAlignment::Right) {
+        left = -width;
+        right = 0.0;
+    }
+    const double bottom = -static_cast<double>(line_count - 1) * line_spacing;
+    const double top = std::max(0.5, text.height);
     const double radians = text.rotation * 3.14159265358979323846 / 180.0;
     const Vector2 along(std::cos(radians), std::sin(radians));
     const Vector2 up(-std::sin(radians), std::cos(radians));
-    Rect2 result(text.position, text.position);
-    result.extend(text.position + width * along);
-    result.extend(text.position + height * up);
-    result.extend(text.position + width * along + height * up);
+    Rect2 result(text.position + left * along + bottom * up,
+                 text.position + left * along + bottom * up);
+    result.extend(text.position + right * along + bottom * up);
+    result.extend(text.position + left * along + top * up);
+    result.extend(text.position + right * along + top * up);
     return result;
 }
 
@@ -412,6 +439,8 @@ ObjectType type_of(const Entity& entity) noexcept {
             return ObjectType::Port;
         } else if constexpr (std::is_same_v<T, Bus>) {
             return ObjectType::Bus;
+        } else if constexpr (std::is_same_v<T, BusEntry>) {
+            return ObjectType::BusEntry;
         } else {
             return ObjectType::Text;
         }
@@ -420,6 +449,13 @@ ObjectType type_of(const Entity& entity) noexcept {
 
 ObjectType type_of(const Object& object) noexcept {
     return type_of(object.entity);
+}
+
+bool z_order_less(const Object& first, const Object& second) noexcept {
+    if (first.z_order != second.z_order) {
+        return first.z_order < second.z_order;
+    }
+    return first.id < second.id;
 }
 
 std::string_view type_name(ObjectType type) noexcept {
@@ -452,6 +488,8 @@ std::string_view type_name(ObjectType type) noexcept {
         return "port";
     case ObjectType::Bus:
         return "bus";
+    case ObjectType::BusEntry:
+        return "bus_entry";
     case ObjectType::Text:
         return "text";
     }
@@ -518,7 +556,7 @@ bool is_valid(const Entity& entity) noexcept {
         } else if constexpr (std::is_same_v<T, Port>) {
             return value.position.allFinite() && std::isfinite(value.rotation) &&
                    !value.name.empty();
-        } else if constexpr (std::is_same_v<T, Bus>) {
+        } else if constexpr (std::is_same_v<T, Bus> || std::is_same_v<T, BusEntry>) {
             return value.start.allFinite() && value.end.allFinite();
         } else {
             return value.position.allFinite() && std::isfinite(value.rotation) &&
@@ -570,7 +608,8 @@ Rect2 bounds(const Entity& entity) noexcept {
             return component_world_bounds(value);
         } else if constexpr (std::is_same_v<T, Pin>) {
             return point_entity_bounds(value.position, 0.5);
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
+                             std::is_same_v<T, BusEntry>) {
             return make_rect(value.start, value.end);
         } else if constexpr (std::is_same_v<T, Junction>) {
             return point_entity_bounds(value.position, 0.5);
@@ -604,7 +643,8 @@ void translate(Entity& entity, const Vector2& delta) noexcept {
         if constexpr (std::is_same_v<T, Line>) {
             value.start += delta;
             value.end += delta;
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
+                             std::is_same_v<T, BusEntry>) {
             value.start += delta;
             value.end += delta;
         } else if constexpr (std::is_same_v<T, Component>) {
@@ -646,7 +686,8 @@ bool hit_test(const Object& object, const Point2& point, double tolerance) noexc
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, Line>) {
             return distance_squared(point, value.start, value.end) <= radius * radius;
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
+                             std::is_same_v<T, BusEntry>) {
             return distance_squared(point, value.start, value.end) <= radius * radius;
         } else if constexpr (std::is_same_v<T, Rectangle>) {
             return bounds(object).contains(point);
@@ -685,7 +726,8 @@ bool intersects(const Object& object, const Rect2& rect) noexcept {
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, Line>) {
             return segment_intersects(value.start, value.end, expanded(rect, padding));
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
+                             std::is_same_v<T, BusEntry>) {
             return segment_intersects(value.start, value.end, expanded(rect, padding));
         } else if constexpr (std::is_same_v<T, Rectangle>) {
             return bounds(object).intersects(rect);

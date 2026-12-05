@@ -460,25 +460,109 @@ TEST(EditorControllerTest, AddTextPortBusSupportsUndoAndClipboard)
     EXPECT_FALSE(editor.add_text("", Point2(0, 0)));
     EXPECT_FALSE(editor.add_port("", Point2(0, 0)));
     EXPECT_FALSE(editor.add_bus(Point2(0, 0), Point2(0, 0)));
+    EXPECT_FALSE(editor.add_bus_entry(Point2(0, 0), Point2(0, 0)));
     EXPECT_TRUE(editor.document().empty());
 
     const ObjectId text = editor.add_text("Note", Point2(1, 2));
     const ObjectId port = editor.add_port("P1", Point2(5, 5));
     const ObjectId bus = editor.add_bus(Point2(0, 0), Point2(10, 0), "A[3:0]");
-    ASSERT_TRUE(text && port && bus);
-    EXPECT_EQ(editor.document().size(), 3);
+    const ObjectId bus_entry = editor.add_bus_entry(Point2(5, 0), Point2(8, 3));
+    ASSERT_TRUE(text && port && bus && bus_entry);
+    EXPECT_EQ(editor.document().size(), 4);
 
     // 新实体走通用复制粘贴路径（ID 重分配 + 平移）。
     editor.select_all();
     editor.copy_selection();
     editor.paste_clipboard();
-    EXPECT_EQ(editor.document().size(), 6);
+    EXPECT_EQ(editor.document().size(), 8);
+    editor.undo();
+    EXPECT_EQ(editor.document().size(), 4);
+
+    // 四次放置各占一步撤销。
     editor.undo();
     EXPECT_EQ(editor.document().size(), 3);
+}
 
-    // 三次放置各占一步撤销。
+TEST(EditorControllerTest, ZOrderControlsHitTestingAndUndo)
+{
+    EditorController editor;
+    const ObjectId first = editor.add_line(Point2(0, 0), Point2(10, 0));
+    const ObjectId second = editor.add_line(Point2(0, 0), Point2(10, 0));
+    const ObjectId third = editor.add_line(Point2(0, 0), Point2(10, 0));
+    // 默认 z_order 相同，新对象按较大的 ID 位于最上方。
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), third);
+
+    editor.select_only(first);
+    editor.raise_selected();
+    EXPECT_EQ(editor.document().find(first)->z_order, -1);
+    EXPECT_EQ(editor.document().find(second)->z_order, -2);
+    EXPECT_EQ(editor.document().find(third)->z_order, 0);
     editor.undo();
-    EXPECT_EQ(editor.document().size(), 2);
+    EXPECT_EQ(editor.document().find(first)->z_order, 0);
+    EXPECT_EQ(editor.document().find(second)->z_order, 0);
+
+    editor.select_only(third);
+    editor.lower_selected();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), second);
+    EXPECT_EQ(editor.document().find(third)->z_order, -1);
+    editor.undo();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), third);
+
+    editor.select_only(first);
+    editor.bring_selected_to_front();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), first);
+    EXPECT_EQ(editor.document().find(first)->z_order, 0);
+    EXPECT_EQ(editor.document().find(second)->z_order, -2);
+    EXPECT_EQ(editor.document().find(third)->z_order, -1);
+
+    // 调整后新增对象默认 z=0，并凭较大 ID 与当前顶层保持确定的先后关系。
+    const ObjectId fourth = editor.add_line(Point2(0, 0), Point2(10, 0));
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), fourth);
+    editor.undo();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), first);
+
+    editor.send_selected_to_back();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), third);
+    EXPECT_EQ(editor.document().find(first)->z_order, -2);
+    editor.undo();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), first);
+    editor.redo();
+    EXPECT_EQ(editor.hit_test(Point2(5, 0)), third);
+}
+
+TEST(EditorControllerTest, MultiSelectionZOrderIsOneUndoStep)
+{
+    EditorController editor;
+    const ObjectId first = editor.add_rectangle(Point2(0, 0), Point2(2, 2));
+    const ObjectId second = editor.add_rectangle(Point2(0, 0), Point2(2, 2));
+    const ObjectId third = editor.add_rectangle(Point2(0, 0), Point2(2, 2));
+    editor.select_only(first);
+    editor.toggle_selection(second);
+    const auto revision = editor.document().revision();
+    editor.bring_selected_to_front();
+    EXPECT_EQ(editor.document().revision(), revision + 1);
+    EXPECT_EQ(editor.document().find(first)->z_order, -1);
+    EXPECT_EQ(editor.document().find(second)->z_order, 0);
+    EXPECT_EQ(editor.document().find(third)->z_order, -2);
+    editor.undo();
+    EXPECT_EQ(editor.document().find(first)->z_order, 0);
+    EXPECT_EQ(editor.document().find(second)->z_order, 0);
+    EXPECT_EQ(editor.document().find(third)->z_order, 0);
+}
+
+TEST(ToolControllerTest, BusEntryToolAddsOneUndoableEntity)
+{
+    EditorController editor;
+    ToolController tools(editor);
+    tools.bus_entry_action()->trigger();
+    auto* action = tools.current_action();
+    ASSERT_NE(action, nullptr);
+    action->on_mouse_press(QPoint(), Point2(0, 0), Qt::LeftButton, {});
+    action->on_mouse_press(QPoint(), Point2(2.54, 2.54), Qt::LeftButton, {});
+    ASSERT_EQ(editor.document().size(), 1);
+    EXPECT_TRUE(std::holds_alternative<BusEntry>(editor.document().objects().begin()->second.entity));
+    editor.undo();
+    EXPECT_TRUE(editor.document().empty());
 }
 
 int main(int argc, char** argv)

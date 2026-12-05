@@ -74,6 +74,7 @@ private:
     QList<QAction*> m_move_actions;
     QList<QAction*> m_clipboard_actions;
     QList<QAction*> m_align_actions;
+    QList<QAction*> m_z_order_actions;
     QAction* m_paste_action = nullptr;
 };
 

@@ -127,6 +127,7 @@ Netlist derive_netlist(const Document& document, double epsilon) {
     std::vector<std::size_t> label_terminals;
     std::vector<std::size_t> port_terminals;
     std::vector<std::size_t> pin_terminals;
+    std::vector<std::size_t> bus_entry_terminals;
 
     terminals.reserve(document.size() * 2);
     for (const auto& [id, object] : document.objects()) {
@@ -149,6 +150,10 @@ Netlist derive_netlist(const Document& document, double epsilon) {
             // 端口与网络标签一样作为命名终端参与连通分量；Bus 不短接网络，不参与。
             port_terminals.push_back(terminals.size());
             terminals.push_back(Terminal{port->position, id});
+        } else if (const BusEntry* entry = std::get_if<BusEntry>(&object.entity)) {
+            // 仅导线侧终点参与连通；总线侧 start 只是几何附着点。
+            bus_entry_terminals.push_back(terminals.size());
+            terminals.push_back(Terminal{entry->end, id});
         }
     }
 
@@ -176,6 +181,17 @@ Netlist derive_netlist(const Document& document, double epsilon) {
             if (segment_distance_squared(position, wire.start_position, wire.end_position) <=
                 tolerance_squared) {
                 sets.unite(junction_index, wire.start);
+            }
+        }
+    }
+
+    // 总线入口的导线侧终点可落在导线中段，无需额外 Junction；绝不连接其 start。
+    for (const std::size_t entry_index : bus_entry_terminals) {
+        const Point2 position = terminals[entry_index].position;
+        for (const WireTerminals& wire : wires) {
+            if (segment_distance_squared(position, wire.start_position, wire.end_position) <=
+                tolerance_squared) {
+                sets.unite(entry_index, wire.start);
             }
         }
     }
@@ -247,6 +263,12 @@ Netlist derive_netlist(const Document& document, double epsilon) {
         note_id(accumulator, port_id);
     }
 
+    for (const std::size_t index : bus_entry_terminals) {
+        Accumulator& accumulator = accumulator_for(root_of[index]);
+        accumulator.net.bus_entries.push_back(terminals[index].object);
+        note_id(accumulator, terminals[index].object);
+    }
+
     // 5. 过滤无电气内容的连通分量，并按最小 ObjectId 排序保证确定性。
     std::vector<Accumulator> ordered;
     ordered.reserve(accumulators.size());
@@ -274,6 +296,7 @@ Netlist derive_netlist(const Document& document, double epsilon) {
         if (!net.ports.empty()) {
             std::sort(net.ports.begin(), net.ports.end());
         }
+        std::sort(net.bus_entries.begin(), net.bus_entries.end());
         // 端口优先于标签命名；取各自 ID 最小者的名字。
         if (!net.ports.empty()) {
             if (const Object* object = document.find(net.ports.front())) {
@@ -311,10 +334,104 @@ Netlist derive_netlist(const Document& document, double epsilon) {
         netlist.nets.push_back(std::move(net));
     }
 
-    // 总线独立于连通分量：只展开名字中的成员区间，不改变任何网络。
+    // 总线不短接网络。成员区间可来自 Bus.name，也可来自落在线段上的总线标签/端口。
     for (const auto& [id, object] : document.objects()) {
-        if (const Bus* bus = std::get_if<Bus>(&object.entity)) {
-            netlist.buses.push_back(BusInfo{id, bus->name, expand_bus_name(bus->name)});
+        const Bus* bus = std::get_if<Bus>(&object.entity);
+        if (bus == nullptr) {
+            continue;
+        }
+        BusInfo info{id, bus->name, expand_bus_name(bus->name), {}, {}};
+        for (const auto& [naming_id, naming_object] : document.objects()) {
+            (void)naming_id;
+            const Point2* position = nullptr;
+            const std::string* text = nullptr;
+            if (const NetLabel* label = std::get_if<NetLabel>(&naming_object.entity)) {
+                position = &label->position;
+                text = &label->text;
+            } else if (const Port* port = std::get_if<Port>(&naming_object.entity)) {
+                position = &port->position;
+                text = &port->name;
+            }
+            if (position == nullptr ||
+                segment_distance_squared(*position, bus->start, bus->end) > tolerance_squared) {
+                continue;
+            }
+            for (std::string member : expand_bus_name(*text)) {
+                if (std::find(info.members.begin(), info.members.end(), member) ==
+                    info.members.end()) {
+                    info.members.push_back(std::move(member));
+                }
+            }
+        }
+        netlist.buses.push_back(std::move(info));
+    }
+
+    struct EntryBus {
+        ObjectId entry;
+        std::size_t bus = 0;
+    };
+    std::vector<EntryBus> associations;
+    for (const auto& [entry_id, object] : document.objects()) {
+        const BusEntry* entry = std::get_if<BusEntry>(&object.entity);
+        if (entry == nullptr) {
+            continue;
+        }
+        std::vector<std::size_t> matching_buses;
+        for (std::size_t index = 0; index < netlist.buses.size(); ++index) {
+            const Object* bus_object = document.find(netlist.buses[index].id);
+            const Bus* bus = bus_object != nullptr ? std::get_if<Bus>(&bus_object->entity) : nullptr;
+            if (bus != nullptr && segment_distance_squared(entry->start, bus->start, bus->end) <=
+                                      tolerance_squared) {
+                matching_buses.push_back(index);
+            }
+        }
+        if (matching_buses.size() != 1) {
+            netlist.bus_errors.push_back(
+                "Bus entry " + std::to_string(entry_id.value) +
+                (matching_buses.empty() ? " does not start on a bus"
+                                        : " starts on more than one bus"));
+            continue;
+        }
+        netlist.buses[matching_buses.front()].entries.push_back(entry_id);
+        associations.push_back(EntryBus{entry_id, matching_buses.front()});
+    }
+
+    std::vector<ObjectId> reported_empty_buses;
+    for (const EntryBus& association : associations) {
+        BusInfo& bus = netlist.buses[association.bus];
+        const std::string bus_name =
+            bus.name.empty() ? "Bus " + std::to_string(bus.id.value) : bus.name;
+        const Net* connected_net = nullptr;
+        for (const Net& net : netlist.nets) {
+            if (std::find(net.bus_entries.begin(), net.bus_entries.end(), association.entry) !=
+                net.bus_entries.end()) {
+                connected_net = &net;
+                break;
+            }
+        }
+        if (connected_net == nullptr) {
+            netlist.bus_errors.push_back("Bus entry " + std::to_string(association.entry.value) +
+                                         " has no electrical net at its wire-side end");
+            continue;
+        }
+        if (bus.members.empty()) {
+            if (std::find(reported_empty_buses.begin(), reported_empty_buses.end(), bus.id) ==
+                reported_empty_buses.end()) {
+                netlist.bus_errors.push_back(bus_name + " has no valid members for its bus entries");
+                reported_empty_buses.push_back(bus.id);
+            }
+            continue;
+        }
+        if (std::find(bus.members.begin(), bus.members.end(), connected_net->name) ==
+            bus.members.end()) {
+            netlist.bus_errors.push_back("Bus entry " + std::to_string(association.entry.value) +
+                                         " connects net '" + connected_net->name +
+                                         "', which is not a member of " + bus_name);
+            continue;
+        }
+        if (std::find(bus.connected_members.begin(), bus.connected_members.end(),
+                      connected_net->name) == bus.connected_members.end()) {
+            bus.connected_members.push_back(connected_net->name);
         }
     }
 

@@ -6,9 +6,11 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleValidator>
+#include <QFocusEvent>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -60,6 +62,22 @@ QStringList pin_orientation_names()
 {
     return {QObject::tr("右"), QObject::tr("左"), QObject::tr("上"), QObject::tr("下")};
 }
+
+class MultilineTextEdit final : public QPlainTextEdit
+{
+public:
+    using QPlainTextEdit::QPlainTextEdit;
+    std::function<void()> on_editing_finished;
+
+protected:
+    void focusOutEvent(QFocusEvent* event) override
+    {
+        QPlainTextEdit::focusOutEvent(event);
+        if (on_editing_finished) {
+            on_editing_finished();
+        }
+    }
+};
 
 } // namespace
 
@@ -303,6 +321,23 @@ void GENERAL_PROPERTY_PANEL::refresh()
         add_number(geometry, tr("终点 Y"), bus->end.y(), id,
                    [](eda::core::Object& value, double y) {
                        std::get<eda::core::Bus>(value.entity).end.y() = y;
+                   });
+    } else if (const auto* entry = std::get_if<eda::core::BusEntry>(&object->entity)) {
+        add_number(geometry, tr("总线侧 X"), entry->start.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::BusEntry>(value.entity).start.x() = x;
+                   });
+        add_number(geometry, tr("总线侧 Y"), entry->start.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::BusEntry>(value.entity).start.y() = y;
+                   });
+        add_number(geometry, tr("导线侧 X"), entry->end.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::BusEntry>(value.entity).end.x() = x;
+                   });
+        add_number(geometry, tr("导线侧 Y"), entry->end.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::BusEntry>(value.entity).end.y() = y;
                    });
     }
 
@@ -584,6 +619,18 @@ void GENERAL_PROPERTY_PANEL::add_port_group(const eda::core::Port& port, eda::co
                  std::get<eda::core::Port>(value.entity).name = trimmed.toStdString();
              });
 
+    add_choice(port_group, tr("电气方向"), {tr("输入"), tr("输出"), tr("双向"), tr("无源")},
+               static_cast<int>(port.direction), [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Port>(updated.entity).direction =
+                       static_cast<eda::core::PortDirection>(index);
+                   m_editor.update_object(updated);
+               });
+
     int quarter = static_cast<int>(std::lround(port.rotation / 90.0));
     quarter = ((quarter % 4) + 4) % 4;
     add_choice(port_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
@@ -602,14 +649,56 @@ void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
                                                    eda::core::ObjectId id)
 {
     auto* text_group = group(tr("文字"));
-    add_text(text_group, tr("内容"), QString::fromStdString(text.text), id,
-             [](eda::core::Object& value, const QString& content) {
-                 const QString trimmed = content.trimmed();
-                 if (trimmed.isEmpty()) {
-                     return;
-                 }
-                 std::get<eda::core::Text>(value.entity).text = trimmed.toStdString();
-             });
+    auto* content_item = new QTreeWidgetItem(text_group);
+    content_item->setText(0, tr("内容"));
+    auto* content = new MultilineTextEdit(m_tree);
+    content->setPlainText(QString::fromStdString(text.text));
+    content->setTabChangesFocus(true);
+    content->setMinimumHeight(64);
+    content->setToolTip(tr("支持多行文字；离开编辑框后应用"));
+    m_tree->setItemWidget(content_item, 1, content);
+    content->on_editing_finished = [this, content, id] {
+        const auto* current = m_editor.document().find(id);
+        if (!current || !std::holds_alternative<eda::core::Text>(current->entity)) {
+            return;
+        }
+        const QString value = content->toPlainText();
+        if (value.trimmed().isEmpty()) {
+            return;
+        }
+        auto updated = *current;
+        std::get<eda::core::Text>(updated.entity).text = value.toStdString();
+        m_editor.update_object(updated);
+    };
+    add_choice(text_group, tr("对齐"), {tr("左"), tr("居中"), tr("右")},
+               static_cast<int>(text.alignment), [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Text>(updated.entity).alignment =
+                       static_cast<eda::core::TextAlignment>(index);
+                   m_editor.update_object(updated);
+               });
+    add_bool(text_group, tr("粗体"), text.bold, [this, id](bool checked) {
+        const auto* current = m_editor.document().find(id);
+        if (!current) {
+            return;
+        }
+        auto updated = *current;
+        std::get<eda::core::Text>(updated.entity).bold = checked;
+        m_editor.update_object(updated);
+    });
+    add_bool(text_group, tr("斜体"), text.italic, [this, id](bool checked) {
+        const auto* current = m_editor.document().find(id);
+        if (!current) {
+            return;
+        }
+        auto updated = *current;
+        std::get<eda::core::Text>(updated.entity).italic = checked;
+        m_editor.update_object(updated);
+    });
     add_number(text_group, tr("字高 (mm)"), text.height, id,
                [](eda::core::Object& value, double height) {
                    std::get<eda::core::Text>(value.entity).height = std::max(0.1, height);

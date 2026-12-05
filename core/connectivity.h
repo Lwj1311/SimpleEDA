@@ -19,14 +19,19 @@ struct Net {
     // 端口与标签一样命名所在网络；端口名优先于标签名。
     std::vector<ObjectId> ports;
     std::vector<std::string> port_texts;
+    // 导线侧接入本网络的总线入口；BusEntry.start 不参与短接。
+    std::vector<ObjectId> bus_entries;
 };
 
 // 总线信息：Bus 不短接网络，仅按名字展开成员清单供核对。
 struct BusInfo {
     ObjectId id;
     std::string name;
-    // 由 "PREFIX[msb:lsb]" 展开的成员网络名（如 A[7:0] → A7..A0）；无法解析时为空。
+    // 由 Bus 自身及落在其线段上的 NetLabel / Port 总线名展开的成员清单。
     std::vector<std::string> members;
+    // 起点落在本总线上的全部入口，以及经入口实际连接成功的成员名。
+    std::vector<ObjectId> entries;
+    std::vector<std::string> connected_members;
 };
 
 struct Netlist {
@@ -34,11 +39,14 @@ struct Netlist {
     // 同一网络出现多个不同命名文本（NetLabel / Port）时的冲突描述，供后续 ERC 使用。
     std::vector<std::string> label_conflicts;
     std::vector<BusInfo> buses;
+    // 总线入口未唯一落在总线上、导线侧无网络、成员不匹配等错误。
+    std::vector<std::string> bus_errors;
 };
 
 // 从文档连接拓扑推导网络集合。
 // 规则：位置距离在 epsilon 内的端点视为同一节点；导线连接其两端；
-// 连接点（Junction）落在导线中段时把该导线并入该连接点所在网络。
+// 连接点（Junction）落在导线中段时把该导线并入该连接点所在网络；
+// BusEntry 仅将导线侧 end 接入网络，支持落在导线中段，start 不参与短接。
 // 仅输出至少包含一个 Pin 或一条 Wire 的网络。
 [[nodiscard]] Netlist derive_netlist(const Document& document, double epsilon = 0.01);
 

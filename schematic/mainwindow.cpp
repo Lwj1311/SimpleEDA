@@ -311,6 +311,21 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
                 [this, mode] { m_editor.align_selected(mode); });
     }
 
+    auto* z_order = category->addPanel(tr("层级"));
+    auto* bring_front = make_action(QString(), tr("置于顶层"), tr("将选中对象移到最上层"));
+    auto* send_back = make_action(QString(), tr("置于底层"), tr("将选中对象移到最底层"));
+    auto* raise = make_action(QString(), tr("上移一层"), tr("将选中对象向上移动一层"));
+    auto* lower = make_action(QString(), tr("下移一层"), tr("将选中对象向下移动一层"));
+    for (auto* action : {bring_front, send_back, raise, lower}) {
+        z_order->addSmallAction(action);
+        m_z_order_actions.append(action);
+    }
+    connect(bring_front, &QAction::triggered, this,
+            [this] { m_editor.bring_selected_to_front(); });
+    connect(send_back, &QAction::triggered, this, [this] { m_editor.send_selected_to_back(); });
+    connect(raise, &QAction::triggered, this, [this] { m_editor.raise_selected(); });
+    connect(lower, &QAction::triggered, this, [this] { m_editor.lower_selected(); });
+
     connect(&m_editor, &EditorController::clipboard_changed, this,
             &MainWindow::update_modify_actions);
 
@@ -348,6 +363,9 @@ void MainWindow::update_modify_actions()
     }
     for (auto* action : m_align_actions) {
         action->setEnabled(targets.size() >= 2);
+    }
+    for (auto* action : m_z_order_actions) {
+        action->setEnabled(!targets.empty());
     }
     if (m_paste_action) {
         m_paste_action->setEnabled(m_editor.can_paste());
@@ -440,6 +458,7 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     panel->addLargeAction(m_tools.net_label_action());
     panel->addLargeAction(m_tools.port_action());
     panel->addLargeAction(m_tools.bus_action());
+    panel->addLargeAction(m_tools.bus_entry_action());
     panel->addLargeAction(m_tools.text_action());
     panel->addMediumAction(m_tools.orthogonal_action());
     panel->addLargeAction(m_tools.line_action());

@@ -222,6 +222,20 @@ eda::core::ObjectId EditorController::add_bus(const eda::core::Point2& start,
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_bus_entry(const eda::core::Point2& start,
+                                                    const eda::core::Point2& end)
+{
+    if (start.isApprox(end, 1e-9)) {
+        return {};
+    }
+    eda::core::Style style;
+    style.stroke_color = 0xFF8E44AD;
+    style.line_width = 0.25;
+    const auto change = m_history.add(m_document, eda::core::BusEntry{start, end}, style);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
 {
     const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
@@ -633,6 +647,101 @@ void EditorController::align_selected(AlignMode mode)
     publish_change(m_history.update(m_document, updates));
 }
 
+void EditorController::bring_selected_to_front()
+{
+    change_z_order(ZOrderOperation::BringToFront);
+}
+
+void EditorController::send_selected_to_back()
+{
+    change_z_order(ZOrderOperation::SendToBack);
+}
+
+void EditorController::raise_selected()
+{
+    change_z_order(ZOrderOperation::Raise);
+}
+
+void EditorController::lower_selected()
+{
+    change_z_order(ZOrderOperation::Lower);
+}
+
+void EditorController::change_z_order(ZOrderOperation operation)
+{
+    std::set<eda::core::ObjectId> selected;
+    for (const auto id : m_document.expand_with_children(selected_top_level_ids())) {
+        const auto* object = m_document.find(id);
+        if (object != nullptr && !object->locked) {
+            selected.insert(id);
+        }
+    }
+    if (selected.empty()) {
+        return;
+    }
+
+    std::vector<eda::core::ObjectId> ordered;
+    ordered.reserve(m_document.size());
+    for (const auto& [id, object] : m_document.objects()) {
+        (void)object;
+        ordered.push_back(id);
+    }
+    if (ordered.size() < 2) {
+        return;
+    }
+    std::sort(ordered.begin(), ordered.end(), [this](eda::core::ObjectId first,
+                                                      eda::core::ObjectId second) {
+        return eda::core::z_order_less(*m_document.find(first), *m_document.find(second));
+    });
+    const auto original = ordered;
+    const auto is_selected = [&selected](eda::core::ObjectId id) {
+        return selected.find(id) != selected.end();
+    };
+
+    switch (operation) {
+    case ZOrderOperation::BringToFront:
+        std::stable_partition(ordered.begin(), ordered.end(), [&](eda::core::ObjectId id) {
+            return !is_selected(id);
+        });
+        break;
+    case ZOrderOperation::SendToBack:
+        std::stable_partition(ordered.begin(), ordered.end(), is_selected);
+        break;
+    case ZOrderOperation::Raise:
+        // 从顶层向下扫描，连续选中项作为一组向上移动且不改变内部顺序。
+        for (std::size_t index = ordered.size() - 1; index > 0; --index) {
+            const std::size_t current = index - 1;
+            if (is_selected(ordered[current]) && !is_selected(ordered[current + 1])) {
+                std::swap(ordered[current], ordered[current + 1]);
+            }
+        }
+        break;
+    case ZOrderOperation::Lower:
+        for (std::size_t index = 1; index < ordered.size(); ++index) {
+            if (is_selected(ordered[index]) && !is_selected(ordered[index - 1])) {
+                std::swap(ordered[index], ordered[index - 1]);
+            }
+        }
+        break;
+    }
+    if (ordered == original) {
+        return;
+    }
+
+    // 压缩为 [-N+1, 0] 的确定层级。顶层保持 0，使之后新增的同层级对象按 ID 位于最上方。
+    const auto count = static_cast<std::int64_t>(ordered.size());
+    std::vector<eda::core::Object> updates;
+    updates.reserve(ordered.size());
+    for (std::size_t index = 0; index < ordered.size(); ++index) {
+        eda::core::Object updated = *m_document.find(ordered[index]);
+        updated.z_order = static_cast<std::int64_t>(index) - (count - 1);
+        if (updated.z_order != m_document.find(ordered[index])->z_order) {
+            updates.push_back(std::move(updated));
+        }
+    }
+    publish_change(m_history.update(m_document, updates));
+}
+
 void EditorController::redo()
 {
     if (m_history.can_redo()) {
@@ -643,7 +752,11 @@ void EditorController::redo()
 eda::core::ObjectId EditorController::hit_test(const eda::core::Point2& point) const
 {
     constexpr double tolerance_mm = 0.5;
-    const auto candidates = m_scene.query_point(point, tolerance_mm);
+    auto candidates = m_scene.query_point(point, tolerance_mm);
+    std::sort(candidates.begin(), candidates.end(), [this](eda::core::ObjectId first,
+                                                           eda::core::ObjectId second) {
+        return eda::core::z_order_less(*m_document.find(first), *m_document.find(second));
+    });
     const auto matches = [&](eda::core::ObjectId id, bool want_pin) {
         const auto* object = m_document.find(id);
         if (!object || !object->visible || object->locked || !type_allowed(*object)) {
@@ -832,6 +945,7 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
     case eda::core::ObjectType::NetLabel:
     case eda::core::ObjectType::Port:
     case eda::core::ObjectType::Bus:
+    case eda::core::ObjectType::BusEntry:
     case eda::core::ObjectType::Text:
         return true;
     }

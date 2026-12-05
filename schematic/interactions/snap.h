@@ -73,7 +73,8 @@ inline std::optional<eda::core::Point2> anchor_point(
                 using T = std::decay_t<decltype(value)>;
                 if constexpr (std::is_same_v<T, eda::core::Line> ||
                               std::is_same_v<T, eda::core::Wire> ||
-                              std::is_same_v<T, eda::core::Bus>) {
+                              std::is_same_v<T, eda::core::Bus> ||
+                              std::is_same_v<T, eda::core::BusEntry>) {
                     consider(value.start);
                     consider(value.end);
                 } else if constexpr (std::is_same_v<T, eda::core::Rectangle>) {

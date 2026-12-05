@@ -51,6 +51,9 @@ public:
     // 放置总线线段；start==end 时忽略。name 可空，形如 A[7:0] 时展开成员网络清单。
     eda::core::ObjectId add_bus(const eda::core::Point2& start, const eda::core::Point2& end,
                                 const std::string& name = {});
+    // 放置总线入口；start 为总线侧，end 为导线侧，start==end 时忽略。
+    eda::core::ObjectId add_bus_entry(const eda::core::Point2& start,
+                                      const eda::core::Point2& end);
     eda::core::ObjectId add_circle(const eda::core::Point2& center, double radius);
     eda::core::ObjectId add_arc(const eda::core::Point2& center, double radius,
                                 double start_angle, double end_angle);
@@ -88,6 +91,11 @@ public:
     void align_selected(AlignMode mode);
     // 选中项归一化为可操作的顶层对象：跳过锁定对象，Pin 重定向为父器件，去重排序。
     std::vector<eda::core::ObjectId> selected_top_level_ids() const;
+    // 调整选中对象层级；多对象与器件引脚共用一次事务，一步撤销。
+    void bring_selected_to_front();
+    void send_selected_to_back();
+    void raise_selected();
+    void lower_selected();
 
     void undo();
     void redo();
@@ -112,7 +120,15 @@ signals:
     void clipboard_changed();
 
 private:
+    enum class ZOrderOperation {
+        BringToFront,
+        SendToBack,
+        Raise,
+        Lower,
+    };
+
     void publish_change(const eda::core::ChangeSet& change, bool modifies_document = true);
+    void change_z_order(ZOrderOperation operation);
     void set_dirty(bool dirty);
     bool type_allowed(const eda::core::Object& object) const;
     // 选中项中的器件 ID：直接选中 Component，或选中 Pin 时取其父器件。

@@ -48,6 +48,20 @@ std::uint64_t read_u64(const Json& value, const std::string& context) {
     fail(context + " must be a non-negative integer");
 }
 
+std::int64_t read_i64(const Json& value, const std::string& context) {
+    if (value.is_number_unsigned()) {
+        const auto unsigned_value = value.get<std::uint64_t>();
+        if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+            fail(context + " exceeds int64 range");
+        }
+        return static_cast<std::int64_t>(unsigned_value);
+    }
+    if (value.is_number_integer()) {
+        return value.get<std::int64_t>();
+    }
+    fail(context + " must be an integer");
+}
+
 std::uint32_t read_u32(const Json& value, const std::string& context) {
     const std::uint64_t result = read_u64(value, context);
     if (result > std::numeric_limits<std::uint32_t>::max()) {
@@ -307,6 +321,22 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         port.position = read_point(required(value, "position", context), context + ".position");
         port.name = read_string(required(value, "name", context), context + ".name");
         port.rotation = read_double(required(value, "rotation", context), context + ".rotation");
+        // v2 早期文件没有 direction；缺省为 passive，保持旧文件可加载。
+        if (value.contains("direction")) {
+            const std::string direction =
+                read_string(value.at("direction"), context + ".direction");
+            if (direction == "input") {
+                port.direction = PortDirection::Input;
+            } else if (direction == "output") {
+                port.direction = PortDirection::Output;
+            } else if (direction == "bidirectional") {
+                port.direction = PortDirection::Bidirectional;
+            } else if (direction == "passive") {
+                port.direction = PortDirection::Passive;
+            } else {
+                fail(context + " has unknown port direction '" + direction + "'");
+            }
+        }
         return port;
     }
     if (type == "bus") {
@@ -316,12 +346,38 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         bus.name = read_string(required(value, "name", context), context + ".name");
         return bus;
     }
+    if (type == "bus_entry") {
+        return BusEntry{
+            read_point(required(value, "start", context), context + ".start"),
+            read_point(required(value, "end", context), context + ".end"),
+        };
+    }
     if (type == "text") {
         Text text;
         text.position = read_point(required(value, "position", context), context + ".position");
         text.text = read_string(required(value, "text", context), context + ".text");
         text.rotation = read_double(required(value, "rotation", context), context + ".rotation");
         text.height = read_double(required(value, "height", context), context + ".height");
+        // 排版字段均为可选，确保旧版文字对象按原来的左对齐常规字体加载。
+        if (value.contains("alignment")) {
+            const std::string alignment =
+                read_string(value.at("alignment"), context + ".alignment");
+            if (alignment == "left") {
+                text.alignment = TextAlignment::Left;
+            } else if (alignment == "center") {
+                text.alignment = TextAlignment::Center;
+            } else if (alignment == "right") {
+                text.alignment = TextAlignment::Right;
+            } else {
+                fail(context + " has unknown text alignment '" + alignment + "'");
+            }
+        }
+        if (value.contains("bold")) {
+            text.bold = read_bool(value.at("bold"), context + ".bold");
+        }
+        if (value.contains("italic")) {
+            text.italic = read_bool(value.at("italic"), context + ".italic");
+        }
         return text;
     }
     if (type == "component") {
@@ -385,6 +441,9 @@ Object read_object(const Json& value, std::size_t index) {
     object.style = read_style(required(value, "style", context), context + ".style");
     object.visible = read_bool(required(value, "visible", context), context + ".visible");
     object.locked = read_bool(required(value, "locked", context), context + ".locked");
+    if (value.contains("z_order")) {
+        object.z_order = read_i64(value.at("z_order"), context + ".z_order");
+    }
     if (!is_valid(object)) {
         fail(context + " is not a valid object");
     }
@@ -398,6 +457,7 @@ Json object_json(const Object& object) {
     value["style"] = style_json(object.style);
     value["visible"] = object.visible;
     value["locked"] = object.locked;
+    value["z_order"] = object.z_order;
 
     std::visit([&value](const auto& entity) {
         using T = std::decay_t<decltype(entity)>;
@@ -435,15 +495,45 @@ Json object_json(const Object& object) {
             value["position"] = point_json(entity.position);
             value["name"] = entity.name;
             value["rotation"] = entity.rotation;
+            switch (entity.direction) {
+            case PortDirection::Input:
+                value["direction"] = "input";
+                break;
+            case PortDirection::Output:
+                value["direction"] = "output";
+                break;
+            case PortDirection::Bidirectional:
+                value["direction"] = "bidirectional";
+                break;
+            case PortDirection::Passive:
+                value["direction"] = "passive";
+                break;
+            }
         } else if constexpr (std::is_same_v<T, Bus>) {
             value["start"] = point_json(entity.start);
             value["end"] = point_json(entity.end);
             value["name"] = entity.name;
+        } else if constexpr (std::is_same_v<T, BusEntry>) {
+            value["start"] = point_json(entity.start);
+            value["end"] = point_json(entity.end);
         } else if constexpr (std::is_same_v<T, Text>) {
             value["position"] = point_json(entity.position);
             value["text"] = entity.text;
             value["rotation"] = entity.rotation;
             value["height"] = entity.height;
+            switch (entity.alignment) {
+            case TextAlignment::Left:
+                value["alignment"] = "left";
+                break;
+            case TextAlignment::Center:
+                value["alignment"] = "center";
+                break;
+            case TextAlignment::Right:
+                value["alignment"] = "right";
+                break;
+            }
+            value["bold"] = entity.bold;
+            value["italic"] = entity.italic;
         } else if constexpr (std::is_same_v<T, Component>) {
             value["position"] = point_json(entity.position);
             value["rotation"] = entity.rotation;

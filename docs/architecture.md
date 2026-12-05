@@ -42,12 +42,14 @@
 `Entity` 为 `std::variant`，当前包含：
 
 - 基础图元：`Line`、`Rectangle`、`Circle`、`Arc`、`Polyline`、`Spline`、`Point`
-- 电气对象：`Component`、`Pin`、`Wire`、`Junction`、`NetLabel`、`Port`、`Bus`
-- 装饰文字：`Text`（字高 mm，不参与电气推导）
+- 电气对象：`Component`、`Pin`、`Wire`、`Junction`、`NetLabel`、`Port`、`Bus`、`BusEntry`
+- 装饰文字：`Text`（多行、对齐、粗体 / 斜体、字高与颜色，不参与电气推导）
 
-`Port` 与 `NetLabel` 一样作为命名终端参与连通分量，端口名优先于标签名，全部命名文本一起参与冲突检测；`Bus` 不短接网络，仅按 `PREFIX[msb:lsb]` 展开成员清单（`expand_bus_name`）。
+`Port` 与 `NetLabel` 一样作为命名终端参与连通分量，端口名优先于标签名，全部命名文本一起参与冲突检测；输出引脚与输出端口共同参与多驱动 ERC。`Bus` 不短接网络，按 `PREFIX[msb:lsb]` 展开成员清单（`expand_bus_name`）；总线线段上的 `NetLabel` / `Port` 也可提供成员区间。
 
-所有对象共享 `Object` 外壳：`id`、`entity`、`style`、`visible`、`locked`。
+`BusEntry.start` 是总线侧几何附着点，`end` 是导线侧电气终端；仅 `end` 参与连通分量，可直接落在导线中段。入口所在网络名必须是所属总线的成员，否则写入 `Netlist.bus_errors` 并由 ERC 报错误；起点不在唯一总线、导线侧无网络及总线无有效成员也会报错。
+
+所有对象共享 `Object` 外壳：`id`、`entity`、`style`、`visible`、`locked`、`z_order`。绘制、文字叠加与命中测试按 `(z_order, id)` 从下到上排序，相同层级时较大 ID 在上。
 
 ### 3.2 事务与撤销
 
@@ -64,6 +66,7 @@
 - 严格校验：类型、必填字段、有限数值、重复 ID、未知版本。
 - 先解析到临时 `Document`，成功后才替换当前文档，失败不影响已有内容。
 - 兼容读取 JSON v1，写出统一为 v2。
+- 后期增加的 `Port.direction`、文字排版字段与 `Object.z_order` 均为可选读取；旧文件缺失时分别按无源、左对齐常规字体与层级 0 处理。
 
 ## 4. 应用层（schematic）
 
@@ -84,7 +87,8 @@
 - 删除（级联移除 Pin）、撤销 / 重做。
 - 应用内剪贴板：复制 / 剪切 / 粘贴 / 重复，粘贴重分配 ID 与位号，经 `begin_add_group()` 合并为一步撤销。
 - 对象对齐：按包围盒六向对齐，器件引脚随本体平移，一步撤销。
-- 网表推导 `derive_netlist`、标签冲突与单点网络统计。
+- Z-order：置于顶层 / 底层、上移 / 下移一层；选中 Component 时连同 Pin，多对象一次 `history.update` 完成。
+- 网表推导 `derive_netlist`、标签冲突、Bus Entry 成员错误与单点网络统计。
 - 文件新建 / 打开 / 保存 / 另存为，维护 dirty 状态。
 - 对外信号：`document_changed`、`selection_changed`、`file_changed`、`dirty_changed`、`history_changed`。
 
@@ -121,6 +125,8 @@
 | `SCHEMATIC_GRID` | 按配置网格的整数倍绘制点阵，保证与吸附点对齐 |
 | `VIEW` | 世界坐标与屏幕坐标变换、缩放、平移 |
 | `PREVIEW_PRIMITIVE` | 工具预览图元的数据载体 |
+
+OpenGL 场景与 QPainter 文字叠加均按 `(z_order, id)` 排序，保证几何和注记的上下层一致；编辑器命中测试使用反向顺序优先选择上层对象，Pin 仍优先于器件本体。
 
 网络标签、端口名、总线名与装饰文字在 OpenGL 场景之上用 `QPainter` 叠加绘制（含工具预览，拖动时按 `hidden_ids()` 跳过原对象文字）；引脚吸附高亮同样以 `QPainter` 叠加。
 

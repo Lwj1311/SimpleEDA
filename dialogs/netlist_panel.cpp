@@ -119,33 +119,36 @@ void NETLIST_PANEL::refresh()
             child->setText(1, tr("端口"));
         }
     }
-    // 总线独立展示：名字展开的 Members 逐一核对同名网络是否存在。
+    // 总线成员只按 Bus Entry 的真实连接标记，不再凭同名网络是否存在推断。
     for (const auto& bus : netlist.buses) {
         auto* item = new QTreeWidgetItem(m_tree);
         item->setText(0, bus.name.empty() ? tr("Bus %1").arg(bus.id.value)
                                           : QString::fromStdString(bus.name));
-        item->setText(1, bus.members.empty() ? tr("总线")
-                                             : tr("总线 · %1 成员").arg(bus.members.size()));
+        item->setText(1, tr("总线 · %1 成员 · %2 入口")
+                             .arg(bus.members.size())
+                             .arg(bus.entries.size()));
         for (const auto& member : bus.members) {
             auto* child = new QTreeWidgetItem(item);
             child->setText(0, QString::fromStdString(member));
-            const bool exists = std::any_of(netlist.nets.begin(), netlist.nets.end(),
-                                            [&member](const eda::core::Net& net) {
-                                                return net.name == member;
-                                            });
-            child->setText(1, exists ? tr("已找到同名网络") : tr("未找到同名网络"));
+            const bool connected = std::find(bus.connected_members.begin(),
+                                             bus.connected_members.end(), member) !=
+                                   bus.connected_members.end();
+            child->setText(1, connected ? tr("已通过 Bus Entry 连接") : tr("未连接 Bus Entry"));
         }
     }
     m_tree->expandAll();
 
-    m_summary->setText(tr("共 %1 个网络、%2 个引脚；%3 个单点网络（可能未连接）%4")
+    m_summary->setText(tr("共 %1 个网络、%2 个引脚；%3 个单点网络（可能未连接）%4%5")
                            .arg(netlist.nets.size())
                            .arg(pin_count)
                            .arg(single_pin_nets)
                            .arg(netlist.label_conflicts.empty()
                                     ? QString()
                                     : tr("；%1 处标签冲突")
-                                          .arg(netlist.label_conflicts.size())));
+                                          .arg(netlist.label_conflicts.size()))
+                           .arg(netlist.bus_errors.empty()
+                                    ? QString()
+                                    : tr("；%1 处总线入口错误").arg(netlist.bus_errors.size())));
 }
 
 void NETLIST_PANEL::export_csv()

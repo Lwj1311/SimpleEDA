@@ -63,7 +63,35 @@ std::vector<ErcViolation> run_erc(const Document& document) {
     for (const std::string& conflict : netlist.label_conflicts) {
         violations.push_back(ErcViolation{ErcSeverity::Error, "label_conflict", conflict, {}});
     }
+    for (const std::string& error : netlist.bus_errors) {
+        violations.push_back(ErcViolation{ErcSeverity::Error, "bus_entry", error, {}});
+    }
     for (const Net& net : netlist.nets) {
+        // Output 引脚与 Output 端口都是驱动源；同一网络多个驱动源属于错误。
+        std::vector<ObjectId> drivers;
+        for (const ObjectId pin_id : net.pins) {
+            const Object* object = document.find(pin_id);
+            const Pin* pin = object != nullptr ? std::get_if<Pin>(&object->entity) : nullptr;
+            if (pin != nullptr && pin->electrical_type == PinElectricalType::Output) {
+                drivers.push_back(pin_id);
+            }
+        }
+        for (const ObjectId port_id : net.ports) {
+            const Object* object = document.find(port_id);
+            const Port* port = object != nullptr ? std::get_if<Port>(&object->entity) : nullptr;
+            if (port != nullptr && port->direction == PortDirection::Output) {
+                drivers.push_back(port_id);
+            }
+        }
+        if (drivers.size() > 1) {
+            std::sort(drivers.begin(), drivers.end());
+            violations.push_back(ErcViolation{
+                ErcSeverity::Error, "multiple_drivers",
+                "Net '" + net.name + "' has " + std::to_string(drivers.size()) +
+                    " output drivers",
+                std::move(drivers)});
+        }
+
         // 只有一个引脚且没有任何导线的网络：该引脚实际未连接。
         if (net.pins.size() != 1 || !net.wires.empty()) {
             continue;

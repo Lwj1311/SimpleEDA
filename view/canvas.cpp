@@ -8,6 +8,7 @@
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
+#include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -78,7 +79,8 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
 
     // 统一绘制一个实体的文字部分；selected 仅文档对象可能为真。
     const auto draw_entity = [this, &painter, &anchor_of, &annotation_font, &selected_color](
-                                 const eda::core::Entity& entity, bool selected) {
+                                 const eda::core::Entity& entity,
+                                 const eda::core::Style& style, bool selected) {
         std::visit(
             [&](const auto& value) {
                 using T = std::decay_t<decltype(value)>;
@@ -108,32 +110,57 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                     painter.drawText(anchor_of(middle) + QPointF(6.0, -6.0),
                                      QString::fromStdString(value.name));
                 } else if constexpr (std::is_same_v<T, eda::core::Text>) {
-                    // 字号按字高（mm）与视图缩放换算为像素，随缩放保持一致。
+                    // 字号按字高（mm）与视图缩放换算为像素；position 是首行基线锚点。
                     QFont font = painter.font();
                     font.setPixelSize(
                         std::max(6, static_cast<int>(value.height * m_view.scale())));
+                    font.setBold(value.bold);
+                    font.setItalic(value.italic);
                     painter.setFont(font);
-                    painter.setPen(selected ? selected_color : QColor(0x40, 0x40, 0x40));
+                    painter.setPen(selected ? selected_color : QColor::fromRgba(style.stroke_color));
                     painter.save();
                     painter.translate(anchor_of(value.position));
                     painter.rotate(-value.rotation);
-                    painter.drawText(QPointF(0.0, 0.0), QString::fromStdString(value.text));
+                    const QStringList lines =
+                        QString::fromStdString(value.text).split(QLatin1Char('\n'));
+                    const QFontMetricsF metrics(font);
+                    const double line_spacing = 1.2 * value.height * m_view.scale();
+                    for (int index = 0; index < lines.size(); ++index) {
+                        const double line_width = metrics.horizontalAdvance(lines[index]);
+                        double x = 0.0;
+                        if (value.alignment == eda::core::TextAlignment::Center) {
+                            x = -line_width * 0.5;
+                        } else if (value.alignment == eda::core::TextAlignment::Right) {
+                            x = -line_width;
+                        }
+                        painter.drawText(QPointF(x, index * line_spacing), lines[index]);
+                    }
                     painter.restore();
                 }
             },
             entity);
     };
 
+    std::vector<const eda::core::Object*> ordered;
+    ordered.reserve(m_editor.document().size());
     for (const auto& [id, object] : m_editor.document().objects()) {
-        if (!object.visible || std::find(hidden.begin(), hidden.end(), id) != hidden.end()) {
+        (void)id;
+        ordered.push_back(&object);
+    }
+    std::sort(ordered.begin(), ordered.end(), [](const auto* first, const auto* second) {
+        return eda::core::z_order_less(*first, *second);
+    });
+    for (const auto* object : ordered) {
+        if (!object->visible ||
+            std::find(hidden.begin(), hidden.end(), object->id) != hidden.end()) {
             continue;
         }
-        draw_entity(object.entity, m_editor.selection().contains(id));
+        draw_entity(object->entity, object->style, m_editor.selection().contains(object->id));
     }
     // 工具预览中的文字同样叠加显示（放置/拖动时可见）。
     if (BASE_ACTION* action = m_tools.current_action()) {
         for (const auto& preview : action->preview()) {
-            draw_entity(preview.data, false);
+            draw_entity(preview.data, preview.style, false);
         }
     }
 }

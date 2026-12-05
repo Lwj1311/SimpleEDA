@@ -10,6 +10,7 @@
 #include "dialogs/viewport_property_panel.h"
 #include "status_bar_manager.h"
 #include "view/canvas.h"
+#include "AutoHideDockContainer.h"
 #include "DockAreaWidget.h"
 #include "DockManager.h"
 #include "DockWidget.h"
@@ -32,6 +33,10 @@
 #include <QList>
 
 namespace {
+
+// Auto-Hide 侧栏面板展开时的默认宽度（仅初始值，用户仍可拖动边缘调整）。
+constexpr int kAutoHidePanelWidth = 320;
+constexpr int kAutoHideLibraryWidth = 340;
 
 // 网格预设（mm）：工具栏下拉与配置校验共用。
 constexpr std::array<double, 4> kGridPresets{0.635, 1.27, 2.54, 5.08};
@@ -157,36 +162,43 @@ void MainWindow::create_dock_panels()
 {
     // 高亮当前获得焦点的停靠面板，接近现代 IDE 的视觉反馈。
     ads::CDockManager::setConfigFlag(ads::CDockManager::FocusHighlighting, true);
+    // 启用 Auto-Hide 侧栏标签：左右面板默认折叠为边缘标签，点击标签展开/收起，
+    // 点击面板外部自动收起（DefaultAutoHideConfig 已含 AutoHideCloseOnOutsideMouseClick）。
+    ads::CDockManager::setAutoHideConfigFlags(ads::CDockManager::DefaultAutoHideConfig);
     m_dock_manager = new ads::CDockManager(this);
     m_dock_manager->setObjectName(QStringLiteral("DockManager"));
     setCentralWidget(m_dock_manager);
 
     // 画布固定在中央停靠区：QOpenGLWidget 浮动/重建会导致渲染上下文丢失。
+    // 关键：setWidget 默认会把内容包进 QScrollArea，QOpenGLWidget 嵌在其 viewport 内
+    // 会破坏 FBO 到屏幕的合成（表现为黑屏）；ForceNoScrollArea 使其直接作为 dock 内容。
     m_canvas_dock = new ads::CDockWidget(m_dock_manager, tr("画布"));
     m_canvas_dock->setObjectName(QStringLiteral("CanvasDock"));
-    m_canvas_dock->setWidget(m_canvas);
+    m_canvas_dock->setWidget(m_canvas, ads::CDockWidget::ForceNoScrollArea);
     m_dock_manager->setCentralWidget(m_canvas_dock);
 
-    // 右侧：常规属性与网表以页签共存，网表默认隐藏。
+    // 右侧：常规属性 / 选择筛选器 / 网表 均作为右侧 Auto-Hide 侧栏标签，
+    // 默认折叠为边缘标签，点击标签展开面板。
     m_property_dock = new ads::CDockWidget(m_dock_manager, tr("常规属性"));
     m_property_dock->setObjectName(QStringLiteral("GeneralPropertyDock"));
     m_general_property_panel = new GENERAL_PROPERTY_PANEL(m_editor, m_property_dock);
     m_property_dock->setWidget(m_general_property_panel);
-    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_property_dock);
+    m_dock_manager->addAutoHideDockWidget(ads::SideBarRight, m_property_dock)
+        ->setSize(kAutoHidePanelWidth);
 
     m_filter_dock = new ads::CDockWidget(tr("选择筛选器"), m_dock_manager);
     m_filter_dock->setObjectName(QStringLiteral("SelectionFilterDock"));
     m_selection_filter_panel = new SELECTION_FILTER_PANEL(m_filter_dock);
     m_filter_dock->setWidget(m_selection_filter_panel);
-    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_filter_dock);
+    m_dock_manager->addAutoHideDockWidget(ads::SideBarRight, m_filter_dock)
+        ->setSize(kAutoHidePanelWidth);
 
     m_netlist_dock = new ads::CDockWidget(tr("网表"), m_dock_manager);
     m_netlist_dock->setObjectName(QStringLiteral("NetlistDock"));
     m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
     m_netlist_dock->setWidget(m_netlist_panel);
-    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_netlist_dock);
-    m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, m_property_dock->dockAreaWidget());
-    m_netlist_dock->toggleView(false);
+    m_dock_manager->addAutoHideDockWidget(ads::SideBarRight, m_netlist_dock)
+        ->setSize(kAutoHidePanelWidth);
 
     m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
     m_netlist_action->setCheckable(true);
@@ -197,22 +209,21 @@ void MainWindow::create_dock_panels()
         m_netlist_action->setChecked(visible);
     });
 
-    // 左侧：元器件库在上，视图属性在下。
+    // 左侧：元器件库 / 视图属性 均作为左侧 Auto-Hide 侧栏标签，默认折叠。
     m_library_dock = new ads::CDockWidget(tr("元器件库"), m_dock_manager);
     m_library_dock->setObjectName(QStringLiteral("ComponentLibraryDock"));
     m_library_dock->setMinimumWidth(220);
     m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, m_library_dock);
     m_library_dock->setWidget(m_component_library_panel);
-    m_dock_manager->addDockWidget(ads::LeftDockWidgetArea, m_library_dock);
+    m_dock_manager->addAutoHideDockWidget(ads::SideBarLeft, m_library_dock)
+        ->setSize(kAutoHideLibraryWidth);
 
     m_viewport_dock = new ads::CDockWidget(tr("视图属性"), m_dock_manager);
     m_viewport_dock->setObjectName(QStringLiteral("ViewPortPanel"));
     m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(m_viewport_dock);
     m_viewport_dock->setWidget(m_view_port_panel);
-    // ADS 5.x 移除了 CDockManager::splitDockWidget：改用 addDockWidget 相对目标停靠区分割，
-    // 将视图属性面板放到元器件库停靠区下方，形成上下分割。
-    m_dock_manager->addDockWidget(ads::BottomDockWidgetArea, m_viewport_dock,
-                                   m_library_dock->dockAreaWidget());
+    m_dock_manager->addAutoHideDockWidget(ads::SideBarLeft, m_viewport_dock)
+        ->setSize(kAutoHidePanelWidth);
 
     connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
             &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);

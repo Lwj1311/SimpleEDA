@@ -40,6 +40,10 @@ void CANVAS_SHOW::initializeGL()
 
 void CANVAS_SHOW::paintGL()
 {
+    // 每帧重设清屏色：QPainter 叠加绘制（draw_annotations / draw_snap_highlight）
+    // 会改写 glClearColor 等全局 GL 状态；若只在 initializeGL 设一次，下一帧
+    // glClear 会用残留颜色，曾导致画布 resize 后整面变黑。
+    glClearColor(0.94f, 0.95f, 0.97f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     const auto matrix = m_view.view_matrix();
     m_renderer.begin_frame(matrix);

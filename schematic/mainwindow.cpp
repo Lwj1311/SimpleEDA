@@ -1,6 +1,8 @@
 #include "mainwindow.h"
 
 #include "actions/actions_manager.h"
+#include "../common/config/general_property.h"
+#include "../common/settings/eda_json_settings.h"
 #include "dialogs/component_library_panel.h"
 #include "dialogs/netlist_panel.h"
 #include "dialogs/general_property_panel.h"
@@ -12,14 +14,35 @@
 #include "SARibbonBar.h"
 #include "SARibbonCategory.h"
 #include "SARibbonPanel.h"
+#include <QCheckBox>
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QKeySequence>
 #include <QMessageBox>
 #include <QShortcut>
+#include <QSignalBlocker>
+#include <QVBoxLayout>
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <QList>
+
+namespace {
+
+// 网格预设（mm）：View 面板下拉与配置校验共用。
+constexpr std::array<double, 4> kGridPresets{0.635, 1.27, 2.54, 5.08};
+
+bool is_grid_preset(double value)
+{
+    return std::any_of(kGridPresets.begin(), kGridPresets.end(),
+                       [value](double preset) { return std::abs(preset - value) < 1e-9; });
+}
+
+} // namespace
 
 MainWindow::MainWindow(QWidget* parent)
     : SARibbonMainWindow(parent)
@@ -30,12 +53,51 @@ MainWindow::MainWindow(QWidget* parent)
 
 void MainWindow::init_ui()
 {
+    // 恢复持久化的网格/吸附设置；旧配置中的非预设网格回退到 1.27mm。
+    if (const EDA_CONFIG* config = EDA_JSON_SETTINGS::get_eda_config()) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.grid_visible = config->render.grid_visible;
+        settings.snap_enabled = config->render.grid_snap;
+        const double grid = config->render.grid_size_default;
+        settings.grid_size_mm = is_grid_preset(grid) ? grid : 1.27;
+        m_tools.set_snap_settings(settings);
+    }
+
     update_window_title();
     m_status_bar = new STATUS_BAR_MANAGER(this);
     m_canvas = new CANVAS_SHOW(m_editor, m_tools, this);
     setCentralWidget(m_canvas);
     create_ribbon_tabs();
     create_dock_panels();
+
+    // 网格/吸附设置变化时同步状态栏与 View 面板控件，并写回配置文件。
+    connect(&m_tools, &ToolController::snap_settings_changed, this, [this] {
+        const SNAP_SETTINGS& settings = m_tools.snap_settings();
+        m_status_bar->update_snap_status(settings.snap_enabled, settings.grid_size_mm);
+        if (EDA_CONFIG* config = EDA_JSON_SETTINGS::get_eda_config()) {
+            config->render.grid_visible = settings.grid_visible;
+            config->render.grid_snap = settings.snap_enabled;
+            config->render.grid_size_default = settings.grid_size_mm;
+            EDA_JSON_SETTINGS::save();
+        }
+        if (m_grid_size_combo) {
+            const QSignalBlocker comboBlocker(m_grid_size_combo);
+            const int index = m_grid_size_combo->findData(settings.grid_size_mm);
+            if (index >= 0) {
+                m_grid_size_combo->setCurrentIndex(index);
+            }
+        }
+        if (m_grid_visible_check) {
+            const QSignalBlocker visibleBlocker(m_grid_visible_check);
+            m_grid_visible_check->setChecked(settings.grid_visible);
+        }
+        if (m_snap_enabled_check) {
+            const QSignalBlocker snapBlocker(m_snap_enabled_check);
+            m_snap_enabled_check->setChecked(settings.snap_enabled);
+        }
+    });
+    m_status_bar->update_snap_status(m_tools.snap_settings().snap_enabled,
+                                     m_tools.snap_settings().grid_size_mm);
 
     // W 快捷键限定在画布上下文，避免在属性面板输入框内误触发。
     auto* wireShortcut = new QShortcut(QKeySequence(Qt::Key_W), m_canvas);
@@ -261,6 +323,53 @@ void MainWindow::create_view_panel(SARibbonCategory* category)
         if (m_netlist_dock) {
             m_netlist_dock->setVisible(checked);
         }
+    });
+
+    // 网格面板：网格间距、网格显示与吸附开关，统一写回 SNAP_SETTINGS。
+    auto* gridPanel = category->addPanel(tr("网格"));
+    auto* gridWidget = new QWidget(gridPanel);
+    auto* gridLayout = new QVBoxLayout(gridWidget);
+    gridLayout->setContentsMargins(4, 2, 4, 2);
+    gridLayout->setSpacing(2);
+
+    m_grid_size_combo = new QComboBox(gridWidget);
+    for (const double size : kGridPresets) {
+        m_grid_size_combo->addItem(tr("%1 mm").arg(size, 0, 'f', 3), size);
+    }
+    const int gridIndex = m_grid_size_combo->findData(m_tools.snap_settings().grid_size_mm);
+    m_grid_size_combo->setCurrentIndex(gridIndex >= 0 ? gridIndex : 1);
+    m_grid_size_combo->setToolTip(tr("网格间距，同时用于吸附与网格显示"));
+
+    auto* toggleLayout = new QHBoxLayout();
+    toggleLayout->setContentsMargins(0, 0, 0, 0);
+    toggleLayout->setSpacing(6);
+    m_grid_visible_check = new QCheckBox(tr("显示"), gridWidget);
+    m_grid_visible_check->setToolTip(tr("显示/隐藏网格"));
+    m_grid_visible_check->setChecked(m_tools.snap_settings().grid_visible);
+    m_snap_enabled_check = new QCheckBox(tr("吸附"), gridWidget);
+    m_snap_enabled_check->setToolTip(tr("开启/关闭网格吸附（拖动时按住 Alt 临时自由）"));
+    m_snap_enabled_check->setChecked(m_tools.snap_settings().snap_enabled);
+    toggleLayout->addWidget(m_grid_visible_check);
+    toggleLayout->addWidget(m_snap_enabled_check);
+
+    gridLayout->addWidget(m_grid_size_combo);
+    gridLayout->addLayout(toggleLayout);
+    gridPanel->addLargeWidget(gridWidget);
+
+    connect(m_grid_size_combo, &QComboBox::currentIndexChanged, this, [this](int) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.grid_size_mm = m_grid_size_combo->currentData().toDouble();
+        m_tools.set_snap_settings(settings);
+    });
+    connect(m_grid_visible_check, &QCheckBox::toggled, this, [this](bool checked) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.grid_visible = checked;
+        m_tools.set_snap_settings(settings);
+    });
+    connect(m_snap_enabled_check, &QCheckBox::toggled, this, [this](bool checked) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.snap_enabled = checked;
+        m_tools.set_snap_settings(settings);
     });
 }
 

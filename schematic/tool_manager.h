@@ -52,6 +52,8 @@ public:
 signals:
     void update_requested();
     void status_message(const QString& message);
+    // 网格/吸附设置发生变化（View 面板与状态栏据此同步）。
+    void snap_settings_changed();
 
 private:
     void set_current_action(std::unique_ptr<BASE_ACTION> action);

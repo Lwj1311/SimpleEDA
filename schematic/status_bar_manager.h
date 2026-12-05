@@ -26,11 +26,15 @@ public:
     // 更新坐标显示
     void update_coordinates(const eda::core::Point2& pos);
 
+    // 更新吸附状态显示（开关与网格间距）
+    void update_snap_status(bool enabled, double grid_size_mm);
+
 private:
     // 私有成员：状态栏和标签控件
     QStatusBar* m_statusBar = nullptr;
     QLabel* m_statusMessageLabel = nullptr;
     QLabel* m_coordinatesLabel = nullptr;
+    QLabel* m_snapLabel = nullptr;
 
     // 父窗口指针（用于获取/创建状态栏）
     QWidget* m_parent = nullptr;

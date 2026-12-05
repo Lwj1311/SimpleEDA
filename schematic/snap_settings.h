@@ -7,6 +7,7 @@ struct SNAP_SETTINGS {
     bool grid_visible = true;
     bool snap_enabled = true;
     bool snap_to_pins = true;
+    bool snap_to_anchors = true;    // 吸附到已有对象的端点/角点/圆心等锚点
     double pin_radius_ratio = 0.6;  // 引脚吸附半径 = ratio × grid_size_mm
 };
 

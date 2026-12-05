@@ -8,6 +8,8 @@ class RECT_DRAW_ACTION : public BASE_ACTION {
 public:
     using BASE_ACTION::BASE_ACTION;
 
+    bool pin_snap_highlight() const override { return true; }
+
     void on_activate() override;
     void on_deactivate() override;
     void on_mouse_press(const QPoint&, const eda::core::Point2& point, Qt::MouseButton button,

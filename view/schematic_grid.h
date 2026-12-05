@@ -5,7 +5,9 @@
 
 class SCHEMATIC_GRID {
 public:
-    void draw(const eda::core::Rect2& viewport, double scale) const;
+    // 按吸附网格绘制网格点：间距为 grid_size_mm 的整数倍，保证与吸附点对齐。
+    void draw(const eda::core::Rect2& viewport, double scale, double grid_size_mm,
+              bool visible) const;
 };
 
 #endif

@@ -51,7 +51,8 @@ void SELECT_ACTION::on_mouse_move(const QPoint& screen, const eda::core::Point2&
                                            m_owner.snap_settings(),
                                            modifiers.testFlag(Qt::AltModifier),
                                            m_owner.orthogonal_mode() ||
-                                               modifiers.testFlag(Qt::ShiftModifier));
+                                               modifiers.testFlag(Qt::ShiftModifier),
+                                           true, m_wire_id);
             m_owner.refresh();
         }
         return;
@@ -103,7 +104,8 @@ void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Poin
                                    m_owner.snap_settings(),
                                    modifiers.testFlag(Qt::AltModifier),
                                    m_owner.orthogonal_mode() ||
-                                       modifiers.testFlag(Qt::ShiftModifier));
+                                       modifiers.testFlag(Qt::ShiftModifier),
+                                   true, m_wire_id);
             // 避免拖成零长度导线。
             if (!target.isApprox(m_fixed_endpoint, 1e-9) &&
                 !target.isApprox(m_other_endpoint, 1e-9)) {

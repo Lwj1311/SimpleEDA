@@ -30,6 +30,8 @@ public:
     virtual std::vector<PREVIEW_PRIMITIVE> preview() const { return {}; }
     // 预览替代原对象期间需要隐藏的 ID（如拖动中的选中对象），避免重影。
     virtual std::vector<eda::core::ObjectId> hidden_ids() const { return {}; }
+    // 当前是否允许引脚吸附高亮（仅真正会吸附到引脚的交互返回 true）。
+    virtual bool pin_snap_highlight() const { return false; }
 
 protected:
     ToolController& m_owner;

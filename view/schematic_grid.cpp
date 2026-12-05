@@ -7,12 +7,19 @@
 #endif
 #include <GL/gl.h>
 
-void SCHEMATIC_GRID::draw(const eda::core::Rect2& viewport, double scale) const
+void SCHEMATIC_GRID::draw(const eda::core::Rect2& viewport, double scale, double grid_size_mm,
+                          bool visible) const
 {
-    const double target_step = 40.0 / std::max(scale, 0.001);
-    const double magnitude = std::pow(10.0, std::floor(std::log10(target_step)));
-    const double normalized = target_step / magnitude;
-    const double step = magnitude * (normalized < 2.0 ? 1.0 : (normalized < 5.0 ? 5.0 : 10.0));
+    if (!visible || grid_size_mm <= 0.0 || scale <= 0.0) {
+        return;
+    }
+
+    // 网格点与吸附网格对齐：间距按网格的整数倍放大，直到屏幕间距足够大。
+    constexpr double kMinPixelSpacing = 10.0;
+    double step = grid_size_mm;
+    while (step * scale < kMinPixelSpacing) {
+        step *= 2.0;
+    }
 
     const double left = std::floor(viewport.min().x() / step) * step;
     const double right = viewport.max().x();

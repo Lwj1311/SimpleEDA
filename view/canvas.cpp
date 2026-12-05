@@ -3,6 +3,7 @@
 #include "component_library.h"
 #include "editor_controller.h"
 #include "interactions/base_action.h"
+#include "interactions/snap.h"
 #include "tool_manager.h"
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
@@ -39,7 +40,8 @@ void CANVAS_SHOW::paintGL()
     glClear(GL_COLOR_BUFFER_BIT);
     const auto matrix = m_view.view_matrix();
     m_renderer.begin_frame(matrix);
-    m_grid.draw(viewport_rect(), m_view.scale());
+    const SNAP_SETTINGS& snap = m_tools.snap_settings();
+    m_grid.draw(viewport_rect(), m_view.scale(), snap.grid_size_mm, snap.grid_visible);
     BASE_ACTION* action = m_tools.current_action();
     const std::vector<eda::core::ObjectId> hidden =
         action ? action->hidden_ids() : std::vector<eda::core::ObjectId>{};
@@ -52,6 +54,7 @@ void CANVAS_SHOW::paintGL()
     }
     m_renderer.end_frame();
     draw_net_labels();
+    draw_snap_highlight();
 }
 
 void CANVAS_SHOW::draw_net_labels()
@@ -82,6 +85,34 @@ void CANVAS_SHOW::draw_net_labels()
     }
 }
 
+void CANVAS_SHOW::update_snap_highlight(const QPoint& pos, Qt::KeyboardModifiers modifiers)
+{
+    m_snap_pin_point.reset();
+    BASE_ACTION* action = m_tools.current_action();
+    const SNAP_SETTINGS& settings = m_tools.snap_settings();
+    if (action != nullptr && action->pin_snap_highlight() && settings.snap_enabled &&
+        settings.snap_to_pins && !modifiers.testFlag(Qt::AltModifier)) {
+        const double radius = settings.pin_radius_ratio * settings.grid_size_mm;
+        m_snap_pin_point = wire_snap::pin_point(m_editor.document(), world_point(pos), radius);
+    }
+    update();
+}
+
+void CANVAS_SHOW::draw_snap_highlight()
+{
+    if (!m_snap_pin_point) {
+        return;
+    }
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const eda::core::Point2 screen = m_view.world_to_screen(*m_snap_pin_point);
+    // 与网络标签一致：QPainter 的 y 轴向下，需要翻转。
+    const QPointF center(screen.x(), static_cast<double>(height()) - screen.y());
+    painter.setPen(QPen(QColor(0xF2, 0x9D, 0x00), 2.0));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(center, 7.0, 7.0);
+}
+
 void CANVAS_SHOW::resizeGL(int width, int height)
 {
     glViewport(0, 0, width, height);
@@ -99,6 +130,7 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent* event)
     if (event->button() == Qt::MiddleButton) {
         m_is_panning = true;
         m_last_mouse_pos = event->pos();
+        m_snap_pin_point.reset();
         setCursor(Qt::ClosedHandCursor);
         event->accept();
         return;
@@ -115,10 +147,12 @@ void CANVAS_SHOW::mouseMoveEvent(QMouseEvent* event)
         const QPoint delta = event->pos() - m_last_mouse_pos;
         m_view.pan({static_cast<double>(delta.x()), static_cast<double>(-delta.y())});
         m_last_mouse_pos = event->pos();
+        m_snap_pin_point.reset();
         emit view_changed();
         update();
     } else if (auto* action = m_tools.current_action()) {
         action->on_mouse_move(event->pos(), world_point(event->pos()), event->modifiers());
+        update_snap_highlight(event->pos(), event->modifiers());
     }
     const auto world = world_point(event->pos());
     emit coordinates_changed(world.x(), world.y());
@@ -159,6 +193,15 @@ void CANVAS_SHOW::keyPressEvent(QKeyEvent* event)
     if (!event->isAccepted()) {
         QOpenGLWidget::keyPressEvent(event);
     }
+}
+
+void CANVAS_SHOW::leaveEvent(QEvent* event)
+{
+    if (m_snap_pin_point) {
+        m_snap_pin_point.reset();
+        update();
+    }
+    QOpenGLWidget::leaveEvent(event);
 }
 
 namespace {

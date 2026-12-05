@@ -38,9 +38,15 @@ void STATUS_BAR_MANAGER::init()
     m_coordinatesLabel->setAlignment(Qt::AlignRight);
     m_coordinatesLabel->setMinimumWidth(200);
 
-    // 4. 添加标签到状态栏
+    // 4. 创建吸附状态标签
+    m_snapLabel = new QLabel(QObject::tr("吸附: 1.27 mm"), m_statusBar);
+    m_snapLabel->setAlignment(Qt::AlignRight);
+    m_snapLabel->setMinimumWidth(110);
+
+    // 5. 添加标签到状态栏
     m_statusBar->addWidget(m_statusMessageLabel, 1);
     m_statusBar->addWidget(m_coordinatesLabel);
+    m_statusBar->addPermanentWidget(m_snapLabel);
 }
 
 void STATUS_BAR_MANAGER::update_status_message(const QString& message)
@@ -58,5 +64,13 @@ void STATUS_BAR_MANAGER::update_coordinates(const eda::core::Point2& pos)
                                      .arg(pos.x(), 0, 'f', 2)
                                      .arg(pos.y(), 0, 'f', 2);
         m_coordinatesLabel->setText(coordinatesText);
+    }
+}
+
+void STATUS_BAR_MANAGER::update_snap_status(bool enabled, double grid_size_mm)
+{
+    if (m_snapLabel) {
+        m_snapLabel->setText(enabled ? QObject::tr("吸附: %1 mm").arg(grid_size_mm, 0, 'f', 2)
+                                     : QObject::tr("吸附: 关"));
     }
 }

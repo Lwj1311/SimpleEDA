@@ -38,7 +38,7 @@ struct RENDER_CONFIG {
     bool grid_visible = true;                // 显示网格
     bool grid_snap = true;                   // 网格吸附
     // double grid_size_mm = 0.5;               // 网格间距 (mm)
-    double grid_size_default = 0.5;           // 默认网格大小 (mm)
+    double grid_size_default = 1.27;          // 当前网格大小 (mm)，与吸附共用
     double grid_size_zoom_in = 0.1;           // 放大时的网格大小 (mm)
     double grid_size_zoom_out = 1.0;          // 缩小时的网格大小 (mm)
     double zoom_threshold_in = 2.0;           // 放大阈值

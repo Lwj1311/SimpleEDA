@@ -7,6 +7,7 @@
 #include "viewport_state_data.h"
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
+#include <optional>
 
 class EditorController;
 class ToolController;
@@ -37,6 +38,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
@@ -47,6 +49,9 @@ private:
     eda::core::Rect2 viewport_rect() const;
     // 网络标签文字使用 QPainter 叠加在 OpenGL 场景之上。
     void draw_net_labels();
+    // 更新/绘制当前光标吸附到的引脚高亮。
+    void update_snap_highlight(const QPoint& pos, Qt::KeyboardModifiers modifiers);
+    void draw_snap_highlight();
 
     EditorController& m_editor;
     ToolController& m_tools;
@@ -56,6 +61,8 @@ private:
     bool m_is_panning = false;
     bool m_view_initialized = false;
     QPoint m_last_mouse_pos;
+    // 光标当前吸附到的引脚位置（用于高亮），未吸附时为空。
+    std::optional<eda::core::Point2> m_snap_pin_point;
 };
 
 #endif

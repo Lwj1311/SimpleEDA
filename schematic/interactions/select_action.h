@@ -17,6 +17,11 @@ public:
     void on_key_press(QKeyEvent& event) override;
     std::vector<PREVIEW_PRIMITIVE> preview() const override;
     std::vector<eda::core::ObjectId> hidden_ids() const override;
+    // 仅导线端点拖拽会吸附到引脚，其余拖动/框选不需要引脚高亮。
+    bool pin_snap_highlight() const override
+    {
+        return m_mode == Mode::DraggingWireEndpoint && m_wire_drag_active;
+    }
 
 private:
     enum class Mode { Idle, Pressed, Dragging, BoxSelecting, DraggingWireEndpoint };

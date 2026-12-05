@@ -15,7 +15,9 @@ class COMPONENT_LIBRARY_PANEL;
 class NETLIST_PANEL;
 class STATUS_BAR_MANAGER;
 class QAction;
+class QCheckBox;
 class QCloseEvent;
+class QComboBox;
 class QDockWidget;
 
 class MainWindow : public SARibbonMainWindow {
@@ -64,6 +66,9 @@ private:
     NETLIST_PANEL* m_netlist_panel = nullptr;
     QDockWidget* m_netlist_dock = nullptr;
     QAction* m_netlist_action = nullptr;
+    QComboBox* m_grid_size_combo = nullptr;
+    QCheckBox* m_grid_visible_check = nullptr;
+    QCheckBox* m_snap_enabled_check = nullptr;
     STATUS_BAR_MANAGER* m_status_bar = nullptr;
     QList<QAction*> m_transform_actions;
     QList<QAction*> m_move_actions;

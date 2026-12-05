@@ -171,6 +171,7 @@ void ToolController::set_snap_settings(const SNAP_SETTINGS& settings)
     } else {
         m_snap_settings = settings;
     }
+    emit snap_settings_changed();
     refresh();
 }
 

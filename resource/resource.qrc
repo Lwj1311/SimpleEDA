@@ -23,6 +23,14 @@
         <!-- Icons for Edit operations -->
         <file>icon/undo.svg</file>
         <file>icon/redo.svg</file>
+        <file>icon/rotate_left.svg</file>
+        <file>icon/rotate_right.svg</file>
+        <file>icon/mirror_horizontal.svg</file>
+        <file>icon/mirror_vertical.svg</file>
+        <file>icon/arrow_left.svg</file>
+        <file>icon/arrow_right.svg</file>
+        <file>icon/arrow_up.svg</file>
+        <file>icon/arrow_down.svg</file>
         
         <!-- Icons for View operations -->
         <file>icon/zoom_in.svg</file>

@@ -51,6 +51,8 @@ public:
     void transform_component(eda::core::ObjectId id, double rotation, bool mirrored);
     // 旋转当前选中的器件（或选中 Pin 的父器件），quarter_turns 为正即逆时针 90° 的倍数。
     void rotate_selected_component(int quarter_turns);
+    // 镜像当前选中的器件：horizontal 为左右翻转，否则上下翻转（等价于水平镜像 + 旋转 180°）。
+    void mirror_selected_component(bool horizontal);
     void update_object(const eda::core::Object& object);
     void delete_selection();
     void move_selected(const eda::core::Vector2& delta);
@@ -80,6 +82,8 @@ private:
     void publish_change(const eda::core::ChangeSet& change, bool modifies_document = true);
     void set_dirty(bool dirty);
     bool type_allowed(const eda::core::Object& object) const;
+    // 选中项中的器件 ID：直接选中 Component，或选中 Pin 时取其父器件。
+    eda::core::ObjectId selected_component_id() const;
 
     eda::core::Document m_document;
     eda::core::Scene m_scene;

@@ -4,6 +4,7 @@
 #include "editor_controller.h"
 #include "tool_manager.h"
 #include "SARibbonMainWindow.h"
+#include <QList>
 
 class SARibbonCategory;
 class CANVAS_SHOW;
@@ -12,6 +13,7 @@ class GENERAL_PROPERTY_PANEL;
 class VIEWPORT_PROPERTY_PANEL;
 class COMPONENT_LIBRARY_PANEL;
 class STATUS_BAR_MANAGER;
+class QAction;
 class QCloseEvent;
 
 class MainWindow : public SARibbonMainWindow {
@@ -37,6 +39,8 @@ private:
     bool confirm_discard_changes();
     bool save_as();
     void update_window_title();
+    // 根据当前选择启用/禁用旋转、镜像与平移动作。
+    void update_modify_actions();
 
     void on_action_new_triggered();
     void on_action_open_triggered();
@@ -56,6 +60,8 @@ private:
     VIEWPORT_PROPERTY_PANEL* m_view_port_panel = nullptr;
     COMPONENT_LIBRARY_PANEL* m_component_library_panel = nullptr;
     STATUS_BAR_MANAGER* m_status_bar = nullptr;
+    QList<QAction*> m_transform_actions;
+    QList<QAction*> m_move_actions;
 };
 
 #endif

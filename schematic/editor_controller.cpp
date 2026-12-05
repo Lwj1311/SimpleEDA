@@ -236,21 +236,7 @@ void EditorController::rotate_selected_component(int quarter_turns)
     if (quarter_turns == 0) {
         return;
     }
-    eda::core::ObjectId target;
-    for (const auto id : m_selection.ids()) {
-        const auto* object = m_document.find(id);
-        if (!object || object->locked) {
-            continue;
-        }
-        if (std::get_if<eda::core::Component>(&object->entity)) {
-            target = id;
-            break;
-        }
-        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
-            target = pin->parent_id;
-            break;
-        }
-    }
+    const eda::core::ObjectId target = selected_component_id();
     if (!target) {
         return;
     }
@@ -267,6 +253,46 @@ void EditorController::rotate_selected_component(int quarter_turns)
         rotation += 360.0;
     }
     transform_component(target, rotation, component->mirrored);
+}
+
+void EditorController::mirror_selected_component(bool horizontal)
+{
+    const eda::core::ObjectId target = selected_component_id();
+    if (!target) {
+        return;
+    }
+    const auto* object = m_document.find(target);
+    if (!object || object->locked) {
+        return;
+    }
+    const auto* component = std::get_if<eda::core::Component>(&object->entity);
+    if (!component) {
+        return;
+    }
+
+    // 垂直翻转在器件局部坐标中等价于水平镜像后再旋转 180°。
+    double rotation = component->rotation;
+    if (!horizontal) {
+        rotation = std::fmod(rotation + 180.0, 360.0);
+    }
+    transform_component(target, rotation, !component->mirrored);
+}
+
+eda::core::ObjectId EditorController::selected_component_id() const
+{
+    for (const auto id : m_selection.ids()) {
+        const auto* object = m_document.find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        if (std::get_if<eda::core::Component>(&object->entity)) {
+            return id;
+        }
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            return pin->parent_id;
+        }
+    }
+    return {};
 }
 
 void EditorController::update_object(const eda::core::Object& object)

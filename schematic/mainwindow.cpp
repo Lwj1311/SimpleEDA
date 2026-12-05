@@ -130,6 +130,91 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     addAction(redo);
     connect(undo, &QAction::triggered, this, &MainWindow::on_action_undo_triggered);
     connect(redo, &QAction::triggered, this, &MainWindow::on_action_redo_triggered);
+
+    const auto make_action = [this](const QString& icon, const QString& text,
+                                    const QString& tip) {
+        auto* action = new QAction(QIcon(icon), text, this);
+        action->setToolTip(tip);
+        return action;
+    };
+
+    auto* modify = category->addPanel(tr("修改"));
+    auto* rotate_left =
+        make_action(QStringLiteral(":/icon/rotate_left.svg"), tr("逆时针"),
+                    tr("选中器件逆时针旋转 90°"));
+    auto* rotate_right =
+        make_action(QStringLiteral(":/icon/rotate_right.svg"), tr("顺时针"),
+                    tr("选中器件顺时针旋转 90°"));
+    auto* mirror_horizontal =
+        make_action(QStringLiteral(":/icon/mirror_horizontal.svg"), tr("水平镜像"),
+                    tr("选中器件左右翻转"));
+    auto* mirror_vertical =
+        make_action(QStringLiteral(":/icon/mirror_vertical.svg"), tr("垂直镜像"),
+                    tr("选中器件上下翻转"));
+    for (auto* action : {rotate_left, rotate_right, mirror_horizontal, mirror_vertical}) {
+        modify->addMediumAction(action);
+        m_transform_actions.append(action);
+    }
+
+    auto* move = category->addPanel(tr("平移"));
+    auto* move_left = make_action(QStringLiteral(":/icon/arrow_left.svg"), tr("左移"),
+                                  tr("选中对象向左平移 1.27mm（Shift + 方向键可精调）"));
+    auto* move_right = make_action(QStringLiteral(":/icon/arrow_right.svg"), tr("右移"),
+                                   tr("选中对象向右平移 1.27mm（Shift + 方向键可精调）"));
+    auto* move_up = make_action(QStringLiteral(":/icon/arrow_up.svg"), tr("上移"),
+                                tr("选中对象向上平移 1.27mm（Shift + 方向键可精调）"));
+    auto* move_down = make_action(QStringLiteral(":/icon/arrow_down.svg"), tr("下移"),
+                                  tr("选中对象向下平移 1.27mm（Shift + 方向键可精调）"));
+    for (auto* action : {move_left, move_right, move_up, move_down}) {
+        move->addSmallAction(action);
+        m_move_actions.append(action);
+    }
+
+    connect(rotate_left, &QAction::triggered, this,
+            [this] { m_editor.rotate_selected_component(1); });
+    connect(rotate_right, &QAction::triggered, this,
+            [this] { m_editor.rotate_selected_component(-1); });
+    connect(mirror_horizontal, &QAction::triggered, this,
+            [this] { m_editor.mirror_selected_component(true); });
+    connect(mirror_vertical, &QAction::triggered, this,
+            [this] { m_editor.mirror_selected_component(false); });
+
+    const auto move_by = [this](double dx, double dy) {
+        m_editor.move_selected(eda::core::Vector2(dx, dy));
+    };
+    connect(move_left, &QAction::triggered, this, [move_by] { move_by(-1.27, 0.0); });
+    connect(move_right, &QAction::triggered, this, [move_by] { move_by(1.27, 0.0); });
+    connect(move_up, &QAction::triggered, this, [move_by] { move_by(0.0, 1.27); });
+    connect(move_down, &QAction::triggered, this, [move_by] { move_by(0.0, -1.27); });
+
+    connect(&m_editor, &EditorController::selection_changed, this,
+            &MainWindow::update_modify_actions);
+    connect(&m_editor, &EditorController::document_changed, this,
+            &MainWindow::update_modify_actions);
+    update_modify_actions();
+}
+
+void MainWindow::update_modify_actions()
+{
+    bool has_selection = false;
+    bool has_component = false;
+    for (const auto id : m_editor.selection().ids()) {
+        const auto* object = m_editor.document().find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        has_selection = true;
+        if (std::get_if<eda::core::Component>(&object->entity) ||
+            std::get_if<eda::core::Pin>(&object->entity)) {
+            has_component = true;
+        }
+    }
+    for (auto* action : m_transform_actions) {
+        action->setEnabled(has_component);
+    }
+    for (auto* action : m_move_actions) {
+        action->setEnabled(has_selection);
+    }
 }
 
 void MainWindow::create_view_panel(SARibbonCategory* category)

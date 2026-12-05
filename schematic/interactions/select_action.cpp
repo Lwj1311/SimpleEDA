@@ -133,6 +133,29 @@ void SELECT_ACTION::on_key_press(QKeyEvent& event)
     } else if (event.key() == Qt::Key_A && event.modifiers().testFlag(Qt::ControlModifier)) {
         editor.select_all();
         event.accept();
+    } else if (event.key() == Qt::Key_Left || event.key() == Qt::Key_Right ||
+               event.key() == Qt::Key_Up || event.key() == Qt::Key_Down) {
+        // 方向键平移选中对象：默认 1 个网格，按住 Shift 精调到 0.1 个网格。
+        const double step = event.modifiers().testFlag(Qt::ShiftModifier) ? 0.127 : 1.27;
+        eda::core::Vector2 delta = eda::core::Vector2::Zero();
+        switch (event.key()) {
+        case Qt::Key_Left:
+            delta.x() = -step;
+            break;
+        case Qt::Key_Right:
+            delta.x() = step;
+            break;
+        case Qt::Key_Up:
+            delta.y() = step;
+            break;
+        case Qt::Key_Down:
+            delta.y() = -step;
+            break;
+        default:
+            break;
+        }
+        editor.move_selected(delta);
+        event.accept();
     }
 }
 

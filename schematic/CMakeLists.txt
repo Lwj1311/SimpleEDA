@@ -50,6 +50,19 @@ if(WIN32)
     set_target_properties(SimpleEDA PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
+# Qt Advanced Docking System（ADS）：停靠面板框架，替代原 SARibbon。
+# 预编译产物随项目放在 3rdlib/，根 CMakeLists 已将其注入 CMAKE_PREFIX_PATH 前缀。
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/3rdlib/lib/cmake/qtadvanceddocking-qt6/qtadvanceddocking-qt6Config.cmake")
+    message(FATAL_ERROR
+        "未找到 ADS（Qt Advanced Docking System）预编译产物。\n"
+        "请确保 3rdlib/ 下包含：\n"
+        "  bin/qtadvanceddocking-qt6*.dll\n"
+        "  include/qtadvanceddocking-qt6/\n"
+        "  lib/qtadvanceddocking-qt6*.lib\n"
+        "  lib/cmake/qtadvanceddocking-qt6/")
+endif()
+find_package(qtadvanceddocking-qt6 REQUIRED CONFIG)
+
 target_include_directories(SimpleEDA PRIVATE
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/include
@@ -64,11 +77,11 @@ target_link_libraries(SimpleEDA PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::OpenGLWidgets
     OpenGL::GL
-    SARibbonBarLib
     common_lib
     nlohmann_json::nlohmann_json
     spdlog::spdlog
     SimpleEDA_headers
+    ads::qtadvanceddocking-qt6
 )
 
 set_target_properties(SimpleEDA PROPERTIES
@@ -78,13 +91,15 @@ set_target_properties(SimpleEDA PROPERTIES
 
 add_custom_command(TARGET SimpleEDA POST_BUILD
     COMMAND ${CMAKE_COMMAND}
-        -Dsource="$<TARGET_FILE:SARibbonBarLib>"
+        -Dsource="$<TARGET_FILE:common_lib>"
         -Ddest="$<TARGET_FILE_DIR:SimpleEDA>"
         -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
 )
+
+# 部署 ADS 运行时 DLL 到可执行文件同级目录（按当前构建配置自动选择 debug/release）。
 add_custom_command(TARGET SimpleEDA POST_BUILD
     COMMAND ${CMAKE_COMMAND}
-        -Dsource="$<TARGET_FILE:common_lib>"
+        -Dsource="$<TARGET_FILE:ads::qtadvanceddocking-qt6>"
         -Ddest="$<TARGET_FILE_DIR:SimpleEDA>"
         -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
 )

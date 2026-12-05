@@ -11,7 +11,7 @@
 
 ```text
 ┌──────────────────────────────────────────────┐
-│ schematic/   应用层：MainWindow、Ribbon、工具  │
+│ schematic/   应用层：MainWindow、ADS 布局、工具 │
 ├──────────────────────────────────────────────┤
 │ view/        Canvas、Renderer、Grid、View     │
 │ dialogs/     属性面板、网表、元器件库          │
@@ -72,7 +72,8 @@
 
 ### 4.1 MainWindow
 
-- 使用 SARibbonBar 组织 File / Edit / View / Draw / Place 五个页签。
+- 使用 QMenuBar / QToolBar 组织 File / Edit / View / Draw / Place 命令入口。
+- 使用 Qt Advanced Docking System（ADS）承载停靠面板，画布固定在中央停靠区。
 - 创建 Dock：常规属性、选择筛选器、视图属性、元器件库、网表。
 - 负责文件动作、编辑动作、变换动作与快捷键的接线。
 - 启动时加载 `SNAP_SETTINGS`，设置变化时写回配置文件。
@@ -142,7 +143,7 @@ OpenGL 场景与 QPainter 文字叠加均按 `(z_order, id)` 排序，保证几�
 | 需求 | 建议入口 |
 | --- | --- |
 | 新增实体类型 | `core/object.h` 的 `Entity`、JSON 读写、`RENDERER`、属性面板 |
-| 新增交互工具 | 继承 `BASE_ACTION`，在 `ToolController` 注册动作与 Ribbon 入口 |
+| 新增交互工具 | 继承 `BASE_ACTION`，在 `ToolController` 注册动作与菜单 / 工具栏入口 |
 | 新增编辑命令 | `core/commands.h`，经 `EditorController` 暴露 |
 | 新增面板 | `dialogs/`，在 `MainWindow::create_dock_panels` 注册 |
 | 新增配置项 | `common/config/general_property.h` 与 `SNAP_SETTINGS`（吸附相关） |

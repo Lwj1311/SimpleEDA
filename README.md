@@ -26,7 +26,7 @@
 - 复制 / 剪切 / 粘贴 / 重复（Ctrl+C / X / V / D）：粘贴自动重分配对象 ID 与器件位号，连续粘贴逐步偏移，整份副本一步撤销。
 - 对齐：左 / 右 / 顶 / 底 / 水平居中 / 垂直居中，按包围盒对齐，器件引脚随本体平移。
 - 层级：置于顶层 / 底层、上移 / 下移一层；绘制、文字叠加与命中测试共用 `(z_order, ObjectId)` 顺序，多对象一步撤销。
-- 元器件旋转（Q / E）与镜像（H / V），支持 Ribbon 按钮与快捷键。
+- 元器件旋转（Q / E）与镜像（H / V），支持菜单 / 工具栏与快捷键。
 - 选择筛选器：按实体类型限制可选中对象。
 
 ### 绘制工具
@@ -58,7 +58,7 @@
 
 - OpenGL 画布：缩放、平移、居中。
 - 统一吸附体系 `SNAP_SETTINGS`：引脚端点 → 对象锚点 → 网格 → 自由坐标。
-- 默认网格 1.27 mm，可在 View 面板切换 0.635 / 1.27 / 2.54 / 5.08 mm。
+- 默认网格 1.27 mm，可在网格工具栏切换 0.635 / 1.27 / 2.54 / 5.08 mm。
 - 按住 `Alt` 临时自由定位；`Shift` 或 `O` 切换正交 / 45° 约束。
 - 引脚吸附高亮（橙色圆环）、状态栏坐标与 Snap 状态显示。
 - 网格显示与吸附设置持久化到配置文件，启动时恢复。
@@ -69,7 +69,7 @@
 | --- | --- |
 | 语言标准 | C++20 |
 | UI 框架 | Qt 6（Core / Gui / Widgets / OpenGLWidgets） |
-| Ribbon 界面 | SARibbonBar（`3rdlib/` 预编译库） |
+| 停靠布局 | Qt Advanced Docking System（ADS，预编译产物随项目分发于 `3rdlib/`） |
 | 数学库 | Eigen3 |
 | JSON | nlohmann_json |
 | 日志 | spdlog / fmt |
@@ -120,7 +120,7 @@ cmake --build --preset "Build Debug"
 # 产物：build/VS2022-Debug/Debug/bin/SimpleEDAd.exe
 ```
 
-首次配置会由 vcpkg 安装 `vcpkg.json` 中的依赖（eigen3、nlohmann-json、spdlog、fmt、magic-enum、curl、gtest）。
+首次配置会由 vcpkg 安装 `vcpkg.json` 中的依赖（eigen3、nlohmann-json、spdlog、fmt、magic-enum、curl、gtest）。ADS 预编译产物已随项目放在 `3rdlib/`，CMake 自动定位，无需额外操作；如需升级 ADS 版本，再用同一套 Qt6 重新编译并替换 `3rdlib/` 下的产物即可。
 
 ## 测试
 
@@ -140,7 +140,6 @@ SimpleEDA/
 ├─ view/            OpenGL 画布、渲染器、网格、视图变换
 ├─ dialogs/         属性面板、网表面板、元器件库面板、选择筛选器
 ├─ qa/              GoogleTest 测试与测试辅助
-├─ 3rdlib/          SARibbonBar 预编译库（头文件、lib、dll）
 ├─ docs/            项目文档（架构、使用、配置）
 └─ .trae/           规格（specs）与设计记录
 ```

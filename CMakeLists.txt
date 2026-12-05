@@ -49,9 +49,6 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
-# 编译SARibbon的示例程序
-option(SARIBBON_BUILD_EXAMPLES "Build the SARibbon examples" OFF)
-
 # if(WIN32)
 #     option(INSTALL_IN_CURRENT_DIR "Install SimpleEDA in the current directory" ON   )
 # else()
@@ -76,6 +73,10 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 # 查找spdlog库
 find_package(spdlog CONFIG REQUIRED)
+
+# 本仓库自带的第三方库（Qt Advanced Docking System 等）统一放在 3rdlib，
+# 注入到 CMAKE_PREFIX_PATH 前缀，供子目录 find_package 定位其 CMake 配置包。
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/3rdlib")
 
 # ========== 设置输出目录：根据 Debug/Release 分别输出到不同子目录 ==========
 # 对于多配置生成器（Visual Studio），使用生成器表达式 $<CONFIG>
@@ -116,49 +117,6 @@ if(MSVC)
 endif()
 
 
-# 检测平台架构
-if("${CMAKE_SIZEOF_VOID_P}" STREQUAL "4")
-    set(SARIBBON_PLATFORM "x86")
-else()
-    set(SARIBBON_PLATFORM "x64")
-endif()
-
-
-
-# 添加SARibbonBar库
-# add_library(SARibbonBarLib UNKNOWN IMPORTED)
-# set_target_properties(SARibbonBarLib PROPERTIES
-#     IMPORTED_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
-#     INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
-#     BIN_DLL_LOCATION "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBar${CMAKE_BUILD_POSTFIX}.dll"
-# )
-add_library(SARibbonBarLib SHARED IMPORTED) # 改为 SHARED
-
-set_target_properties(SARibbonBarLib PROPERTIES
-
-    # ========== Debug 模式属性 ==========
-    # 导入库 (.lib) 应该设置在 IMPLIB 属性上
-    IMPORTED_IMPLIB_DEBUG "${CMAKE_SOURCE_DIR}/3rdlib/lib/Debug/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
-    # 运行库 (.dll) 应该设置在 LOCATION 属性上
-    IMPORTED_LOCATION_DEBUG "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBar${CMAKE_BUILD_POSTFIX}.dll"
-
-    # ========== Release 模式属性 ==========
-    # 导入库 (.lib)（Release 通常无 build postfix，若有可保留 ${CMAKE_BUILD_POSTFIX}）
-    IMPORTED_IMPLIB_RELEASE "${CMAKE_SOURCE_DIR}/3rdlib/lib/Release/SARibbonBar${CMAKE_BUILD_POSTFIX}.lib"
-    # 运行库 (.dll) 在 Release 下的路径（确保 $<TARGET_FILE:SARibbonBarLib> 在 Release 可用）
-    IMPORTED_LOCATION_RELEASE "${CMAKE_SOURCE_DIR}/3rdlib/bin/SARibbonBar${CMAKE_BUILD_POSTFIX}.dll"
-    
-    
-    
-    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/3rdlib/include/SARibbonBar"
-)
-
-# Expose SARibbonBar DLL path as an INTERFACE property so consumers
-# (examples or other targets) can query the exported DLL path if desired.
-set_target_properties(SARibbonBarLib PROPERTIES
-    INTERFACE_SARIBBON_DLL "$<TARGET_FILE:SARibbonBarLib>"
-)
-
 find_package(Eigen3 REQUIRED CONFIG)
 # Create an INTERFACE target for project headers so subtargets can opt-in
 # to the public include directory instead of using a global include_directories().
@@ -179,12 +137,6 @@ add_subdirectory(common)
 # 添加EDA主程序子目录
 add_subdirectory(schematic)
 
-
-# 编译SARibbon的示例程序
-message(STATUS "SARIBBON_BUILD_EXAMPLES: ${SARIBBON_BUILD_EXAMPLES}")
-if(SARIBBON_BUILD_EXAMPLES)
-    add_subdirectory(examples)
-endif()
 
 if(BUILD_TESTING)
     add_subdirectory(qa)

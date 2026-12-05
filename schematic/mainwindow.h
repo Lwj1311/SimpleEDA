@@ -3,10 +3,14 @@
 
 #include "editor_controller.h"
 #include "tool_manager.h"
-#include "SARibbonMainWindow.h"
 #include <QList>
+#include <QMainWindow>
 
-class SARibbonCategory;
+namespace ads {
+class CDockManager;
+class CDockWidget;
+} // namespace ads
+
 class CANVAS_SHOW;
 class SELECTION_FILTER_PANEL;
 class GENERAL_PROPERTY_PANEL;
@@ -18,9 +22,8 @@ class QAction;
 class QCheckBox;
 class QCloseEvent;
 class QComboBox;
-class QDockWidget;
 
-class MainWindow : public SARibbonMainWindow {
+class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
@@ -31,14 +34,13 @@ protected:
 
 private:
     void init_ui();
-    void create_ribbon_tabs();
-    void create_ribbon_application_button();
-    void create_file_panel(SARibbonCategory* category);
-    void create_edit_panel(SARibbonCategory* category);
-    void create_view_panel(SARibbonCategory* category);
-    void create_draw_panel(SARibbonCategory* category);
-    void create_place_panel(SARibbonCategory* category);
     void create_dock_panels();
+    void create_menus();
+    void create_tool_bars();
+
+    // 创建并连接变换/平移/剪贴板/对齐/层级动作，统一挂到编辑菜单。
+    void create_edit_actions(class QMenu* edit_menu);
+    void populate_view_menu(class QMenu* view_menu);
 
     bool confirm_discard_changes();
     bool save_as();
@@ -58,13 +60,19 @@ private:
 
     EditorController m_editor;
     ToolController m_tools;
+    ads::CDockManager* m_dock_manager = nullptr;
+    ads::CDockWidget* m_canvas_dock = nullptr;
+    ads::CDockWidget* m_property_dock = nullptr;
+    ads::CDockWidget* m_filter_dock = nullptr;
+    ads::CDockWidget* m_viewport_dock = nullptr;
+    ads::CDockWidget* m_library_dock = nullptr;
+    ads::CDockWidget* m_netlist_dock = nullptr;
     CANVAS_SHOW* m_canvas = nullptr;
     SELECTION_FILTER_PANEL* m_selection_filter_panel = nullptr;
     GENERAL_PROPERTY_PANEL* m_general_property_panel = nullptr;
     VIEWPORT_PROPERTY_PANEL* m_view_port_panel = nullptr;
     COMPONENT_LIBRARY_PANEL* m_component_library_panel = nullptr;
     NETLIST_PANEL* m_netlist_panel = nullptr;
-    QDockWidget* m_netlist_dock = nullptr;
     QAction* m_netlist_action = nullptr;
     QComboBox* m_grid_size_combo = nullptr;
     QCheckBox* m_grid_visible_check = nullptr;

@@ -41,3 +41,9 @@
 
 # Keep README or docs
 !README.md
+
+# 3rdlib 预编译库随项目分发（ADS 等），不受全局二进制忽略限制。
+# 头文件、CMake 配置与 license 本就不被忽略；此处仅放行需要分发的二进制产物。
+# 若新增其它预编译库，请按相同模式补充例外（例如 !3rdlib/lib/<name>*.lib）。
+!3rdlib/bin/qtadvanceddocking-qt6*.dll
+!3rdlib/lib/qtadvanceddocking-qt6*.lib

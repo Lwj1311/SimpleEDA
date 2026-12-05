@@ -5,7 +5,8 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/common"
+                "${workspaceFolder}/common",
+                "${workspaceFolder}/3rdlib/include/qtadvanceddocking-qt6"
             ],
             "defines": [
                 "_DEBUG",

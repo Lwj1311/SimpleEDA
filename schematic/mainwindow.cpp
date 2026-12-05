@@ -10,22 +10,22 @@
 #include "dialogs/viewport_property_panel.h"
 #include "status_bar_manager.h"
 #include "view/canvas.h"
-#include "SARibbonApplicationButton.h"
-#include "SARibbonBar.h"
-#include "SARibbonCategory.h"
-#include "SARibbonPanel.h"
+#include "DockAreaWidget.h"
+#include "DockManager.h"
+#include "DockWidget.h"
+#include <QAction>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
-#include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QHBoxLayout>
 #include <QKeySequence>
+#include <QMenu>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QShortcut>
 #include <QSignalBlocker>
-#include <QVBoxLayout>
+#include <QToolBar>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,7 +33,7 @@
 
 namespace {
 
-// 网格预设（mm）：View 面板下拉与配置校验共用。
+// 网格预设（mm）：工具栏下拉与配置校验共用。
 constexpr std::array<double, 4> kGridPresets{0.635, 1.27, 2.54, 5.08};
 
 bool is_grid_preset(double value)
@@ -45,7 +45,7 @@ bool is_grid_preset(double value)
 } // namespace
 
 MainWindow::MainWindow(QWidget* parent)
-    : SARibbonMainWindow(parent)
+    : QMainWindow(parent)
     , m_tools(m_editor)
 {
     init_ui();
@@ -66,11 +66,11 @@ void MainWindow::init_ui()
     update_window_title();
     m_status_bar = new STATUS_BAR_MANAGER(this);
     m_canvas = new CANVAS_SHOW(m_editor, m_tools, this);
-    setCentralWidget(m_canvas);
-    create_ribbon_tabs();
     create_dock_panels();
+    create_menus();
+    create_tool_bars();
 
-    // 网格/吸附设置变化时同步状态栏与 View 面板控件，并写回配置文件。
+    // 网格/吸附设置变化时同步状态栏与工具栏控件，并写回配置文件。
     connect(&m_tools, &ToolController::snap_settings_changed, this, [this] {
         const SNAP_SETTINGS& settings = m_tools.snap_settings();
         m_status_bar->update_snap_status(settings.snap_enabled, settings.grid_size_mm);
@@ -153,74 +153,141 @@ void MainWindow::init_ui()
     showMaximized();
 }
 
-void MainWindow::create_ribbon_tabs()
+void MainWindow::create_dock_panels()
 {
-    auto* ribbon = ribbonBar();
-    if (!ribbon) {
-        return;
-    }
-    setRibbonTheme(SARibbonTheme::RibbonThemeOffice2016Blue);
-    create_ribbon_application_button();
+    // 高亮当前获得焦点的停靠面板，接近现代 IDE 的视觉反馈。
+    ads::CDockManager::setConfigFlag(ads::CDockManager::FocusHighlighting, true);
+    m_dock_manager = new ads::CDockManager(this);
+    m_dock_manager->setObjectName(QStringLiteral("DockManager"));
+    setCentralWidget(m_dock_manager);
 
-    auto* file = ribbon->addCategoryPage(tr("&File"));
-    file->setObjectName("categoryFile");
-    create_file_panel(file);
-    auto* edit = ribbon->addCategoryPage(tr("&Edit"));
-    edit->setObjectName("categoryEdit");
-    create_edit_panel(edit);
-    auto* view = ribbon->addCategoryPage(tr("&View"));
-    view->setObjectName("categoryView");
-    create_view_panel(view);
-    auto* draw = ribbon->addCategoryPage(tr("&Draw"));
-    draw->setObjectName("categoryDraw");
-    create_draw_panel(draw);
-    auto* place = ribbon->addCategoryPage(tr("&Place"));
-    place->setObjectName("categoryPlace");
-    create_place_panel(place);
+    // 画布固定在中央停靠区：QOpenGLWidget 浮动/重建会导致渲染上下文丢失。
+    m_canvas_dock = new ads::CDockWidget(m_dock_manager, tr("画布"));
+    m_canvas_dock->setObjectName(QStringLiteral("CanvasDock"));
+    m_canvas_dock->setWidget(m_canvas);
+    m_dock_manager->setCentralWidget(m_canvas_dock);
+
+    // 右侧：常规属性与网表以页签共存，网表默认隐藏。
+    m_property_dock = new ads::CDockWidget(m_dock_manager, tr("常规属性"));
+    m_property_dock->setObjectName(QStringLiteral("GeneralPropertyDock"));
+    m_general_property_panel = new GENERAL_PROPERTY_PANEL(m_editor, m_property_dock);
+    m_property_dock->setWidget(m_general_property_panel);
+    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_property_dock);
+
+    m_filter_dock = new ads::CDockWidget(tr("选择筛选器"), m_dock_manager);
+    m_filter_dock->setObjectName(QStringLiteral("SelectionFilterDock"));
+    m_selection_filter_panel = new SELECTION_FILTER_PANEL(m_filter_dock);
+    m_filter_dock->setWidget(m_selection_filter_panel);
+    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_filter_dock);
+
+    m_netlist_dock = new ads::CDockWidget(tr("网表"), m_dock_manager);
+    m_netlist_dock->setObjectName(QStringLiteral("NetlistDock"));
+    m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
+    m_netlist_dock->setWidget(m_netlist_panel);
+    m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_netlist_dock);
+    m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, m_property_dock->dockAreaWidget());
+    m_netlist_dock->toggleView(false);
+
+    m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
+    m_netlist_action->setCheckable(true);
+    m_netlist_action->setToolTip(tr("显示/隐藏网表（实时推导）"));
+    connect(m_netlist_action, &QAction::toggled, m_netlist_dock, &ads::CDockWidget::toggleView);
+    connect(m_netlist_dock, &ads::CDockWidget::viewToggled, this, [this](bool visible) {
+        const QSignalBlocker blocker(m_netlist_action);
+        m_netlist_action->setChecked(visible);
+    });
+
+    // 左侧：元器件库在上，视图属性在下。
+    m_library_dock = new ads::CDockWidget(tr("元器件库"), m_dock_manager);
+    m_library_dock->setObjectName(QStringLiteral("ComponentLibraryDock"));
+    m_library_dock->setMinimumWidth(220);
+    m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, m_library_dock);
+    m_library_dock->setWidget(m_component_library_panel);
+    m_dock_manager->addDockWidget(ads::LeftDockWidgetArea, m_library_dock);
+
+    m_viewport_dock = new ads::CDockWidget(tr("视图属性"), m_dock_manager);
+    m_viewport_dock->setObjectName(QStringLiteral("ViewPortPanel"));
+    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(m_viewport_dock);
+    m_viewport_dock->setWidget(m_view_port_panel);
+    // ADS 5.x 移除了 CDockManager::splitDockWidget：改用 addDockWidget 相对目标停靠区分割，
+    // 将视图属性面板放到元器件库停靠区下方，形成上下分割。
+    m_dock_manager->addDockWidget(ads::BottomDockWidgetArea, m_viewport_dock,
+                                   m_library_dock->dockAreaWidget());
+
+    connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
+            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
+    connect(&m_editor, &EditorController::selection_changed, m_general_property_panel,
+            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
+    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed,
+            &m_editor, &EditorController::set_filter);
 }
 
-void MainWindow::create_ribbon_application_button()
+void MainWindow::create_menus()
 {
-    if (auto* button = ribbonBar()->applicationButton()) {
-        button->setText(tr("&Home"));
-    }
-}
-
-void MainWindow::create_file_panel(SARibbonCategory* category)
-{
-    auto* panel = category->addPanel(tr("File"));
     auto* actions = ACTIONS_MANAGER::instance();
-    const QList<QAction*> fileActions = {actions->get_action_new(), actions->get_action_open(),
-                                         actions->get_action_save(), actions->get_action_save_as()};
-    fileActions[0]->setIcon(QIcon(":/icon/new.svg"));
-    fileActions[1]->setIcon(QIcon(":/icon/open.svg"));
-    fileActions[2]->setIcon(QIcon(":/icon/save.svg"));
-    fileActions[3]->setIcon(QIcon(":/icon/save.svg"));
-    for (auto* action : fileActions) {
-        panel->addLargeAction(action);
-        addAction(action);
-    }
-    connect(fileActions[0], &QAction::triggered, this, &MainWindow::on_action_new_triggered);
-    connect(fileActions[1], &QAction::triggered, this, &MainWindow::on_action_open_triggered);
-    connect(fileActions[2], &QAction::triggered, this, &MainWindow::on_action_save_triggered);
-    connect(fileActions[3], &QAction::triggered, this, &MainWindow::on_action_save_as_triggered);
-}
 
-void MainWindow::create_edit_panel(SARibbonCategory* category)
-{
-    auto* panel = category->addPanel(tr("Edit"));
-    auto* actions = ACTIONS_MANAGER::instance();
+    auto* fileMenu = menuBar()->addMenu(tr("&File"));
+    auto* newAction = actions->get_action_new();
+    auto* openAction = actions->get_action_open();
+    auto* saveAction = actions->get_action_save();
+    auto* saveAsAction = actions->get_action_save_as();
+    newAction->setIcon(QIcon(":/icon/new.svg"));
+    openAction->setIcon(QIcon(":/icon/open.svg"));
+    saveAction->setIcon(QIcon(":/icon/save.svg"));
+    saveAsAction->setIcon(QIcon(":/icon/save.svg"));
+    fileMenu->addAction(newAction);
+    fileMenu->addAction(openAction);
+    fileMenu->addAction(saveAction);
+    fileMenu->addAction(saveAsAction);
+    fileMenu->addSeparator();
+    auto* exitAction = fileMenu->addAction(tr("Exit"));
+    exitAction->setShortcut(QKeySequence::Quit);
+    connect(exitAction, &QAction::triggered, this, &MainWindow::close);
+    connect(newAction, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
+    connect(openAction, &QAction::triggered, this, &MainWindow::on_action_open_triggered);
+    connect(saveAction, &QAction::triggered, this, &MainWindow::on_action_save_triggered);
+    connect(saveAsAction, &QAction::triggered, this, &MainWindow::on_action_save_as_triggered);
+
+    auto* editMenu = menuBar()->addMenu(tr("&Edit"));
     auto* undo = actions->get_action_undo();
     auto* redo = actions->get_action_redo();
     undo->setIcon(QIcon(":/icon/undo.svg"));
     redo->setIcon(QIcon(":/icon/redo.svg"));
-    panel->addLargeAction(undo);
-    panel->addLargeAction(redo);
-    addAction(undo);
-    addAction(redo);
+    editMenu->addAction(undo);
+    editMenu->addAction(redo);
     connect(undo, &QAction::triggered, this, &MainWindow::on_action_undo_triggered);
     connect(redo, &QAction::triggered, this, &MainWindow::on_action_redo_triggered);
+    editMenu->addSeparator();
+    create_edit_actions(editMenu);
 
+    auto* viewMenu = menuBar()->addMenu(tr("&View"));
+    populate_view_menu(viewMenu);
+
+    auto* drawMenu = menuBar()->addMenu(tr("&Draw"));
+    const QList<QAction*> drawActions = {
+        m_tools.select_action(),     m_tools.wire_action(),      m_tools.net_label_action(),
+        m_tools.port_action(),       m_tools.bus_action(),       m_tools.bus_entry_action(),
+        m_tools.text_action(),       m_tools.orthogonal_action(), m_tools.line_action(),
+        m_tools.circle_action(),     m_tools.arc_action(),       m_tools.polyline_action(),
+        m_tools.spline_action(),     m_tools.point_action(),     m_tools.rectangle_action()};
+    for (auto* action : drawActions) {
+        drawMenu->addAction(action);
+    }
+
+    auto* placeMenu = menuBar()->addMenu(tr("&Place"));
+    for (auto* action : m_tools.place_actions()) {
+        placeMenu->addAction(action);
+    }
+
+    // 注册带快捷键的动作，确保在任意停靠面板获得焦点时仍可触发。
+    for (auto* action : {saveAction, saveAsAction, undo, redo, actions->get_action_zoom_in(),
+                         actions->get_action_zoom_out()}) {
+        addAction(action);
+    }
+}
+
+void MainWindow::create_edit_actions(QMenu* edit_menu)
+{
     const auto make_action = [this](const QString& icon, const QString& text,
                                     const QString& tip) {
         auto* action = new QAction(QIcon(icon), text, this);
@@ -228,7 +295,8 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
         return action;
     };
 
-    auto* modify = category->addPanel(tr("修改"));
+    // 修改：旋转与镜像。
+    auto* modifyMenu = edit_menu->addMenu(tr("修改"));
     auto* rotate_left =
         make_action(QStringLiteral(":/icon/rotate_left.svg"), tr("逆时针"),
                     tr("选中器件逆时针旋转 90°（Q）"));
@@ -242,24 +310,9 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
         make_action(QStringLiteral(":/icon/mirror_vertical.svg"), tr("垂直镜像"),
                     tr("选中器件上下翻转（V）"));
     for (auto* action : {rotate_left, rotate_right, mirror_horizontal, mirror_vertical}) {
-        modify->addMediumAction(action);
+        modifyMenu->addAction(action);
         m_transform_actions.append(action);
     }
-
-    auto* move = category->addPanel(tr("平移"));
-    auto* move_left = make_action(QStringLiteral(":/icon/arrow_left.svg"), tr("左移"),
-                                  tr("选中对象向左平移 1.27mm（方向键，Shift 精调）"));
-    auto* move_right = make_action(QStringLiteral(":/icon/arrow_right.svg"), tr("右移"),
-                                   tr("选中对象向右平移 1.27mm（方向键，Shift 精调）"));
-    auto* move_up = make_action(QStringLiteral(":/icon/arrow_up.svg"), tr("上移"),
-                                tr("选中对象向上平移 1.27mm（方向键，Shift 精调）"));
-    auto* move_down = make_action(QStringLiteral(":/icon/arrow_down.svg"), tr("下移"),
-                                  tr("选中对象向下平移 1.27mm（方向键，Shift 精调）"));
-    for (auto* action : {move_left, move_right, move_up, move_down}) {
-        move->addSmallAction(action);
-        m_move_actions.append(action);
-    }
-
     connect(rotate_left, &QAction::triggered, this,
             [this] { m_editor.rotate_selected_component(1); });
     connect(rotate_right, &QAction::triggered, this,
@@ -269,6 +322,20 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     connect(mirror_vertical, &QAction::triggered, this,
             [this] { m_editor.mirror_selected_component(false); });
 
+    // 平移：方向键的小步移动。
+    auto* moveMenu = edit_menu->addMenu(tr("平移"));
+    auto* move_left = make_action(QStringLiteral(":/icon/arrow_left.svg"), tr("左移"),
+                                  tr("选中对象向左平移 1.27mm（方向键，Shift 精调）"));
+    auto* move_right = make_action(QStringLiteral(":/icon/arrow_right.svg"), tr("右移"),
+                                   tr("选中对象向右平移 1.27mm（方向键，Shift 精调）"));
+    auto* move_up = make_action(QStringLiteral(":/icon/arrow_up.svg"), tr("上移"),
+                                tr("选中对象向上平移 1.27mm（方向键，Shift 精调）"));
+    auto* move_down = make_action(QStringLiteral(":/icon/arrow_down.svg"), tr("下移"),
+                                  tr("选中对象向下平移 1.27mm（方向键，Shift 精调）"));
+    for (auto* action : {move_left, move_right, move_up, move_down}) {
+        moveMenu->addAction(action);
+        m_move_actions.append(action);
+    }
     const auto move_by = [this](double dx, double dy) {
         m_editor.move_selected(eda::core::Vector2(dx, dy));
     };
@@ -277,14 +344,15 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     connect(move_up, &QAction::triggered, this, [move_by] { move_by(0.0, 1.27); });
     connect(move_down, &QAction::triggered, this, [move_by] { move_by(0.0, -1.27); });
 
-    auto* clipboard = category->addPanel(tr("剪贴板"));
+    // 剪贴板。
+    auto* clipboardMenu = edit_menu->addMenu(tr("剪贴板"));
     auto* copy_action = make_action(QString(), tr("复制"), tr("复制选中对象（Ctrl+C）"));
     auto* cut_action = make_action(QString(), tr("剪切"), tr("剪切选中对象（Ctrl+X）"));
     auto* paste_action = make_action(QString(), tr("粘贴"), tr("粘贴剪贴板对象（Ctrl+V）"));
     auto* duplicate_action =
         make_action(QString(), tr("重复"), tr("复制并立即粘贴选中对象（Ctrl+D）"));
     for (auto* action : {copy_action, cut_action, paste_action, duplicate_action}) {
-        clipboard->addSmallAction(action);
+        clipboardMenu->addAction(action);
     }
     m_clipboard_actions = {copy_action, cut_action, duplicate_action};
     m_paste_action = paste_action;
@@ -294,7 +362,8 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     connect(duplicate_action, &QAction::triggered, this,
             [this] { m_editor.duplicate_selection(); });
 
-    auto* align = category->addPanel(tr("对齐"));
+    // 对齐。
+    auto* alignMenu = edit_menu->addMenu(tr("对齐"));
     const std::array<std::pair<QString, AlignMode>, 6> align_modes = {{
         {tr("左对齐"), AlignMode::Left},
         {tr("水平居中"), AlignMode::HorizontalCenter},
@@ -305,19 +374,20 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     }};
     for (const auto& [text, mode] : align_modes) {
         auto* action = make_action(QString(), text, tr("将选中对象按包围盒%1").arg(text));
-        align->addSmallAction(action);
+        alignMenu->addAction(action);
         m_align_actions.append(action);
         connect(action, &QAction::triggered, this,
                 [this, mode] { m_editor.align_selected(mode); });
     }
 
-    auto* z_order = category->addPanel(tr("层级"));
+    // 层级。
+    auto* z_order_menu = edit_menu->addMenu(tr("层级"));
     auto* bring_front = make_action(QString(), tr("置于顶层"), tr("将选中对象移到最上层"));
     auto* send_back = make_action(QString(), tr("置于底层"), tr("将选中对象移到最底层"));
     auto* raise = make_action(QString(), tr("上移一层"), tr("将选中对象向上移动一层"));
     auto* lower = make_action(QString(), tr("下移一层"), tr("将选中对象向下移动一层"));
     for (auto* action : {bring_front, send_back, raise, lower}) {
-        z_order->addSmallAction(action);
+        z_order_menu->addAction(action);
         m_z_order_actions.append(action);
     }
     connect(bring_front, &QAction::triggered, this,
@@ -328,12 +398,110 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
 
     connect(&m_editor, &EditorController::clipboard_changed, this,
             &MainWindow::update_modify_actions);
-
     connect(&m_editor, &EditorController::selection_changed, this,
             &MainWindow::update_modify_actions);
     connect(&m_editor, &EditorController::document_changed, this,
             &MainWindow::update_modify_actions);
     update_modify_actions();
+}
+
+void MainWindow::populate_view_menu(QMenu* view_menu)
+{
+    auto* actions = ACTIONS_MANAGER::instance();
+    auto* zoomIn = actions->get_action_zoom_in();
+    auto* zoomOut = actions->get_action_zoom_out();
+    auto* center = actions->get_action_center_view();
+    zoomIn->setIcon(QIcon(":/icon/zoom_in.svg"));
+    zoomOut->setIcon(QIcon(":/icon/zoom_out.svg"));
+    center->setIcon(QIcon(":/icon/center_view.svg"));
+    view_menu->addAction(zoomIn);
+    view_menu->addAction(zoomOut);
+    view_menu->addAction(center);
+    connect(zoomIn, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
+    connect(zoomOut, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
+    connect(center, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
+
+    view_menu->addSeparator();
+    view_menu->addAction(m_netlist_action);
+    view_menu->addSeparator();
+
+    // 各停靠面板的显隐由 ADS 提供的 toggleViewAction 统一管理。
+    for (auto* dock : {m_library_dock, m_viewport_dock, m_property_dock, m_filter_dock}) {
+        view_menu->addAction(dock->toggleViewAction());
+    }
+}
+
+void MainWindow::create_tool_bars()
+{
+    auto* actions = ACTIONS_MANAGER::instance();
+
+    auto* mainToolBar = addToolBar(tr("主工具栏"));
+    mainToolBar->setObjectName(QStringLiteral("MainToolBar"));
+    mainToolBar->setMovable(false);
+    mainToolBar->addAction(actions->get_action_new());
+    mainToolBar->addAction(actions->get_action_open());
+    mainToolBar->addAction(actions->get_action_save());
+    mainToolBar->addSeparator();
+    mainToolBar->addAction(actions->get_action_undo());
+    mainToolBar->addAction(actions->get_action_redo());
+    mainToolBar->addSeparator();
+    mainToolBar->addAction(actions->get_action_zoom_in());
+    mainToolBar->addAction(actions->get_action_zoom_out());
+    mainToolBar->addAction(actions->get_action_center_view());
+    mainToolBar->addSeparator();
+
+    // 绘图与放置工具按钮与菜单共用同一批 QAction，状态自动同步。
+    for (auto* action : {m_tools.select_action(), m_tools.wire_action(),
+                         m_tools.net_label_action(), m_tools.port_action(),
+                         m_tools.bus_action(), m_tools.bus_entry_action(),
+                         m_tools.text_action(), m_tools.orthogonal_action()}) {
+        mainToolBar->addAction(action);
+    }
+    mainToolBar->addSeparator();
+    for (auto* action : {m_tools.line_action(), m_tools.circle_action(), m_tools.arc_action(),
+                         m_tools.polyline_action(), m_tools.spline_action(),
+                         m_tools.point_action(), m_tools.rectangle_action()}) {
+        mainToolBar->addAction(action);
+    }
+
+    // 网格工具栏：网格间距、网格显示与吸附开关，统一写回 SNAP_SETTINGS。
+    auto* gridToolBar = addToolBar(tr("网格"));
+    gridToolBar->setObjectName(QStringLiteral("GridToolBar"));
+    gridToolBar->setMovable(false);
+
+    m_grid_size_combo = new QComboBox(gridToolBar);
+    for (const double size : kGridPresets) {
+        m_grid_size_combo->addItem(tr("%1 mm").arg(size, 0, 'f', 3), size);
+    }
+    const int gridIndex = m_grid_size_combo->findData(m_tools.snap_settings().grid_size_mm);
+    m_grid_size_combo->setCurrentIndex(gridIndex >= 0 ? gridIndex : 1);
+    m_grid_size_combo->setToolTip(tr("网格间距，同时用于吸附与网格显示"));
+    gridToolBar->addWidget(m_grid_size_combo);
+
+    m_grid_visible_check = new QCheckBox(tr("显示"), gridToolBar);
+    m_grid_visible_check->setToolTip(tr("显示/隐藏网格"));
+    m_grid_visible_check->setChecked(m_tools.snap_settings().grid_visible);
+    m_snap_enabled_check = new QCheckBox(tr("吸附"), gridToolBar);
+    m_snap_enabled_check->setToolTip(tr("开启/关闭网格吸附（拖动时按住 Alt 临时自由）"));
+    m_snap_enabled_check->setChecked(m_tools.snap_settings().snap_enabled);
+    gridToolBar->addWidget(m_grid_visible_check);
+    gridToolBar->addWidget(m_snap_enabled_check);
+
+    connect(m_grid_size_combo, &QComboBox::currentIndexChanged, this, [this](int) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.grid_size_mm = m_grid_size_combo->currentData().toDouble();
+        m_tools.set_snap_settings(settings);
+    });
+    connect(m_grid_visible_check, &QCheckBox::toggled, this, [this](bool checked) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.grid_visible = checked;
+        m_tools.set_snap_settings(settings);
+    });
+    connect(m_snap_enabled_check, &QCheckBox::toggled, this, [this](bool checked) {
+        SNAP_SETTINGS settings = m_tools.snap_settings();
+        settings.snap_enabled = checked;
+        m_tools.set_snap_settings(settings);
+    });
 }
 
 void MainWindow::update_modify_actions()
@@ -370,161 +538,6 @@ void MainWindow::update_modify_actions()
     if (m_paste_action) {
         m_paste_action->setEnabled(m_editor.can_paste());
     }
-}
-
-void MainWindow::create_view_panel(SARibbonCategory* category)
-{
-    auto* panel = category->addPanel(tr("View"));
-    auto* actions = ACTIONS_MANAGER::instance();
-    auto* zoomIn = actions->get_action_zoom_in();
-    auto* zoomOut = actions->get_action_zoom_out();
-    auto* center = actions->get_action_center_view();
-    zoomIn->setIcon(QIcon(":/icon/zoom_in.svg"));
-    zoomOut->setIcon(QIcon(":/icon/zoom_out.svg"));
-    center->setIcon(QIcon(":/icon/center_view.svg"));
-    panel->addLargeAction(zoomIn);
-    panel->addLargeAction(zoomOut);
-    panel->addLargeAction(center);
-    addAction(zoomIn);
-    addAction(zoomOut);
-    connect(zoomIn, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
-    connect(zoomOut, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
-    connect(center, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
-
-    auto* netlist = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
-    netlist->setCheckable(true);
-    netlist->setToolTip(tr("显示/隐藏网表（实时推导）"));
-    panel->addMediumAction(netlist);
-    m_netlist_action = netlist;
-    connect(netlist, &QAction::toggled, this, [this](bool checked) {
-        if (m_netlist_dock) {
-            m_netlist_dock->setVisible(checked);
-        }
-    });
-
-    // 网格面板：网格间距、网格显示与吸附开关，统一写回 SNAP_SETTINGS。
-    auto* gridPanel = category->addPanel(tr("网格"));
-    auto* gridWidget = new QWidget(gridPanel);
-    auto* gridLayout = new QVBoxLayout(gridWidget);
-    gridLayout->setContentsMargins(4, 2, 4, 2);
-    gridLayout->setSpacing(2);
-
-    m_grid_size_combo = new QComboBox(gridWidget);
-    for (const double size : kGridPresets) {
-        m_grid_size_combo->addItem(tr("%1 mm").arg(size, 0, 'f', 3), size);
-    }
-    const int gridIndex = m_grid_size_combo->findData(m_tools.snap_settings().grid_size_mm);
-    m_grid_size_combo->setCurrentIndex(gridIndex >= 0 ? gridIndex : 1);
-    m_grid_size_combo->setToolTip(tr("网格间距，同时用于吸附与网格显示"));
-
-    auto* toggleLayout = new QHBoxLayout();
-    toggleLayout->setContentsMargins(0, 0, 0, 0);
-    toggleLayout->setSpacing(6);
-    m_grid_visible_check = new QCheckBox(tr("显示"), gridWidget);
-    m_grid_visible_check->setToolTip(tr("显示/隐藏网格"));
-    m_grid_visible_check->setChecked(m_tools.snap_settings().grid_visible);
-    m_snap_enabled_check = new QCheckBox(tr("吸附"), gridWidget);
-    m_snap_enabled_check->setToolTip(tr("开启/关闭网格吸附（拖动时按住 Alt 临时自由）"));
-    m_snap_enabled_check->setChecked(m_tools.snap_settings().snap_enabled);
-    toggleLayout->addWidget(m_grid_visible_check);
-    toggleLayout->addWidget(m_snap_enabled_check);
-
-    gridLayout->addWidget(m_grid_size_combo);
-    gridLayout->addLayout(toggleLayout);
-    gridPanel->addLargeWidget(gridWidget);
-
-    connect(m_grid_size_combo, &QComboBox::currentIndexChanged, this, [this](int) {
-        SNAP_SETTINGS settings = m_tools.snap_settings();
-        settings.grid_size_mm = m_grid_size_combo->currentData().toDouble();
-        m_tools.set_snap_settings(settings);
-    });
-    connect(m_grid_visible_check, &QCheckBox::toggled, this, [this](bool checked) {
-        SNAP_SETTINGS settings = m_tools.snap_settings();
-        settings.grid_visible = checked;
-        m_tools.set_snap_settings(settings);
-    });
-    connect(m_snap_enabled_check, &QCheckBox::toggled, this, [this](bool checked) {
-        SNAP_SETTINGS settings = m_tools.snap_settings();
-        settings.snap_enabled = checked;
-        m_tools.set_snap_settings(settings);
-    });
-}
-
-void MainWindow::create_draw_panel(SARibbonCategory* category)
-{
-    auto* panel = category->addPanel(tr("Draw"));
-    panel->addLargeAction(m_tools.select_action());
-    panel->addLargeAction(m_tools.wire_action());
-    panel->addLargeAction(m_tools.net_label_action());
-    panel->addLargeAction(m_tools.port_action());
-    panel->addLargeAction(m_tools.bus_action());
-    panel->addLargeAction(m_tools.bus_entry_action());
-    panel->addLargeAction(m_tools.text_action());
-    panel->addMediumAction(m_tools.orthogonal_action());
-    panel->addLargeAction(m_tools.line_action());
-    panel->addLargeAction(m_tools.circle_action());
-    panel->addLargeAction(m_tools.arc_action());
-    panel->addLargeAction(m_tools.polyline_action());
-    panel->addLargeAction(m_tools.spline_action());
-    panel->addLargeAction(m_tools.point_action());
-    panel->addLargeAction(m_tools.rectangle_action());
-}
-
-void MainWindow::create_place_panel(SARibbonCategory* category)
-{
-    auto* panel = category->addPanel(tr("元器件"));
-    for (auto* action : m_tools.place_actions()) {
-        panel->addLargeAction(action);
-    }
-}
-
-void MainWindow::create_dock_panels()
-{
-    auto* propertyDock = new QDockWidget(tr("常规属性"), this);
-    propertyDock->setObjectName("GeneralPropertyDock");
-    m_general_property_panel = new GENERAL_PROPERTY_PANEL(m_editor, propertyDock);
-    propertyDock->setWidget(m_general_property_panel);
-    addDockWidget(Qt::RightDockWidgetArea, propertyDock);
-
-    auto* filterDock = new QDockWidget(tr("选择筛选器"), this);
-    filterDock->setObjectName("SelectionFilterDock");
-    m_selection_filter_panel = new SELECTION_FILTER_PANEL(filterDock);
-    filterDock->setWidget(m_selection_filter_panel);
-    addDockWidget(Qt::RightDockWidgetArea, filterDock);
-
-    auto* viewportDock = new QDockWidget(tr("视图属性"), this);
-    viewportDock->setObjectName("ViewPortPanel");
-    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(viewportDock);
-    viewportDock->setWidget(m_view_port_panel);
-    addDockWidget(Qt::LeftDockWidgetArea, viewportDock);
-
-    auto* libraryDock = new QDockWidget(tr("元器件库"), this);
-    libraryDock->setObjectName("ComponentLibraryDock");
-    libraryDock->setMinimumWidth(220);
-    m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, libraryDock);
-    libraryDock->setWidget(m_component_library_panel);
-    addDockWidget(Qt::LeftDockWidgetArea, libraryDock);
-    splitDockWidget(libraryDock, viewportDock, Qt::Vertical);
-
-    m_netlist_dock = new QDockWidget(tr("网表"), this);
-    m_netlist_dock->setObjectName("NetlistDock");
-    m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
-    m_netlist_dock->setWidget(m_netlist_panel);
-    addDockWidget(Qt::RightDockWidgetArea, m_netlist_dock);
-    tabifyDockWidget(propertyDock, m_netlist_dock);
-    m_netlist_dock->hide();
-    connect(m_netlist_dock, &QDockWidget::visibilityChanged, this, [this](bool visible) {
-        if (m_netlist_action) {
-            m_netlist_action->setChecked(visible);
-        }
-    });
-
-    connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
-            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
-    connect(&m_editor, &EditorController::selection_changed, m_general_property_panel,
-            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
-    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed,
-            &m_editor, &EditorController::set_filter);
 }
 
 void MainWindow::on_action_new_triggered()

@@ -98,7 +98,7 @@
 | `snap_to_anchors` | true | 对象锚点吸附 |
 | `pin_radius_ratio` | 0.6 | 吸附半径 = 比例 × 网格 |
 
-其中前三项通过 View 页签「网格」面板修改并写入配置文件；`snap_to_pins`、`snap_to_anchors`、`pin_radius_ratio` 目前仅代码配置。
+其中前三项通过网格工具栏修改并写入配置文件；`snap_to_pins`、`snap_to_anchors`、`pin_radius_ratio` 目前仅代码配置。
 
 ## 5. 日志
 
@@ -128,11 +128,10 @@
 | --- | --- |
 | `CMAKE_TOOLCHAIN_FILE` | 指向 `$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake` |
 | `BUILD_TESTING` | 预设中默认 `ON`，控制 `qa/` 是否参与构建 |
-| `SARIBBON_BUILD_EXAMPLES` | 默认 `OFF`，不编译 SARibbon 示例 |
 
 ### 6.3 依赖
 
-`vcpkg.json` 声明的依赖：`magic-enum`、`nlohmann-json`、`eigen3`、`spdlog`、`fmt`、`curl`、`gtest`。
+`vcpkg.json` 声明的依赖：`magic-enum`、`nlohmann-json`、`eigen3`、`spdlog`、`fmt`、`curl`、`gtest`。Qt Advanced Docking System（ADS）的预编译产物随项目放在 `3rdlib/`，根 `CMakeLists.txt` 将其注入 `CMAKE_PREFIX_PATH`，子目录通过 `find_package(qtadvanceddocking-qt6)` 定位，不经过 vcpkg。
 
 ### 6.4 输出目录
 

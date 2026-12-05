@@ -297,6 +297,190 @@ TEST(ToolControllerTest, DropPlacesComponentAtPointAndStaysContinuous)
     EXPECT_EQ(editor.document().size(), 3u);
 }
 
+TEST(EditorControllerTest, CopyPasteReassignsIdsReferencesAndPinParents)
+{
+    EditorController editor;
+    Component component;
+    component.reference = "R1";
+    component.value = "10k";
+    component.position = Point2(10, 10);
+    Pin pin;
+    pin.number = "1";
+    pin.position = Point2(10, 10);
+    const ObjectId original = editor.place_component(component, {pin});
+    editor.add_line(Point2(0, 0), Point2(5, 0));
+
+    editor.select_all();
+    editor.copy_selection();
+    EXPECT_TRUE(editor.can_paste());
+    editor.paste_clipboard();
+
+    // 原 Component+Pin+Line 共 3 个对象，粘贴后翻倍。
+    ASSERT_EQ(editor.document().size(), 6);
+
+    // 新器件位号自动分配为 R2，位置相对原件偏移一个粘贴步长。
+    ObjectId pasted_id{};
+    const Component* pasted_component = nullptr;
+    for (const auto& [id, object] : editor.document().objects()) {
+        if (id != original) {
+            if (const auto* candidate = std::get_if<Component>(&object.entity)) {
+                pasted_id = id;
+                pasted_component = candidate;
+            }
+        }
+    }
+    ASSERT_NE(pasted_component, nullptr);
+    EXPECT_EQ(pasted_component->reference, "R2");
+    EXPECT_TRUE(pasted_component->position.isApprox(Point2(12.54, 7.46), 1e-9));
+
+    // 新 Pin 的 parent_id 指向新器件，并同步偏移。
+    const auto children = editor.document().children_of(pasted_id);
+    ASSERT_EQ(children.size(), 1);
+    const auto* pasted_pin =
+        std::get_if<Pin>(&editor.document().find(children.front())->entity);
+    ASSERT_NE(pasted_pin, nullptr);
+    EXPECT_EQ(pasted_pin->parent_id, pasted_id);
+    EXPECT_TRUE(pasted_pin->position.isApprox(Point2(12.54, 7.46), 1e-9));
+
+    // 整份副本只占一步撤销。
+    editor.undo();
+    EXPECT_EQ(editor.document().size(), 3);
+    editor.redo();
+    EXPECT_EQ(editor.document().size(), 6);
+}
+
+TEST(EditorControllerTest, CutRemovesSelectionAndPasteRestoresWithOffset)
+{
+    EditorController editor;
+    const ObjectId line = editor.add_line(Point2(0, 0), Point2(5, 0));
+    editor.select_only(line);
+    editor.cut_selection();
+    EXPECT_TRUE(editor.document().empty());
+    EXPECT_TRUE(editor.can_paste());
+
+    editor.paste_clipboard();
+    ASSERT_EQ(editor.document().size(), 1);
+    const auto& [id, object] = *editor.document().objects().begin();
+    (void)id;
+    const auto* pasted = std::get_if<Line>(&object.entity);
+    ASSERT_NE(pasted, nullptr);
+    EXPECT_TRUE(pasted->start.isApprox(Point2(2.54, -2.54), 1e-9));
+    EXPECT_TRUE(pasted->end.isApprox(Point2(7.54, -2.54), 1e-9));
+
+    // 剪切与粘贴各占一步撤销。
+    editor.undo();
+    EXPECT_TRUE(editor.document().empty());
+    editor.undo();
+    ASSERT_EQ(editor.document().size(), 1);
+}
+
+TEST(EditorControllerTest, DuplicateSelectionPastesImmediatelyInOneUndoStep)
+{
+    EditorController editor;
+    const ObjectId rect = editor.add_rectangle(Point2(0, 0), Point2(4, 2));
+    editor.select_only(rect);
+    editor.duplicate_selection();
+    ASSERT_EQ(editor.document().size(), 2);
+    editor.undo();
+    EXPECT_EQ(editor.document().size(), 1);
+
+    // 空选择时复制/重复不清空剪贴板，也不改变文档。
+    editor.clear_selection();
+    editor.copy_selection();
+    EXPECT_TRUE(editor.can_paste());
+    editor.duplicate_selection();
+    EXPECT_EQ(editor.document().size(), 1);
+}
+
+TEST(EditorControllerTest, AlignSelectedMovesComponentsAndPinsInOneUndoStep)
+{
+    EditorController editor;
+    const ObjectId first = editor.add_rectangle(Point2(0, 0), Point2(2, 2));
+    const ObjectId second = editor.add_rectangle(Point2(6, 6), Point2(10, 8));
+    Component component;
+    component.reference = "U1";
+    component.position = Point2(20, 0);
+    Pin pin;
+    pin.number = "1";
+    pin.position = Point2(22, 0);
+    const ObjectId device = editor.place_component(component, {pin});
+
+    editor.select_all();
+    editor.align_selected(AlignMode::Left);
+
+    // 三者的包围盒左缘对齐到同一位置。
+    const double aligned_x = bounds(*editor.document().find(first)).min().x();
+    EXPECT_NEAR(bounds(*editor.document().find(second)).min().x(), aligned_x, 1e-9);
+    EXPECT_NEAR(bounds(*editor.document().find(device)).min().x(), aligned_x, 1e-9);
+
+    // Pin 与器件本体的位移完全一致。
+    const auto* moved_component =
+        std::get_if<Component>(&editor.document().find(device)->entity);
+    ASSERT_NE(moved_component, nullptr);
+    const auto children = editor.document().children_of(device);
+    ASSERT_EQ(children.size(), 1);
+    const auto* moved_pin = std::get_if<Pin>(&editor.document().find(children.front())->entity);
+    ASSERT_NE(moved_pin, nullptr);
+    EXPECT_TRUE((moved_pin->position - Point2(22, 0))
+                    .isApprox(moved_component->position - Point2(20, 0), 1e-9));
+
+    // 一步撤销全部还原。
+    editor.undo();
+    const auto* restored = std::get_if<Component>(&editor.document().find(device)->entity);
+    EXPECT_TRUE(restored->position.isApprox(Point2(20, 0), 1e-9));
+    EXPECT_TRUE(bounds(*editor.document().find(first)).min().isApprox(Point2(-0.1, -0.1), 1e-9));
+}
+
+TEST(EditorControllerTest, AlignTopAndHorizontalCenterUseGroupBounds)
+{
+    EditorController editor;
+    const ObjectId first = editor.add_rectangle(Point2(0, 0), Point2(2, 2));
+    const ObjectId second = editor.add_rectangle(Point2(6, 6), Point2(10, 8));
+    editor.select_all();
+
+    editor.align_selected(AlignMode::Top);
+    const double top = bounds(*editor.document().find(second)).max().y();
+    EXPECT_NEAR(bounds(*editor.document().find(first)).max().y(), top, 1e-9);
+
+    editor.align_selected(AlignMode::HorizontalCenter);
+    EXPECT_NEAR(bounds(*editor.document().find(first)).center().x(),
+                bounds(*editor.document().find(second)).center().x(), 1e-9);
+
+    // 单个选中对象不触发对齐。
+    const std::uint64_t revision = editor.document().revision();
+    editor.select_only(first);
+    editor.align_selected(AlignMode::Bottom);
+    EXPECT_EQ(editor.document().revision(), revision);
+}
+
+TEST(EditorControllerTest, AddTextPortBusSupportsUndoAndClipboard)
+{
+    EditorController editor;
+    // 空文本/空端口名/零长总线均被忽略。
+    EXPECT_FALSE(editor.add_text("", Point2(0, 0)));
+    EXPECT_FALSE(editor.add_port("", Point2(0, 0)));
+    EXPECT_FALSE(editor.add_bus(Point2(0, 0), Point2(0, 0)));
+    EXPECT_TRUE(editor.document().empty());
+
+    const ObjectId text = editor.add_text("Note", Point2(1, 2));
+    const ObjectId port = editor.add_port("P1", Point2(5, 5));
+    const ObjectId bus = editor.add_bus(Point2(0, 0), Point2(10, 0), "A[3:0]");
+    ASSERT_TRUE(text && port && bus);
+    EXPECT_EQ(editor.document().size(), 3);
+
+    // 新实体走通用复制粘贴路径（ID 重分配 + 平移）。
+    editor.select_all();
+    editor.copy_selection();
+    editor.paste_clipboard();
+    EXPECT_EQ(editor.document().size(), 6);
+    editor.undo();
+    EXPECT_EQ(editor.document().size(), 3);
+
+    // 三次放置各占一步撤销。
+    editor.undo();
+    EXPECT_EQ(editor.document().size(), 2);
+}
+
 int main(int argc, char** argv)
 {
     QGuiApplication application(argc, argv);

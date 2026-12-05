@@ -5,6 +5,8 @@ add_library(eda_core STATIC
     selection.cpp
     commands.cpp
     connectivity.cpp
+    bom.cpp
+    erc.cpp
     io/schematic_json.cpp
 )
 

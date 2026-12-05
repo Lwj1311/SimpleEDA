@@ -9,6 +9,16 @@
 #include <QObject>
 #include <QString>
 
+// 对齐方式：左/水平居中/右沿 x 轴，顶/垂直居中/底沿 y 轴。
+enum class AlignMode {
+    Left,
+    HorizontalCenter,
+    Right,
+    Top,
+    VerticalCenter,
+    Bottom,
+};
+
 class EditorController : public QObject {
     Q_OBJECT
 public:
@@ -67,6 +77,18 @@ public:
     void delete_selection();
     void move_selected(const eda::core::Vector2& delta);
 
+    // 应用内剪贴板：复制/剪切只保存快照，粘贴时重分配对象 ID 与器件位号，
+    // 每次粘贴相对上一份副本偏移固定步长；粘贴/重复均为一步撤销。
+    bool can_paste() const { return !m_clipboard.empty(); }
+    void copy_selection();
+    void cut_selection();
+    void paste_clipboard();
+    void duplicate_selection();
+    // 对齐选中的顶层对象（至少两个），器件引脚随本体平移，一步撤销。
+    void align_selected(AlignMode mode);
+    // 选中项归一化为可操作的顶层对象：跳过锁定对象，Pin 重定向为父器件，去重排序。
+    std::vector<eda::core::ObjectId> selected_top_level_ids() const;
+
     void undo();
     void redo();
 
@@ -87,6 +109,7 @@ signals:
     void history_changed();
     void file_changed();
     void dirty_changed();
+    void clipboard_changed();
 
 private:
     void publish_change(const eda::core::ChangeSet& change, bool modifies_document = true);
@@ -102,6 +125,9 @@ private:
     SELECTION_MASK m_filter;
     QString m_file_path;
     bool m_dirty = false;
+    // 剪贴板快照：Component 后紧跟其全部 Pin；粘贴时重新分配 ID 与 parent_id。
+    std::vector<eda::core::Object> m_clipboard;
+    eda::core::Vector2 m_paste_offset = eda::core::Vector2::Zero();
 };
 
 #endif

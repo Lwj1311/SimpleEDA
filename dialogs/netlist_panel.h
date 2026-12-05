@@ -19,6 +19,8 @@ public slots:
 
 private:
     void export_csv();
+    void export_bom();
+    void show_erc();
     QString pin_label(eda::core::ObjectId id) const;
 
     EditorController& m_editor;

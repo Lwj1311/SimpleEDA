@@ -72,6 +72,9 @@ private:
     STATUS_BAR_MANAGER* m_status_bar = nullptr;
     QList<QAction*> m_transform_actions;
     QList<QAction*> m_move_actions;
+    QList<QAction*> m_clipboard_actions;
+    QList<QAction*> m_align_actions;
+    QAction* m_paste_action = nullptr;
 };
 
 #endif

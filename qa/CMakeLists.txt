@@ -8,6 +8,8 @@ add_executable(eda_core_tests
     core/schematic_json_test.cpp
     core/object_model_test.cpp
     core/connectivity_test.cpp
+    core/bom_test.cpp
+    core/erc_test.cpp
     core/entity_extensions_test.cpp
     core/schematic_json_v2_test.cpp
     core/component_test.cpp

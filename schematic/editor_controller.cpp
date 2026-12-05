@@ -3,9 +3,12 @@
 #include "core/connectivity.h"
 #include "core/io/schematic_json.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <exception>
 #include <filesystem>
+#include <set>
+#include <utility>
 
 namespace {
 
@@ -31,6 +34,17 @@ eda::core::Style wire_style()
     style.stroke_color = 0xFF1A7F37;
     style.line_width = 0.2;
     return style;
+}
+
+// 位号的非数字前缀（"R12" -> "R"），粘贴时据此分配下一个可用位号。
+std::string reference_prefix(const std::string& reference)
+{
+    std::size_t pos = 0;
+    while (pos < reference.size() &&
+           std::isdigit(static_cast<unsigned char>(reference[pos])) == 0) {
+        ++pos;
+    }
+    return reference.substr(0, pos);
 }
 
 } // namespace
@@ -438,6 +452,185 @@ void EditorController::undo()
     if (m_history.can_undo()) {
         publish_change(m_history.undo(m_document));
     }
+}
+
+std::vector<eda::core::ObjectId> EditorController::selected_top_level_ids() const
+{
+    std::set<eda::core::ObjectId> ids;
+    for (const auto id : m_selection.ids()) {
+        const auto* object = m_document.find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        // Pin 不允许独立复制/对齐：重定向为其所属 Component。
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            const auto* parent = m_document.find(pin->parent_id);
+            if (parent && !parent->locked) {
+                ids.insert(pin->parent_id);
+            }
+        } else {
+            ids.insert(id);
+        }
+    }
+    return {ids.begin(), ids.end()};
+}
+
+void EditorController::copy_selection()
+{
+    const auto ids = selected_top_level_ids();
+    if (ids.empty()) {
+        return;
+    }
+    m_clipboard.clear();
+    for (const auto id : ids) {
+        const auto* object = m_document.find(id);
+        m_clipboard.push_back(*object);
+        if (std::holds_alternative<eda::core::Component>(object->entity)) {
+            for (const auto child : m_document.children_of(id)) {
+                m_clipboard.push_back(*m_document.find(child));
+            }
+        }
+    }
+    m_paste_offset = eda::core::Vector2::Zero();
+    emit clipboard_changed();
+}
+
+void EditorController::cut_selection()
+{
+    if (selected_top_level_ids().empty()) {
+        return;
+    }
+    copy_selection();
+    delete_selection();
+}
+
+void EditorController::paste_clipboard()
+{
+    if (m_clipboard.empty()) {
+        return;
+    }
+    // 每次粘贴相对上一份副本偏移两个默认网格，避免与原对象完全重叠。
+    constexpr double step_mm = 2.54;
+    m_paste_offset += eda::core::Vector2(step_mm, -step_mm);
+    const eda::core::Vector2 delta = m_paste_offset;
+
+    std::vector<eda::core::ObjectId> added;
+    m_history.begin_add_group();
+    for (const auto& object : m_clipboard) {
+        if (std::get_if<eda::core::Pin>(&object.entity)) {
+            continue; // Pin 随所属 Component 一起重建。
+        }
+        if (const auto* component = std::get_if<eda::core::Component>(&object.entity)) {
+            eda::core::Component copy = *component;
+            copy.position += delta;
+            if (!copy.reference.empty()) {
+                copy.reference = m_document.next_reference(reference_prefix(copy.reference));
+            }
+            std::vector<eda::core::Pin> pins;
+            for (const auto& candidate : m_clipboard) {
+                if (const auto* pin = std::get_if<eda::core::Pin>(&candidate.entity);
+                    pin && pin->parent_id == object.id) {
+                    eda::core::Pin copy_pin = *pin;
+                    copy_pin.position += delta;
+                    pins.push_back(std::move(copy_pin));
+                }
+            }
+            const auto change = m_history.add_component(m_document, copy, pins);
+            if (!change.added.empty()) {
+                added.push_back(change.added.front());
+            }
+            publish_change(change);
+        } else {
+            const auto change = m_history.add(
+                m_document, eda::core::translated(object.entity, delta), object.style);
+            if (!change.added.empty()) {
+                added.push_back(change.added.front());
+            }
+            publish_change(change);
+        }
+    }
+    m_history.end_add_group();
+    // 粘贴完成后选中全部新增顶层对象。
+    m_selection.clear();
+    for (const auto id : added) {
+        m_selection.add(id);
+    }
+    emit selection_changed();
+    emit history_changed();
+}
+
+void EditorController::duplicate_selection()
+{
+    if (selected_top_level_ids().empty()) {
+        return;
+    }
+    copy_selection();
+    paste_clipboard();
+}
+
+void EditorController::align_selected(AlignMode mode)
+{
+    const auto ids = selected_top_level_ids();
+    if (ids.size() < 2) {
+        return;
+    }
+
+    eda::core::Rect2 group;
+    std::vector<std::pair<eda::core::ObjectId, eda::core::Rect2>> items;
+    items.reserve(ids.size());
+    for (const auto id : ids) {
+        const auto* object = m_document.find(id);
+        const eda::core::Rect2 item_bounds = eda::core::bounds(*object);
+        if (item_bounds.isEmpty()) {
+            continue;
+        }
+        group.extend(item_bounds);
+        items.emplace_back(id, item_bounds);
+    }
+    if (items.size() < 2) {
+        return;
+    }
+
+    std::vector<eda::core::Object> updates;
+    for (const auto& [id, item_bounds] : items) {
+        eda::core::Vector2 delta = eda::core::Vector2::Zero();
+        switch (mode) {
+        case AlignMode::Left:
+            delta.x() = group.min().x() - item_bounds.min().x();
+            break;
+        case AlignMode::HorizontalCenter:
+            delta.x() = group.center().x() - item_bounds.center().x();
+            break;
+        case AlignMode::Right:
+            delta.x() = group.max().x() - item_bounds.max().x();
+            break;
+        case AlignMode::Top:
+            delta.y() = group.max().y() - item_bounds.max().y();
+            break;
+        case AlignMode::VerticalCenter:
+            delta.y() = group.center().y() - item_bounds.center().y();
+            break;
+        case AlignMode::Bottom:
+            delta.y() = group.min().y() - item_bounds.min().y();
+            break;
+        }
+        if (delta.isZero(0.0)) {
+            continue;
+        }
+        const auto* object = m_document.find(id);
+        eda::core::Object copy = *object;
+        copy.entity = eda::core::translated(object->entity, delta);
+        updates.push_back(std::move(copy));
+        // 器件引脚存世界坐标，必须随本体一起平移。
+        if (std::holds_alternative<eda::core::Component>(object->entity)) {
+            for (const auto child : m_document.children_of(id)) {
+                eda::core::Object pin = *m_document.find(child);
+                pin.entity = eda::core::translated(pin.entity, delta);
+                updates.push_back(std::move(pin));
+            }
+        }
+    }
+    publish_change(m_history.update(m_document, updates));
 }
 
 void EditorController::redo()

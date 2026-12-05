@@ -33,6 +33,8 @@
 | `document.h/.cpp` | 对象增删改查、ID 分配、级联删除、包围盒、序列化入口 |
 | `scene.h/.cpp` | 空间索引与命中测试、按包围盒查询 |
 | `commands.h/.cpp` | `ChangeSet`、`CommandHistory`、组合命令 |
+| `connectivity.*` | 网表推导与连接点规划 |
+| `bom.*` / `erc.*` | BOM 分组推导与 CSV 生成、基础 ERC 规则检查 |
 | `io/schematic_json.*` | JSON v2 读写与严格校验 |
 
 ### 3.1 实体类型
@@ -80,6 +82,8 @@
 - 命中测试与拖动移动（含多选与子对象展开）。
 - 旋转 / 镜像元器件，批量平移引脚。
 - 删除（级联移除 Pin）、撤销 / 重做。
+- 应用内剪贴板：复制 / 剪切 / 粘贴 / 重复，粘贴重分配 ID 与位号，经 `begin_add_group()` 合并为一步撤销。
+- 对象对齐：按包围盒六向对齐，器件引脚随本体平移，一步撤销。
 - 网表推导 `derive_netlist`、标签冲突与单点网络统计。
 - 文件新建 / 打开 / 保存 / 另存为，维护 dirty 状态。
 - 对外信号：`document_changed`、`selection_changed`、`file_changed`、`dirty_changed`、`history_changed`。

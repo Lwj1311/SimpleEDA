@@ -119,6 +119,18 @@ void MainWindow::init_ui()
         action->setChecked(!action->isChecked());
     });
 
+    // 剪贴板快捷键限定画布上下文，避免抢占属性面板输入框的文本复制/粘贴。
+    const auto add_canvas_sequence = [this](const QKeySequence& sequence, auto handler) {
+        auto* shortcut = new QShortcut(sequence, m_canvas);
+        shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(shortcut, &QShortcut::activated, this, handler);
+    };
+    add_canvas_sequence(QKeySequence::Copy, [this] { m_editor.copy_selection(); });
+    add_canvas_sequence(QKeySequence::Cut, [this] { m_editor.cut_selection(); });
+    add_canvas_sequence(QKeySequence::Paste, [this] { m_editor.paste_clipboard(); });
+    add_canvas_sequence(QKeySequence(QStringLiteral("Ctrl+D")),
+                        [this] { m_editor.duplicate_selection(); });
+
     connect(&m_tools, &ToolController::status_message, m_status_bar,
             &STATUS_BAR_MANAGER::update_status_message);
     connect(m_canvas, &CANVAS_SHOW::coordinates_changed, this, [this](double x, double y) {
@@ -265,6 +277,43 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     connect(move_up, &QAction::triggered, this, [move_by] { move_by(0.0, 1.27); });
     connect(move_down, &QAction::triggered, this, [move_by] { move_by(0.0, -1.27); });
 
+    auto* clipboard = category->addPanel(tr("剪贴板"));
+    auto* copy_action = make_action(QString(), tr("复制"), tr("复制选中对象（Ctrl+C）"));
+    auto* cut_action = make_action(QString(), tr("剪切"), tr("剪切选中对象（Ctrl+X）"));
+    auto* paste_action = make_action(QString(), tr("粘贴"), tr("粘贴剪贴板对象（Ctrl+V）"));
+    auto* duplicate_action =
+        make_action(QString(), tr("重复"), tr("复制并立即粘贴选中对象（Ctrl+D）"));
+    for (auto* action : {copy_action, cut_action, paste_action, duplicate_action}) {
+        clipboard->addSmallAction(action);
+    }
+    m_clipboard_actions = {copy_action, cut_action, duplicate_action};
+    m_paste_action = paste_action;
+    connect(copy_action, &QAction::triggered, this, [this] { m_editor.copy_selection(); });
+    connect(cut_action, &QAction::triggered, this, [this] { m_editor.cut_selection(); });
+    connect(paste_action, &QAction::triggered, this, [this] { m_editor.paste_clipboard(); });
+    connect(duplicate_action, &QAction::triggered, this,
+            [this] { m_editor.duplicate_selection(); });
+
+    auto* align = category->addPanel(tr("对齐"));
+    const std::array<std::pair<QString, AlignMode>, 6> align_modes = {{
+        {tr("左对齐"), AlignMode::Left},
+        {tr("水平居中"), AlignMode::HorizontalCenter},
+        {tr("右对齐"), AlignMode::Right},
+        {tr("顶对齐"), AlignMode::Top},
+        {tr("垂直居中"), AlignMode::VerticalCenter},
+        {tr("底对齐"), AlignMode::Bottom},
+    }};
+    for (const auto& [text, mode] : align_modes) {
+        auto* action = make_action(QString(), text, tr("将选中对象按包围盒%1").arg(text));
+        align->addSmallAction(action);
+        m_align_actions.append(action);
+        connect(action, &QAction::triggered, this,
+                [this, mode] { m_editor.align_selected(mode); });
+    }
+
+    connect(&m_editor, &EditorController::clipboard_changed, this,
+            &MainWindow::update_modify_actions);
+
     connect(&m_editor, &EditorController::selection_changed, this,
             &MainWindow::update_modify_actions);
     connect(&m_editor, &EditorController::document_changed, this,
@@ -292,6 +341,16 @@ void MainWindow::update_modify_actions()
     }
     for (auto* action : m_move_actions) {
         action->setEnabled(has_selection);
+    }
+    const auto targets = m_editor.selected_top_level_ids();
+    for (auto* action : m_clipboard_actions) {
+        action->setEnabled(!targets.empty());
+    }
+    for (auto* action : m_align_actions) {
+        action->setEnabled(targets.size() >= 2);
+    }
+    if (m_paste_action) {
+        m_paste_action->setEnabled(m_editor.can_paste());
     }
 }
 

@@ -1,54 +1,159 @@
 # SimpleEDA
-用qt6搭建一个简单EDA工具
 
-# 1、设置环境变量
-Qt6_DIR = D:/Qt/6.10.2/msvc2022_64
+基于 Qt 6 / C++20 的轻量级原理图编辑器原型，覆盖元器件放置与连线、几何图元绘制、网络标签、网表推导与导出、吸附网格与撤销重做，数据以 JSON v2 持久化。
 
-# 2、vcpkg设置环境变量
-VCPKG_ROOT = D:/Vcpkg/vcpkg
+> 项目定位：以「可运行、可测试、可扩展」为目标的桌面 EDA 原型，而不是完整的 PCB 设计套件。
 
-# 3、VS2022需要安装windows 10/11 SDK
-必须要装SDK，不然VCPKAG无法编译
+## 目录
 
-# 4、编译googletest
+- [功能特性](#功能特性)
+- [技术栈](#技术栈)
+- [环境要求](#环境要求)
+- [快速开始](#快速开始)
+- [测试](#测试)
+- [目录结构](#目录结构)
+- [文档索引](#文档索引)
+- [当前限制](#当前限制)
+- [许可证](#许可证)
+
+## 功能特性
+
+### 文件与编辑
+
+- 新建 / 打开 / 保存 / 另存为，JSON v2 格式，加载失败不破坏当前文档。
+- 基于 `ChangeSet` 的事务式编辑：一次用户操作对应一步撤销/重做，支持组合命令与导线端点移动命令。
+- 框选、Ctrl 加选、全选、删除、方向键平移（Shift 精调）。
+- 元器件旋转（Q / E）与镜像（H / V），支持 Ribbon 按钮与快捷键。
+- 选择筛选器：按实体类型限制可选中对象。
+
+### 绘制工具
+
+| 工具 | 说明 |
+| --- | --- |
+| Select | 选择、框选、拖动对象、拖拽导线端点 |
+| Wire | 连续布线，自动规划连接点（Junction），支持正交 / 45° 约束 |
+| NetLabel | 放置网络标签，按标签名参与网络推导 |
+| Line / Rectangle / Circle / Arc | 基础几何图元，多段式交互预览 |
+| Polyline / Spline | 折线与样条，逐点添加、右键或 Enter 完成 |
+| Point | 放置参考点 |
+
+### 元器件与电气
+
+- 元器件库 Dock：内置 R / C / U 模板，支持搜索、单击装载、拖拽到画布放置。
+- 元器件库 JSON 导入 / 导出。
+- 元器件属性编辑（位号、值、封装、制造商料号）与引脚属性编辑（电气类型、方向、可见性）。
+- 实时网表推导：网络、引脚、导线、连接点统计，标签冲突提示，单点网络提示。
+- 网表导出为 CSV。
+
+### 视图与吸附
+
+- OpenGL 画布：缩放、平移、居中。
+- 统一吸附体系 `SNAP_SETTINGS`：引脚端点 → 对象锚点 → 网格 → 自由坐标。
+- 默认网格 1.27 mm，可在 View 面板切换 0.635 / 1.27 / 2.54 / 5.08 mm。
+- 按住 `Alt` 临时自由定位；`Shift` 或 `O` 切换正交 / 45° 约束。
+- 引脚吸附高亮（橙色圆环）、状态栏坐标与 Snap 状态显示。
+- 网格显示与吸附设置持久化到配置文件，启动时恢复。
+
+## 技术栈
+
+| 类别 | 选型 |
+| --- | --- |
+| 语言标准 | C++20 |
+| UI 框架 | Qt 6（Core / Gui / Widgets / OpenGLWidgets） |
+| Ribbon 界面 | SARibbonBar（`3rdlib/` 预编译库） |
+| 数学库 | Eigen3 |
+| JSON | nlohmann_json |
+| 日志 | spdlog / fmt |
+| 测试 | GoogleTest + CTest |
+| 构建 | CMake 3.16+，Ninja 或 Visual Studio 2022 |
+| 包管理 | vcpkg（manifest 模式） |
+
+## 环境要求
+
+- Windows 10 / 11（x64）
+- Visual Studio 2022，安装「使用 C++ 的桌面开发」与 Windows 10/11 SDK
+- CMake 3.16 及以上
+- Qt 6（建议 6.10.x msvc2022_64）
+- vcpkg
+
+推荐设置以下环境变量：
+
+```powershell
+# Qt 安装目录（CMake 也可通过 CMAKE_PREFIX_PATH 指定）
+$env:Qt6_DIR = "D:/Qt/6.10.2/msvc2022_64"
+
+# vcpkg 根目录，CMakePresets.json 通过该变量定位工具链
+$env:VCPKG_ROOT = "D:/Vcpkg/vcpkg"
 ```
-# 克隆源码（找个你平时放代码的地方）
-git clone https://github.com/google/googletest.git
-cd googletest
-mkdir build && cd build
 
-# 配置并安装（Windows 建议以管理员权限运行）
-cmake .. -DCMAKE_INSTALL_PREFIX="C:/Software/googletest" # 指定安装路径
-#Release
-cmake --build . --config Release
-cmake --install . --config Release
+> 未安装 Windows SDK 时 vcpkg 无法编译依赖，请先补齐。
 
-#Debug
-cmake --build . --config Debug
-cmake --install . --config Debug
+## 快速开始
+
+在「x64 Native Tools Command Prompt for VS 2022」或已加载 VS 开发环境的 PowerShell 中执行：
+
+```powershell
+# 配置（Ninja Debug，自动启用测试）
+cmake --preset Ninja-Debug
+
+# 构建
+cmake --build --preset "Build Debug"
+
+# 运行
+.\build\Ninja-Debug\Debug\bin\SimpleEDAd.exe
 ```
 
-# 5、enable_testing() 必须放在“最顶层”
-这是一个 CMake 的硬性规定：enable_testing()（或者 include(CTest)）必须出现在**最顶层（根目录）**的 CMakeLists.txt 中。
+如需 Visual Studio 工程：
 
-# 6、Vcpkg查看包版本
-```
-全局安装
-vcpkg list eigen3
-清单模式
-vcpkg help manifest
-vcpkg format-manifest --print-json
+```powershell
+cmake --preset VS2022-Debug
+cmake --build --preset "Build Debug"
+# 产物：build/VS2022-Debug/Debug/bin/SimpleEDAd.exe
 ```
 
-## 7、c++显示异常问题
-Trae 默认可能只查找当前文件夹。如果你的变量定义在外部库（如你之前提到的 SARibbonBar）里，你需要告诉 Trae 去哪里找头文件。
+首次配置会由 vcpkg 安装 `vcpkg.json` 中的依赖（eigen3、nlohmann-json、spdlog、fmt、magic-enum、curl、gtest）。
 
-解决方法：
+## 测试
 
-按 Ctrl + Shift + P，输入 C/C++: Edit Configurations (UI) 并打开。
+```powershell
+ctest --preset "Test Debug" --output-on-failure
+```
 
-找到 包含路径 (Include path) 设置栏。
+当前共 **92 项** gtest 用例，覆盖文档模型、场景索引、命令历史、JSON v1/v2 兼容、编辑器控制器、交互工具、画布拖放、属性面板与元器件库面板。
 
-添加你的头文件路径，例如：${workspaceFolder}/3rdlib/include/**（** 表示递归搜索）。
+## 目录结构
 
-这会同步更新项目下的 .vscode/c_cpp_properties.json 文件。
+```text
+SimpleEDA/
+├─ core/            无 Qt 依赖的核心层：几何、对象模型、文档、场景索引、命令、JSON IO
+├─ common/          通用层：配置、日志、动作管理、SVG 图标等 Qt 组件
+├─ schematic/       应用层：MainWindow、ToolController、交互工具、状态栏、主入口
+├─ view/            OpenGL 画布、渲染器、网格、视图变换
+├─ dialogs/         属性面板、网表面板、元器件库面板、选择筛选器
+├─ qa/              GoogleTest 测试与测试辅助
+├─ 3rdlib/          SARibbonBar 预编译库（头文件、lib、dll）
+├─ docs/            项目文档（架构、使用、配置）
+└─ .trae/           规格（specs）与设计记录
+```
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | 分层架构、数据模型、事务语义、渲染与交互框架 |
+| [docs/user-guide.md](docs/user-guide.md) | 界面布局、工具操作、快捷键、吸附规则 |
+| [docs/configuration.md](docs/configuration.md) | 配置文件格式、网格/吸附持久化、日志与构建配置 |
+| [.trae/specs/](.trae/specs/) | 各功能增量的规格、任务与验收记录 |
+| [.trae/documents/](.trae/documents/) | 重构方案与变更摘要 |
+
+## 当前限制
+
+- 单文档编辑，无多标签页。
+- 未实现 ERC 电气规则检查、BOM 导出、Port / Bus、Text 文字实体。
+- 未实现复制/粘贴、对齐、Z-order、符号编辑器与自动布线。
+- 渲染使用 OpenGL 固定管线，尚未迁移到 Shader / VBO。
+- 场景索引在文档变更后重建，未做增量空间索引。
+
+## 许可证
+
+本项目基于 GNU General Public License v3.0 发布，详见 [LICENSE](LICENSE)。

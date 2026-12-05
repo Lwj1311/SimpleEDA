@@ -8,8 +8,8 @@
 |---|---|
 | 连续放置 | **默认开启**：左键放置成功后保持 FOLLOWING，可继续点击放置；Esc / 右键 / 切回 Select 退出 |
 | 命中优先级 | **Pin 优先于 Component**；Pin 不独立拖动，拖动 Pin 重定向为拖动其所属 Component |
-| 数据来源 | **内置示例数据**（R / C / U 三个模板），本轮不做库文件导入、不做元器件库 Dock |
-| 网格 | 1.27 mm（50 mil），吸附优先级：引脚网格 > 画布网格 > 自由坐标 |
+| 数据来源 | **内置示例数据**（R / C / U 三个模板）；库文件导入导出与元器件库 Dock 已在后续增量实现 |
+| 网格 | 默认 1.27 mm（50 mil，可在 View 面板配置），吸附优先级：引脚/对象锚点 > 画布网格 > 自由坐标 |
 | 事务 | 一次放置 = 一次 `ChangeSet` / 一次 revision / 一步撤销 |
 | 旋转方向 | `R` 顺时针 90°，循环 0/90/180/270；`M` 水平镜像与旋转正交组合 |
 
@@ -96,7 +96,7 @@ const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates();
 - 放置：`Component.position = snapped(cursor)`，`rotation = quarters * 90`，`reference = document.next_reference(prefix)`；Pin 世界坐标由模板本地偏移变换得到；调用 `editor.place_component`，成功后 `select_only(新 ID)` 并保持本工具（连续放置）。
 - 退出：因 `set_current_action` 会销毁当前 action，Esc/右键使用 `QTimer::singleShot(0, &owner, [&owner]{ owner.activate_select(); })` 延迟切换，避免自毁。
 - `preview()`：幽灵 Component + 各 Pin，描边 `0xFF2FA8A0`、线宽 0.15。
-- 吸附：对每个 Pin 计算「使该 Pin 落在网格点」的原点候选，若位移 ≤ 0.6×1.27 则采用；否则原点取整到 1.27 网格；再否则自由坐标。
+- 吸附：对每个 Pin 计算「使该 Pin 落在网格点」的原点候选，若位移 ≤ 0.6×当前网格（默认 1.27 mm）则采用；否则原点取整到当前网格；再否则自由坐标（Alt）。
 
 **`schematic/tool_manager.*`**
 
@@ -131,11 +131,13 @@ void activate_place(std::size_t index);
 
 - **AC-N1**：`R` 放置工具后连续左键两次，文档新增 6 个对象、2 个器件（位号 R1、R2），工具仍为放置态。
 - **AC-N2**：放置后 `Document::children_of(component)` 数量等于模板引脚数，且每个 Pin 的 `parent_id` 正确。
-- **AC-N3**：既有 48 个测试保持通过，新增测试全部通过（当前 74/74）。
+- **AC-N3**：既有 48 个测试保持通过，新增测试全部通过（当前 92/92）。
 
 ## 4. 明确不做
+- 符号编辑器（仍未实现）。
+- 元器件库的库版本管理与用户自定义分类（仍未实现）。
 
-- 符号编辑器、库文件（JSON/符号库）导入导出。
-- 导线绘制、网络标签编辑。
-- 元器件库的库版本管理与用户自定义分类（Dock 与拖拽放置已在第二轮增量实现：
-  `dialogs/component_library_panel.*` + Canvas 拖放 + `ToolController::place_component_at`）。
+### 后续增量（均已实现）
+- 库文件（JSON）导入导出：`schematic/component_library.cpp` + 元器件库 Dock 的导入/导出按钮。
+- 元器件库 Dock 与拖拽放置：`dialogs/component_library_panel.*` + Canvas 拖放 + `ToolController::place_component_at`。
+- 导线绘制、网络标签编辑：见 `.trae/specs/wire-drawing/` 与其后续增量。

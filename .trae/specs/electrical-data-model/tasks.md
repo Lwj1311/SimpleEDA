@@ -8,7 +8,7 @@
   - `core/object.h` 定义 8 种实体的 `Entity` variant、`PinElectricalType`/`PinOrientation` 枚举、`Object` 可比较。
   - `core/geometry.cpp` 中 `type_of`/`type_name`/`is_valid`/`bounds`/`translate`/`hit_test`/`intersects` 以 `std::visit` 覆盖全部 8 种类型。
   - TR-1.1 通过：`qa/core/object_model_test.cpp::AllEntityTypesSupportQueries` 对 8 种类型逐一验证，类型名断言正确。
-  - TR-1.2（rubric，scale 1-5）评分 4：Component 有 rotation/mirrored/footprint/manufacturer_part_number，Pin 有 electrical_type/orientation/length，Netlist 输出 label_conflicts；扣 1 分因符号库 `symbol_id` 尚未引入（spec 已说明后续增量添加）。
+  - TR-1.2（rubric，scale 1-5）评分 4：Component 有 rotation/mirrored/footprint/manufacturer_part_number，Pin 有 electrical_type/orientation/length，Netlist 输出 label_conflicts；扣 1 分因符号库 `symbol_id` 尚未引入（spec 已说明后续增量添加）。现状：`symbol_id` 与 `Component::symbol` 已由元器件库增量引入。
 - **Priority**: high
 - **Depends On**: None
 - **Description**:
@@ -47,7 +47,7 @@
   - `rule` TR-2.1: 添加 Component + 2 Pin，`remove_with_children` 后 size 减 3、revision 加 1，Pin 查询返回 nullptr。
   - `rule` TR-2.2: Component 平移 (10,20)，两个子 Pin 坐标同步更新，revision 加 1。
   - `rule` TR-2.3: 添加 parent_id 无效 / 指向非 Component 的 Pin 均抛异常且文档不变。
-- **Notes**: `editor_controller` 的 `delete_selection` 后续需改为对 Component 走级联删除（本轮数据模型先在 core 提供能力，Controller 接线可放入后续 UI 任务，不阻塞本任务验收——本任务验收以 core 测试为准）。
+- **Notes**: `editor_controller` 的 `delete_selection` 后续需改为对 Component 走级联删除（本轮数据模型先在 core 提供能力，Controller 接线可放入后续 UI 任务，不阻塞本任务验收——本任务验收以 core 测试为准）。现状：已完成，删除经 `Document::remove` 级联移除 Pin。
 
 ## Task 3: 连接推导引擎（Connectivity）
 - **Status**: `completed`
@@ -132,4 +132,4 @@
 - **Test Requirements**:
   - `rule` TR-6.1: `ctest --preset "Test Debug"` 输出 0 failed。
   - `rule` TR-6.2: `core/` 源码 grep `<Q` 无匹配；`core/CMakeLists.txt` 链接库仅 Eigen3 + nlohmann_json。
-- **Notes**: 渲染新实体（Component/Pin/Wire 等）的画布绘制不在本轮范围；renderer 对未知/新类型可安全跳过，确保不崩溃。
+- **Notes**: 渲染新实体（Component/Pin/Wire 等）的画布绘制不在本轮范围；renderer 对未知/新类型可安全跳过，确保不崩溃。现状：Component/Pin/Wire/Junction/NetLabel 均已渲染。

@@ -1,5 +1,7 @@
 # SimpleEDA 重构变更摘要
 
+> 状态：本文记录第一轮重构。后续增量（电气实体、布线、元器件放置、绘制工具、吸附体系等）已完成，功能现状见第 6、7 节及 `.trae/specs/` 各规格中的现状注记。
+
 ## 1. 重构目标
 
 原实现中 `VIEW_ITEM` 同时承担几何、样式、选择状态、Qt 属性、渲染和 Windows UUID，文档与场景所有权混杂，移动和属性修改不会同步索引，保存与撤销为空。本次重构不保留旧数据模型兼容层，重建为「纯 C++ 模型 + Qt 编辑协调层 + 只读渲染」三层结构。
@@ -15,12 +17,12 @@
 | 文件 | 职责 |
 | --- | --- |
 | `core/geometry.h/.cpp` | `Point2` / `Vector2` 基于 Eigen，世界坐标统一 double + mm；`Rect2`、`make_rect`、`bounds`、`hit_test`、`intersects`、`translated` |
-| `core/object.h` | 强类型 `ObjectId`（uint64，0 无效）；`Line` / `Rectangle` / `Point` 值对象；`Shape = std::variant<...>`；通用 `Style`（线条色、填充色、线宽）；`visible` / `locked`；`type_of` / `type_name` |
+| `core/object.h` | 强类型 `ObjectId`（uint64，0 无效）；`Line` / `Rectangle` / `Point` 值对象；`Shape = std::variant<...>`；通用 `Style`（线条色、填充色、线宽）；`visible` / `locked`；`type_of` / `type_name`（现状：已扩展为含 Component/Pin/Wire/Junction/NetLabel 等 12 种实体的 `Entity`） |
 | `core/document.h/.cpp` | `std::map<ObjectId, Object>` 唯一拥有对象；持久化 `next_id`；`add` / `restore` / `remove` / `update` / `move` 均返回 `ChangeSet{revision, added, removed, updated}`；批量操作只产生一次 revision；不暴露可变指针；非有限数值与非法操作抛异常且不产生部分修改 |
 | `core/scene.h/.cpp` | 仅索引 `ObjectId` 与包围盒，不拥有对象；`rebuild` 整树重建，`apply_change` 同步；四叉树带最大深度与最小节点尺寸，支持跨节点/根外对象与查询排序去重 |
 | `core/selection.h/.cpp` | 只保存有序 `ObjectId`；`add` / `remove` / `contains` / `clear` / `prune` |
 | `core/commands.h/.cpp` | `CommandHistory` 执行/撤销双栈；Add / Delete / Move / Update 保存前后快照；批量操作合并为一条历史；执行新命令清空 redo |
-| `core/io/schematic_json.h/.cpp` | JSON v1 读写：`format`、`format_version`、`next_id`、`objects`；严格校验类型、必填字段、有限数值、重复 ID、未知版本；先加载到临时 `Document`，成功后才替换当前文档 |
+| `core/io/schematic_json.h/.cpp` | JSON 读写：`format`、`format_version`、`next_id`、`objects`；严格校验类型、必填字段、有限数值、重复 ID、未知版本；先加载到临时 `Document`，成功后才替换当前文档（第一轮为 v1，现为 v2） |
 
 ### 2.2 应用层
 
@@ -39,7 +41,7 @@ MainWindow / ToolController / 属性面板
 
 ### 2.3 交互层
 
-- `TOOL_MANAGER` 单例改为由 MainWindow 持有的 `ToolController`，用 `QActionGroup` 互斥管理 Select / Line / Rectangle / Point。
+- `TOOL_MANAGER` 单例改为由 MainWindow 持有的 `ToolController`，用 `QActionGroup` 互斥管理 Select、Wire、NetLabel、7 种绘制工具与元器件放置（后续增量）。
 - 绘制与拖动预览只存在于 Tool 内部（`PREVIEW_PRIMITIVE`），第二次点击或松开鼠标才提交命令；Esc 取消不修改文档、不产生历史。
 - 选择工具支持单选、Ctrl 加选、框选、Ctrl+A、Delete，以及多选整体拖动。
 
@@ -49,9 +51,11 @@ MainWindow / ToolController / 属性面板
 - `RENDERER` 根据 Scene 查询 ID，再从只读 Document 取对象并用 `std::visit` 绘制，选择高亮由 Selection 判断，不写回对象。
 - 移除逐帧、逐图元的 Info 日志。
 - `VIEW_MANAGER` 改用 Eigen 视图矩阵，世界坐标统一毫米，删除旧的 internal/mm 双向换算。
-- `SCHEMATIC_GRID` 改为按缩放自适应点阵网格。
+- `SCHEMATIC_GRID` 改为与吸附网格对齐的点阵（后续增量：间距取配置网格的整数倍）。
 
-## 3. 数据格式（JSON v1）
+## 3. 数据格式（第一轮 JSON v1；当前为 v2）
+
+> 现状：JSON 已升级为 v2，覆盖 Component/Pin/Wire/Junction/NetLabel 等全部实体，见 `.trae/specs/electrical-data-model/spec.md`。
 
 ```json
 {
@@ -97,7 +101,7 @@ MainWindow / ToolController / 属性面板
 
 ### 规模
 
-已跟踪文件差异约 **+1357 / −7612** 行；`core/`、`editor_controller` 等新文件尚未纳入版本库，实际新增更多。
+已跟踪文件差异约 **+1357 / −7612** 行；`core/`、`editor_controller` 等新文件尚未纳入版本库，实际新增更多（现状：均已纳入版本库）。
 
 ## 5. 构建与依赖变更
 
@@ -113,17 +117,19 @@ MainWindow / ToolController / 属性面板
 
 已完成：
 
-- Ninja Debug 全量构建 `SimpleEDA` 通过（含 `eda_core`）。
-- 程序启动并正常退出的冒烟检查通过。
+- Ninja Debug 全量构建通过（含 `eda_core`）。
+- vcpkg `gtest` 已安装，测试目标已配置并通过 `ctest --preset "Test Debug"` 运行：当前 **92/92 通过**。
+- 核心与 UI 测试已覆盖 Document、Scene、CommandHistory、JSON v1/v2、EditorController、选择工具、绘制工具、画布拖放、属性面板与元器件库面板。
+- 程序启动冒烟检查通过。
 
 未完成：
 
-- 本机 vcpkg 尚未安装 `gtest`（`D:\Vcpkg\vcpkg\installed` 无 gtest），因此 qa 测试目标尚未配置与运行。
-- 核心自动化测试目前仅落地 `document_test.cpp`；Scene 四叉树、CommandHistory、JSON 严格校验、EditorController 的其余用例待补齐。
-- 计划中的端到端人工路径（新建 → 绘制 → 选择/移动 → 属性修改 → Ctrl+A → 删除 → 连续撤销/重做 → 另存 → 重新打开 → 再次移动与保存）尚未执行。
+- 计划中的端到端人工验收路径（新建 → 绘制 → 选择/移动 → 属性修改 → Ctrl+A → 删除 → 连续撤销/重做 → 另存 → 重新打开 → 再次移动与保存）尚未留下执行记录。
+- 后续功能仍未实现：ERC/BOM、Text/Port/Bus、复制粘贴、对齐、多文档、Z-order、现代 OpenGL、增量空间索引、符号编辑器。
 
 ## 7. 后续建议
 
-1. 安装 vcpkg `gtest` 后配置 `BUILD_TESTING=ON`，补齐并运行 Scene、Commands、JSON、EditorController 测试。
-2. 按端到端路径做一次人工验收，重点核对 ID 稳定性、索引同步与选择裁剪。
-3. 电气图元（Wire / Pin / Symbol / Text / Arc）、网表、复制粘贴、旋转缩放、增量空间索引等按计划后置，不再以空实现占位。
+1. 按端到端路径做一次人工验收，重点核对 ID 稳定性、索引同步、选择裁剪与 JSON v2 往返。
+2. 补齐编辑效率类功能：复制粘贴、对齐、Z-order、多文档。
+3. 电气能力增量：ERC 规则检查、BOM 导出、Port/Bus 与 Text 实体。
+4. 架构优化：现代 OpenGL 渲染管线、增量空间索引。

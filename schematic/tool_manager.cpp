@@ -163,6 +163,24 @@ bool ToolController::orthogonal_mode() const
     return m_orthogonal != nullptr && m_orthogonal->isChecked();
 }
 
+void ToolController::set_snap_settings(const SNAP_SETTINGS& settings)
+{
+    if (settings.grid_size_mm <= 0.0) {
+        m_snap_settings = settings;
+        m_snap_settings.grid_size_mm = 1.27;
+    } else {
+        m_snap_settings = settings;
+    }
+    refresh();
+}
+
+void ToolController::set_grid_size(double grid_size_mm)
+{
+    SNAP_SETTINGS settings = m_snap_settings;
+    settings.grid_size_mm = grid_size_mm;
+    set_snap_settings(settings);
+}
+
 void ToolController::notify_status(const QString& message)
 {
     emit status_message(message);

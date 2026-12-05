@@ -1,6 +1,7 @@
 #include "rect_draw_action.h"
 
 #include "editor_controller.h"
+#include "snap.h"
 #include "tool_manager.h"
 #include <QGuiApplication>
 #include <QCursor>
@@ -18,7 +19,7 @@ void RECT_DRAW_ACTION::on_deactivate()
 }
 
 void RECT_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& point,
-                                      Qt::MouseButton button, Qt::KeyboardModifiers)
+                                      Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button == Qt::RightButton) {
         m_first.reset();
@@ -28,12 +29,15 @@ void RECT_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& po
     if (button != Qt::LeftButton) {
         return;
     }
+    const eda::core::Point2 target = wire_snap::resolve_cursor(
+        m_owner.editor().document(), point, m_owner.snap_settings(),
+        modifiers.testFlag(Qt::AltModifier));
     if (!m_first) {
-        m_first = point;
-        m_current = point;
+        m_first = target;
+        m_current = target;
     } else {
-        if (!m_first->isApprox(point, 1e-9)) {
-            m_owner.editor().add_rectangle(*m_first, point);
+        if (!m_first->isApprox(target, 1e-9)) {
+            m_owner.editor().add_rectangle(*m_first, target);
         }
         m_first.reset();
     }
@@ -41,10 +45,12 @@ void RECT_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& po
 }
 
 void RECT_DRAW_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& point,
-                                     Qt::KeyboardModifiers)
+                                     Qt::KeyboardModifiers modifiers)
 {
     if (m_first) {
-        m_current = point;
+        m_current = wire_snap::resolve_cursor(m_owner.editor().document(), point,
+                                              m_owner.snap_settings(),
+                                              modifiers.testFlag(Qt::AltModifier));
         m_owner.refresh();
     }
 }

@@ -25,8 +25,6 @@ public:
     void place_at(const eda::core::Point2& world);
 
 private:
-    static constexpr double kGridSize = 1.27;
-
     [[nodiscard]] double rotation_degrees() const { return m_rotation_quarters * 90.0; }
     [[nodiscard]] eda::core::Point2 snapped(const eda::core::Point2& cursor) const;
     [[nodiscard]] eda::core::Component ghost() const;
@@ -40,6 +38,7 @@ private:
     int m_rotation_quarters = 0;
     bool m_mirrored = false;
     bool m_following = false;
+    bool m_free = false;
 };
 
 #endif // PLACE_COMPONENT_ACTION_H

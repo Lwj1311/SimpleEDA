@@ -47,7 +47,7 @@ void PLACE_COMPONENT_ACTION::on_deactivate()
 }
 
 void PLACE_COMPONENT_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& point,
-                                            Qt::MouseButton button, Qt::KeyboardModifiers)
+                                            Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button == Qt::RightButton) {
         exit_placement();
@@ -57,14 +57,16 @@ void PLACE_COMPONENT_ACTION::on_mouse_press(const QPoint&, const eda::core::Poin
         return;
     }
     m_cursor = point;
+    m_free = modifiers.testFlag(Qt::AltModifier);
     m_following = true;
     place();
 }
 
 void PLACE_COMPONENT_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& point,
-                                           Qt::KeyboardModifiers)
+                                           Qt::KeyboardModifiers modifiers)
 {
     m_cursor = point;
+    m_free = modifiers.testFlag(Qt::AltModifier);
     m_following = true;
     m_owner.refresh();
 }
@@ -100,6 +102,7 @@ void PLACE_COMPONENT_ACTION::on_key_press(QKeyEvent& event)
 void PLACE_COMPONENT_ACTION::place_at(const eda::core::Point2& world)
 {
     m_cursor = world;
+    m_free = false;
     m_following = true;
     place();
 }
@@ -121,10 +124,15 @@ std::vector<PREVIEW_PRIMITIVE> PLACE_COMPONENT_ACTION::preview() const
 
 eda::core::Point2 PLACE_COMPONENT_ACTION::snapped(const eda::core::Point2& cursor) const
 {
-    const auto snap_value = [](double value) { return std::round(value / kGridSize) * kGridSize; };
+    const SNAP_SETTINGS& settings = m_owner.snap_settings();
+    if (!settings.snap_enabled || m_free || settings.grid_size_mm <= 0.0) {
+        return cursor;
+    }
+    const double grid = settings.grid_size_mm;
+    const auto snap_value = [grid](double value) { return std::round(value / grid) * grid; };
 
-    // 吸附优先级 1：让某个引脚正好落在网格点上（位移不超过 0.6 个网格）。
-    double best_distance = 0.6 * kGridSize;
+    // 吸附优先级 1：让某个引脚正好落在网格点上（位移不超过吸附半径）。
+    double best_distance = settings.pin_radius_ratio * grid;
     eda::core::Point2 best_origin = cursor;
     bool pin_snapped = false;
     for (const eda::core::Pin& local : m_template.pins) {

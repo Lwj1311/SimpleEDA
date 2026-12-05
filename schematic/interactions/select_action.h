@@ -23,6 +23,9 @@ private:
 
     // 拖动移动实际生效的对象 ID（Pin 重定向到父器件并包含其子对象）。
     [[nodiscard]] std::vector<eda::core::ObjectId> move_target_ids() const;
+    // 按网格吸附拖动坐标（位移取整到网格的整数倍）；free 对应按住 Alt 的自由移动。
+    [[nodiscard]] eda::core::Point2 snapped_move_point(const eda::core::Point2& point,
+                                                      bool free) const;
 
     struct WireEndpointHit {
         eda::core::ObjectId id;

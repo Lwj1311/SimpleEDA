@@ -139,8 +139,8 @@ TEST(SelectActionTest, DragMovesComponentAndPinsTogether)
     ASSERT_TRUE(component);
     const std::uint64_t revision = fixture.editor.document().revision();
 
-    // 从器件本体拖动 (10, 5)：器件与其引脚同步位移，一次事务。
-    fixture.drag(Point2(0.0, 0.0), Point2(10.0, 5.0));
+    // 从器件本体拖动 (10, 5)：按住 Alt 自由拖动，器件与其引脚同步位移，一次事务。
+    fixture.drag(Point2(0.0, 0.0), Point2(10.0, 5.0), Qt::AltModifier);
 
     const auto* moved = fixture.component(component);
     ASSERT_NE(moved, nullptr);
@@ -168,8 +168,8 @@ TEST(SelectActionTest, DragPinRedirectsMoveToParentComponent)
     const ObjectId component = fixture.place_resistor(Point2(0.0, 0.0));
     ASSERT_TRUE(component);
 
-    // 引脚位于 (5.08, 0)；按住它拖动应移动其所属器件，而不是游离引脚。
-    fixture.drag(Point2(5.08, 0.0), Point2(5.08, 8.0));
+    // 引脚位于 (5.08, 0)；按住它自由拖动应移动其所属器件，而不是游离引脚。
+    fixture.drag(Point2(5.08, 0.0), Point2(5.08, 8.0), Qt::AltModifier);
 
     const auto* moved = fixture.component(component);
     ASSERT_NE(moved, nullptr);

@@ -1,6 +1,7 @@
 #include "arc_draw_action.h"
 
 #include "editor_controller.h"
+#include "snap.h"
 #include "tool_manager.h"
 #include <QCursor>
 #include <QGuiApplication>
@@ -40,7 +41,7 @@ void ARC_DRAW_ACTION::on_deactivate()
 }
 
 void ARC_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& point,
-                                     Qt::MouseButton button, Qt::KeyboardModifiers)
+                                     Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button == Qt::RightButton) {
         reset_state();
@@ -51,22 +52,26 @@ void ARC_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& poi
         return;
     }
 
+    const eda::core::Point2 target = wire_snap::resolve_cursor(
+        m_owner.editor().document(), point, m_owner.snap_settings(),
+        modifiers.testFlag(Qt::AltModifier));
+
     if (!m_center) {
-        m_center = point;
-        m_current = point;
+        m_center = target;
+        m_current = target;
     } else if (!m_start_angle) {
-        const double radius = (point - *m_center).norm();
+        const double radius = (target - *m_center).norm();
         if (radius <= 1e-6) {
             reset_state();
             m_owner.refresh();
             return;
         }
         m_radius = radius;
-        m_start_angle = angle_degrees(*m_center, point);
-        m_current = point;
+        m_start_angle = angle_degrees(*m_center, target);
+        m_current = target;
     } else {
         const double start = *m_start_angle;
-        const double end = start + ccw_sweep(start, angle_degrees(*m_center, point));
+        const double end = start + ccw_sweep(start, angle_degrees(*m_center, target));
         if (m_radius > 1e-6) {
             m_owner.editor().add_arc(*m_center, m_radius, start, end);
         }
@@ -76,10 +81,12 @@ void ARC_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& poi
 }
 
 void ARC_DRAW_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& point,
-                                    Qt::KeyboardModifiers)
+                                    Qt::KeyboardModifiers modifiers)
 {
     if (m_center) {
-        m_current = point;
+        m_current = wire_snap::resolve_cursor(m_owner.editor().document(), point,
+                                              m_owner.snap_settings(),
+                                              modifiers.testFlag(Qt::AltModifier));
         m_owner.refresh();
     }
 }

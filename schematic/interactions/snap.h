@@ -2,21 +2,21 @@
 #define WIRE_SNAP_H
 
 #include "core/document.h"
+#include "snap_settings.h"
 #include <cmath>
 #include <optional>
 #include <variant>
 
 namespace wire_snap {
 
-inline constexpr double kGridSize = 1.27;
-inline constexpr double kPinSnapRadius = 0.6 * kGridSize;
 inline constexpr double kPi = 3.14159265358979323846;
 
-// 最近的引脚端点（距离不超过 0.6 个网格）。
+// 最近的引脚端点（距离不超过给定半径）。
 inline std::optional<eda::core::Point2> pin_point(const eda::core::Document& document,
-                                                  const eda::core::Point2& cursor)
+                                                  const eda::core::Point2& cursor,
+                                                  double radius)
 {
-    double best_distance = kPinSnapRadius;
+    double best_distance = radius;
     std::optional<eda::core::Point2> best;
     for (const auto& [id, object] : document.objects()) {
         (void)id;
@@ -33,25 +33,34 @@ inline std::optional<eda::core::Point2> pin_point(const eda::core::Document& doc
     return best;
 }
 
-inline eda::core::Point2 grid_point(const eda::core::Point2& cursor)
+inline eda::core::Point2 grid_point(const eda::core::Point2& cursor, double grid_size)
 {
-    const auto snap_value = [](double value) { return std::round(value / kGridSize) * kGridSize; };
+    if (grid_size <= 0.0) {
+        return cursor;
+    }
+    const auto snap_value = [grid_size](double value) {
+        return std::round(value / grid_size) * grid_size;
+    };
     return eda::core::Point2(snap_value(cursor.x()), snap_value(cursor.y()));
 }
 
 // 将光标约束到相对 anchor 的 8 个方向（水平、垂直、45°）之一。
-// snap_to_grid 为真时按 1.27mm 步进，保证端点仍落在网格上。
+// snap_to_grid 为真时按 grid_size 步进，保证端点仍落在网格上。
 inline eda::core::Point2 constrain(const eda::core::Point2& anchor,
                                    const eda::core::Point2& cursor,
-                                   bool snap_to_grid)
+                                   bool snap_to_grid,
+                                   double grid_size)
 {
     const double dx = cursor.x() - anchor.x();
     const double dy = cursor.y() - anchor.y();
     int octant = static_cast<int>(std::llround(std::atan2(dy, dx) / (kPi / 4.0)));
     octant = (octant % 8 + 8) % 8;
 
-    const auto snap_length = [snap_to_grid](double value) {
-        return snap_to_grid ? std::round(value / kGridSize) * kGridSize : value;
+    const auto snap_length = [snap_to_grid, grid_size](double value) {
+        if (!snap_to_grid || grid_size <= 0.0) {
+            return value;
+        }
+        return std::round(value / grid_size) * grid_size;
     };
 
     if (octant % 2 == 0) {
@@ -70,24 +79,39 @@ inline eda::core::Point2 constrain(const eda::core::Point2& anchor,
                              anchor.y() + sign_y * magnitude);
 }
 
-// 统一吸附：引脚端点 > 方向约束（Shift）> 1.27mm 网格 > 自由坐标（Alt）。
+// 统一吸附：引脚端点 > 方向约束 > 网格 > 自由坐标。
+// free_coordinate 对应按住 Alt；吸附关闭时直接使用自由坐标（约束仍可生效）。
 inline eda::core::Point2 resolve(const eda::core::Document& document,
                                  const eda::core::Point2& cursor,
                                  const eda::core::Point2& anchor,
-                                 bool free_coordinate,
-                                 bool constrain_direction)
+                                 const SNAP_SETTINGS& settings, bool free_coordinate,
+                                 bool constrain_direction, bool allow_pin = true)
 {
-    if (!free_coordinate) {
-        if (const auto pin = pin_point(document, cursor)) {
+    if (!free_coordinate && settings.snap_enabled && settings.snap_to_pins && allow_pin) {
+        const double radius = settings.pin_radius_ratio * settings.grid_size_mm;
+        if (const auto pin = pin_point(document, cursor, radius)) {
             return *pin;
         }
     }
     if (constrain_direction) {
-        return constrain(anchor, cursor, !free_coordinate);
+        return constrain(anchor, cursor, !free_coordinate && settings.snap_enabled,
+                         settings.grid_size_mm);
     }
-    return free_coordinate ? cursor : grid_point(cursor);
+    if (free_coordinate || !settings.snap_enabled) {
+        return cursor;
+    }
+    return grid_point(cursor, settings.grid_size_mm);
+}
+
+// 绘制类工具的常用入口：以光标自身为锚点，不做方向约束。
+inline eda::core::Point2 resolve_cursor(const eda::core::Document& document,
+                                        const eda::core::Point2& cursor,
+                                        const SNAP_SETTINGS& settings, bool free_coordinate,
+                                        bool allow_pin = true)
+{
+    return resolve(document, cursor, cursor, settings, free_coordinate, false, allow_pin);
 }
 
 } // namespace wire_snap
 
-#endif // WIRE_SNAP_H
+#endif

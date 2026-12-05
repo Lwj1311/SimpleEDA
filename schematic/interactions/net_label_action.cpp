@@ -12,9 +12,10 @@
 namespace {
 
 eda::core::Point2 snapped_position(const eda::core::Document& document,
-                                   const eda::core::Point2& cursor, bool free_coordinate)
+                                   const eda::core::Point2& cursor, bool free_coordinate,
+                                   const SNAP_SETTINGS& settings)
 {
-    return wire_snap::resolve(document, cursor, cursor, free_coordinate, false);
+    return wire_snap::resolve_cursor(document, cursor, settings, free_coordinate);
 }
 
 eda::core::Style preview_style()
@@ -46,7 +47,8 @@ void NET_LABEL_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& po
         return;
     }
     const eda::core::Point2 target = snapped_position(
-        m_owner.editor().document(), point, modifiers.testFlag(Qt::AltModifier));
+        m_owner.editor().document(), point, modifiers.testFlag(Qt::AltModifier),
+        m_owner.snap_settings());
     const QString text = next_text();
     const eda::core::ObjectId id =
         m_owner.editor().add_net_label(text.toStdString(), target);
@@ -63,7 +65,7 @@ void NET_LABEL_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& poi
                                      Qt::KeyboardModifiers modifiers)
 {
     m_cursor = snapped_position(m_owner.editor().document(), point,
-                                modifiers.testFlag(Qt::AltModifier));
+                                modifiers.testFlag(Qt::AltModifier), m_owner.snap_settings());
     m_has_cursor = true;
     m_owner.refresh();
 }

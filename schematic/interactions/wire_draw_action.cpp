@@ -105,7 +105,8 @@ eda::core::Point2 WIRE_DRAW_ACTION::snapped(const eda::core::Point2& cursor,
                                             bool constrain_direction) const
 {
     const eda::core::Point2 anchor = m_start.value_or(cursor);
-    return wire_snap::resolve(m_owner.editor().document(), cursor, anchor, free_coordinate,
+    return wire_snap::resolve(m_owner.editor().document(), cursor, anchor,
+                              m_owner.snap_settings(), free_coordinate,
                               constrain_direction && m_start.has_value());
 }
 

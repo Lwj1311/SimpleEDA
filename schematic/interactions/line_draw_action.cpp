@@ -1,6 +1,7 @@
 #include "line_draw_action.h"
 
 #include "editor_controller.h"
+#include "snap.h"
 #include "tool_manager.h"
 #include <QGuiApplication>
 #include <QCursor>
@@ -18,17 +19,20 @@ void LINE_DRAW_ACTION::on_deactivate()
 }
 
 void LINE_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& point,
-                                      Qt::MouseButton button, Qt::KeyboardModifiers)
+                                      Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button != Qt::LeftButton) {
         return;
     }
+    const eda::core::Point2 target = wire_snap::resolve_cursor(
+        m_owner.editor().document(), point, m_owner.snap_settings(),
+        modifiers.testFlag(Qt::AltModifier));
     if (!m_start) {
-        m_start = point;
-        m_current = point;
+        m_start = target;
+        m_current = target;
     } else {
-        if (!m_start->isApprox(point, 1e-9)) {
-            m_owner.editor().add_line(*m_start, point);
+        if (!m_start->isApprox(target, 1e-9)) {
+            m_owner.editor().add_line(*m_start, target);
         }
         m_start.reset();
     }
@@ -36,10 +40,12 @@ void LINE_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& po
 }
 
 void LINE_DRAW_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& point,
-                                     Qt::KeyboardModifiers)
+                                     Qt::KeyboardModifiers modifiers)
 {
     if (m_start) {
-        m_current = point;
+        m_current = wire_snap::resolve_cursor(m_owner.editor().document(), point,
+                                              m_owner.snap_settings(),
+                                              modifiers.testFlag(Qt::AltModifier));
         m_owner.refresh();
     }
 }

@@ -2,6 +2,7 @@
 #define TOOL_MANAGER_H
 
 #include "core/geometry.h"
+#include "snap_settings.h"
 
 #include <QList>
 #include <QObject>
@@ -33,6 +34,9 @@ public:
     QAction* orthogonal_action() const { return m_orthogonal; }
     // 正交走线模式：开启后布线/端点拖拽约束到水平、垂直或 45°。
     bool orthogonal_mode() const;
+    const SNAP_SETTINGS& snap_settings() const { return m_snap_settings; }
+    void set_snap_settings(const SNAP_SETTINGS& settings);
+    void set_grid_size(double grid_size_mm);
     const QList<QAction*>& place_actions() const { return m_place_actions; }
 
     void activate_select();
@@ -66,6 +70,7 @@ private:
     QAction* m_draw_rectangle = nullptr;
     QAction* m_draw_point = nullptr;
     QList<QAction*> m_place_actions;
+    SNAP_SETTINGS m_snap_settings;
 };
 
 #endif

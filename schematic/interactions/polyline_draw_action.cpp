@@ -1,6 +1,7 @@
 #include "polyline_draw_action.h"
 
 #include "editor_controller.h"
+#include "snap.h"
 #include "tool_manager.h"
 #include <QCursor>
 #include <QGuiApplication>
@@ -19,7 +20,7 @@ void POLYLINE_DRAW_ACTION::on_deactivate()
 }
 
 void POLYLINE_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& point,
-                                          Qt::MouseButton button, Qt::KeyboardModifiers)
+                                          Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button == Qt::RightButton) {
         finish();
@@ -28,20 +29,25 @@ void POLYLINE_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2
     if (button != Qt::LeftButton) {
         return;
     }
-    if (m_points.empty() || !point.isApprox(m_points.back(), 1e-9)) {
-        m_points.push_back(point);
+    const eda::core::Point2 target = wire_snap::resolve_cursor(
+        m_owner.editor().document(), point, m_owner.snap_settings(),
+        modifiers.testFlag(Qt::AltModifier));
+    if (m_points.empty() || !target.isApprox(m_points.back(), 1e-9)) {
+        m_points.push_back(target);
     }
-    m_current = point;
+    m_current = target;
     m_owner.refresh();
 }
 
 void POLYLINE_DRAW_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& point,
-                                         Qt::KeyboardModifiers)
+                                         Qt::KeyboardModifiers modifiers)
 {
     if (m_points.empty()) {
         return;
     }
-    m_current = point;
+    m_current = wire_snap::resolve_cursor(m_owner.editor().document(), point,
+                                          m_owner.snap_settings(),
+                                          modifiers.testFlag(Qt::AltModifier));
     m_owner.refresh();
 }
 

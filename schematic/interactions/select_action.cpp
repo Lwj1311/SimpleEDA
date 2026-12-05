@@ -48,6 +48,7 @@ void SELECT_ACTION::on_mouse_move(const QPoint& screen, const eda::core::Point2&
         }
         if (m_wire_drag_active) {
             m_current = wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
+                                           m_owner.snap_settings(),
                                            modifiers.testFlag(Qt::AltModifier),
                                            m_owner.orthogonal_mode() ||
                                                modifiers.testFlag(Qt::ShiftModifier));
@@ -63,7 +64,11 @@ void SELECT_ACTION::on_mouse_move(const QPoint& screen, const eda::core::Point2&
                 editor.select_only(m_hit);
             }
         }
+        // 拖动位移取整到网格整数倍，拖动开始时不会产生跳变。
         m_mode = Mode::Dragging;
+    }
+    if (m_mode == Mode::Dragging) {
+        m_current = snapped_move_point(point, modifiers.testFlag(Qt::AltModifier));
     }
     if (m_mode == Mode::Dragging || m_mode == Mode::BoxSelecting) {
         m_owner.refresh();
@@ -76,7 +81,6 @@ void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Poin
     if (button != Qt::LeftButton) {
         return;
     }
-    m_current = point;
     auto& editor = m_owner.editor();
     const bool additive = modifiers.testFlag(Qt::ControlModifier);
     switch (m_mode) {
@@ -88,12 +92,15 @@ void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Poin
         }
         break;
     case Mode::Dragging:
+        // 与拖动预览保持一致：使用吸附后的坐标作为最终位移。
+        m_current = snapped_move_point(point, modifiers.testFlag(Qt::AltModifier));
         editor.move_selected(m_current - m_start);
         break;
     case Mode::DraggingWireEndpoint:
         if (m_wire_drag_active) {
             const eda::core::Point2 target =
                 wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
+                                   m_owner.snap_settings(),
                                    modifiers.testFlag(Qt::AltModifier),
                                    m_owner.orthogonal_mode() ||
                                        modifiers.testFlag(Qt::ShiftModifier));
@@ -106,7 +113,7 @@ void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Poin
         break;
     case Mode::BoxSelecting:
         if (dragged_far_enough(screen)) {
-            editor.select_rectangle(m_start, m_current, additive);
+            editor.select_rectangle(m_start, point, additive);
         } else if (!additive) {
             editor.clear_selection();
         }
@@ -138,7 +145,8 @@ void SELECT_ACTION::on_key_press(QKeyEvent& event)
     } else if (event.key() == Qt::Key_Left || event.key() == Qt::Key_Right ||
                event.key() == Qt::Key_Up || event.key() == Qt::Key_Down) {
         // 方向键平移选中对象：默认 1 个网格，按住 Shift 精调到 0.1 个网格。
-        const double step = event.modifiers().testFlag(Qt::ShiftModifier) ? 0.127 : 1.27;
+        const double grid = m_owner.snap_settings().grid_size_mm;
+        const double step = event.modifiers().testFlag(Qt::ShiftModifier) ? grid / 10.0 : grid;
         eda::core::Vector2 delta = eda::core::Vector2::Zero();
         switch (event.key()) {
         case Qt::Key_Left:
@@ -185,6 +193,18 @@ std::vector<eda::core::ObjectId> SELECT_ACTION::move_target_ids() const
         }
     }
     return result;
+}
+
+eda::core::Point2 SELECT_ACTION::snapped_move_point(const eda::core::Point2& point,
+                                                    bool free) const
+{
+    const SNAP_SETTINGS& settings = m_owner.snap_settings();
+    if (free || !settings.snap_enabled || settings.grid_size_mm <= 0.0) {
+        return point;
+    }
+    // 只对位移取整：保持对象间相对位置，且不与光标产生初始偏移。
+    const eda::core::Point2 delta = wire_snap::grid_point(point - m_start, settings.grid_size_mm);
+    return m_start + delta;
 }
 
 std::vector<PREVIEW_PRIMITIVE> SELECT_ACTION::preview() const

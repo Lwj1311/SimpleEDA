@@ -15,7 +15,8 @@ public:
 
     void render_scene(const eda::core::Document& document, const eda::core::Scene& scene,
                       const eda::core::Selection& selection,
-                      const eda::core::Rect2& viewport);
+                      const eda::core::Rect2& viewport,
+                      const std::vector<eda::core::ObjectId>& hidden = {});
     void draw_shape(const eda::core::Entity& entity, const eda::core::Style& style,
                     bool selected = false);
 

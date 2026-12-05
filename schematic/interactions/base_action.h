@@ -28,6 +28,8 @@ public:
                                   Qt::KeyboardModifiers) = 0;
     virtual void on_key_press(QKeyEvent&) {}
     virtual std::vector<PREVIEW_PRIMITIVE> preview() const { return {}; }
+    // 预览替代原对象期间需要隐藏的 ID（如拖动中的选中对象），避免重影。
+    virtual std::vector<eda::core::ObjectId> hidden_ids() const { return {}; }
 
 protected:
     ToolController& m_owner;

@@ -161,6 +161,32 @@ void SELECT_ACTION::on_key_press(QKeyEvent& event)
     }
 }
 
+std::vector<eda::core::ObjectId> SELECT_ACTION::move_target_ids() const
+{
+    std::vector<eda::core::ObjectId> ids;
+    const auto& editor = m_owner.editor();
+    for (const auto id : editor.selected_ids()) {
+        const auto* object = editor.document().find(id);
+        if (!object || object->locked) {
+            continue;
+        }
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            ids.push_back(pin->parent_id);
+        } else {
+            ids.push_back(id);
+        }
+    }
+
+    std::vector<eda::core::ObjectId> result;
+    for (const auto id : editor.document().expand_with_children(ids)) {
+        const auto* object = editor.document().find(id);
+        if (object && !object->locked) {
+            result.push_back(id);
+        }
+    }
+    return result;
+}
+
 std::vector<PREVIEW_PRIMITIVE> SELECT_ACTION::preview() const
 {
     eda::core::Style style;
@@ -183,27 +209,24 @@ std::vector<PREVIEW_PRIMITIVE> SELECT_ACTION::preview() const
     std::vector<PREVIEW_PRIMITIVE> result;
     const auto delta = m_current - m_start;
     const auto& editor = m_owner.editor();
-
-    // Pin 的拖动重定向为拖动父器件，预览需与移动结果保持一致。
-    std::vector<eda::core::ObjectId> ids;
-    for (const auto id : editor.selected_ids()) {
+    for (const auto id : move_target_ids()) {
         const auto* object = editor.document().find(id);
-        if (!object || object->locked) {
-            continue;
-        }
-        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
-            ids.push_back(pin->parent_id);
-        } else {
-            ids.push_back(id);
-        }
-    }
-    for (const auto id : editor.document().expand_with_children(ids)) {
-        const auto* object = editor.document().find(id);
-        if (object && !object->locked) {
+        if (object) {
             result.push_back({eda::core::translated(object->entity, delta), object->style});
         }
     }
     return result;
+}
+
+std::vector<eda::core::ObjectId> SELECT_ACTION::hidden_ids() const
+{
+    if (m_mode == Mode::Dragging) {
+        return move_target_ids();
+    }
+    if (m_mode == Mode::DraggingWireEndpoint && m_wire_drag_active && m_wire_id) {
+        return {m_wire_id};
+    }
+    return {};
 }
 
 std::optional<SELECT_ACTION::WireEndpointHit> SELECT_ACTION::find_wire_endpoint(

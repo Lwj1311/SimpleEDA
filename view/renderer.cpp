@@ -60,12 +60,17 @@ void RENDERER::end_frame()
 
 void RENDERER::render_scene(const eda::core::Document& document, const eda::core::Scene& scene,
                             const eda::core::Selection& selection,
-                            const eda::core::Rect2& viewport)
+                            const eda::core::Rect2& viewport,
+                            const std::vector<eda::core::ObjectId>& hidden)
 {
     if (!m_initialized) {
         return;
     }
     for (const auto id : scene.query(viewport)) {
+        if (!hidden.empty() &&
+            std::find(hidden.begin(), hidden.end(), id) != hidden.end()) {
+            continue;
+        }
         const auto* object = document.find(id);
         if (object && object->visible) {
             draw_shape(object->entity, object->style, selection.contains(id));

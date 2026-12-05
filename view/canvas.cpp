@@ -40,9 +40,12 @@ void CANVAS_SHOW::paintGL()
     const auto matrix = m_view.view_matrix();
     m_renderer.begin_frame(matrix);
     m_grid.draw(viewport_rect(), m_view.scale());
+    BASE_ACTION* action = m_tools.current_action();
+    const std::vector<eda::core::ObjectId> hidden =
+        action ? action->hidden_ids() : std::vector<eda::core::ObjectId>{};
     m_renderer.render_scene(m_editor.document(), m_editor.scene(), m_editor.selection(),
-                            viewport_rect());
-    if (auto* action = m_tools.current_action()) {
+                            viewport_rect(), hidden);
+    if (action) {
         for (const auto& preview : action->preview()) {
             m_renderer.draw_shape(preview.data, preview.style);
         }

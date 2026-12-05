@@ -16,9 +16,13 @@ public:
                           Qt::MouseButton button, Qt::KeyboardModifiers modifiers) override;
     void on_key_press(QKeyEvent& event) override;
     std::vector<PREVIEW_PRIMITIVE> preview() const override;
+    std::vector<eda::core::ObjectId> hidden_ids() const override;
 
 private:
     enum class Mode { Idle, Pressed, Dragging, BoxSelecting, DraggingWireEndpoint };
+
+    // 拖动移动实际生效的对象 ID（Pin 重定向到父器件并包含其子对象）。
+    [[nodiscard]] std::vector<eda::core::ObjectId> move_target_ids() const;
 
     struct WireEndpointHit {
         eda::core::ObjectId id;

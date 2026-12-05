@@ -158,8 +158,12 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     panel->addLargeAction(m_tools.select_action());
     panel->addLargeAction(m_tools.wire_action());
     panel->addLargeAction(m_tools.line_action());
-    panel->addLargeAction(m_tools.rectangle_action());
+    panel->addLargeAction(m_tools.circle_action());
+    panel->addLargeAction(m_tools.arc_action());
+    panel->addLargeAction(m_tools.polyline_action());
+    panel->addLargeAction(m_tools.spline_action());
     panel->addLargeAction(m_tools.point_action());
+    panel->addLargeAction(m_tools.rectangle_action());
 }
 
 void MainWindow::create_place_panel(SARibbonCategory* category)

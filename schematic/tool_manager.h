@@ -22,6 +22,10 @@ public:
 
     QAction* select_action() const { return m_select; }
     QAction* line_action() const { return m_draw_line; }
+    QAction* circle_action() const { return m_draw_circle; }
+    QAction* arc_action() const { return m_draw_arc; }
+    QAction* polyline_action() const { return m_draw_polyline; }
+    QAction* spline_action() const { return m_draw_spline; }
     QAction* rectangle_action() const { return m_draw_rectangle; }
     QAction* point_action() const { return m_draw_point; }
     QAction* wire_action() const { return m_draw_wire; }
@@ -48,6 +52,10 @@ private:
     QAction* m_select = nullptr;
     QAction* m_draw_wire = nullptr;
     QAction* m_draw_line = nullptr;
+    QAction* m_draw_circle = nullptr;
+    QAction* m_draw_arc = nullptr;
+    QAction* m_draw_polyline = nullptr;
+    QAction* m_draw_spline = nullptr;
     QAction* m_draw_rectangle = nullptr;
     QAction* m_draw_point = nullptr;
     QList<QAction*> m_place_actions;

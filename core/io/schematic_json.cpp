@@ -76,6 +76,27 @@ Json point_json(const Point2& point) {
     return Json{{"x", point.x()}, {"y", point.y()}};
 }
 
+Json points_json(const std::vector<Point2>& points) {
+    Json array = Json::array();
+    for (const Point2& point : points) {
+        array.push_back(point_json(point));
+    }
+    return array;
+}
+
+std::vector<Point2> read_points(const Json& value, const std::string& context) {
+    if (!value.is_array()) {
+        fail(context + " must be an array");
+    }
+    std::vector<Point2> points;
+    points.reserve(value.size());
+    for (std::size_t index = 0; index < value.size(); ++index) {
+        points.push_back(read_point(value[index],
+                                    context + "[" + std::to_string(index) + "]"));
+    }
+    return points;
+}
+
 Style read_style(const Json& value, const std::string& context) {
     Style style;
     style.stroke_color = read_u32(required(value, "stroke_color", context),
@@ -236,6 +257,35 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
     if (type == "point") {
         return Point{read_point(required(value, "position", context), context + ".position")};
     }
+    if (type == "circle") {
+        Circle circle;
+        circle.center = read_point(required(value, "center", context), context + ".center");
+        circle.radius = read_double(required(value, "radius", context), context + ".radius");
+        return circle;
+    }
+    if (type == "arc") {
+        Arc arc;
+        arc.center = read_point(required(value, "center", context), context + ".center");
+        arc.radius = read_double(required(value, "radius", context), context + ".radius");
+        arc.start_angle = read_double(required(value, "start_angle", context),
+                                      context + ".start_angle");
+        arc.end_angle = read_double(required(value, "end_angle", context),
+                                    context + ".end_angle");
+        return arc;
+    }
+    if (type == "polyline") {
+        Polyline polyline;
+        polyline.points =
+            read_points(required(value, "points", context), context + ".points");
+        polyline.closed = read_bool(required(value, "closed", context), context + ".closed");
+        return polyline;
+    }
+    if (type == "spline") {
+        Spline spline;
+        spline.points =
+            read_points(required(value, "points", context), context + ".points");
+        return spline;
+    }
     if (type == "wire") {
         return Wire{
             read_point(required(value, "start", context), context + ".start"),
@@ -334,6 +384,19 @@ Json object_json(const Object& object) {
             value["size"] = point_json(entity.size);
         } else if constexpr (std::is_same_v<T, Point>) {
             value["position"] = point_json(entity.position);
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            value["center"] = point_json(entity.center);
+            value["radius"] = entity.radius;
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            value["center"] = point_json(entity.center);
+            value["radius"] = entity.radius;
+            value["start_angle"] = entity.start_angle;
+            value["end_angle"] = entity.end_angle;
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            value["points"] = points_json(entity.points);
+            value["closed"] = entity.closed;
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            value["points"] = points_json(entity.points);
         } else if constexpr (std::is_same_v<T, Wire>) {
             value["start"] = point_json(entity.start);
             value["end"] = point_json(entity.end);

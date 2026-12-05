@@ -146,6 +146,38 @@ eda::core::ObjectId EditorController::add_point(const eda::core::Point2& positio
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
+{
+    const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_arc(const eda::core::Point2& center, double radius,
+                                              double start_angle, double end_angle)
+{
+    const auto change =
+        m_history.add(m_document, eda::core::Arc{center, radius, start_angle, end_angle});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_polyline(std::vector<eda::core::Point2> points,
+                                                   bool closed)
+{
+    const auto change =
+        m_history.add(m_document, eda::core::Polyline{std::move(points), closed});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_spline(std::vector<eda::core::Point2> points)
+{
+    const auto change = m_history.add(m_document, eda::core::Spline{std::move(points)});
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_wire(const eda::core::Point2& start,
                                                const eda::core::Point2& end)
 {
@@ -474,6 +506,11 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
         return m_filter.rectangle;
     case eda::core::ObjectType::Point:
         return m_filter.point;
+    case eda::core::ObjectType::Circle:
+    case eda::core::ObjectType::Arc:
+    case eda::core::ObjectType::Polyline:
+    case eda::core::ObjectType::Spline:
+        return true;
     case eda::core::ObjectType::Component:
         return m_filter.component;
     case eda::core::ObjectType::Pin:

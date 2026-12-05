@@ -227,6 +227,51 @@ bool segment_intersects(const Point2& start, const Point2& end, const Rect2& rec
     return entering <= leaving;
 }
 
+std::vector<Point2> sample_arc(const Point2& center, double radius, double start_degrees,
+                               double end_degrees, int segments) {
+    double sweep = end_degrees - start_degrees;
+    while (sweep <= 0.0) {
+        sweep += 360.0;
+    }
+    const int count = std::max(2, segments);
+    std::vector<Point2> points;
+    points.reserve(static_cast<std::size_t>(count) + 1);
+    for (int index = 0; index <= count; ++index) {
+        const double degrees = start_degrees + sweep * index / count;
+        const double radians = degrees * std::numbers::pi / 180.0;
+        points.emplace_back(center.x() + radius * std::cos(radians),
+                            center.y() + radius * std::sin(radians));
+    }
+    return points;
+}
+
+std::vector<Point2> sample_spline(const std::vector<Point2>& points, int samples_per_segment) {
+    if (points.size() < 2) {
+        return points;
+    }
+    const int steps = std::max(1, samples_per_segment);
+    std::vector<Point2> result;
+    result.reserve((points.size() - 1) * static_cast<std::size_t>(steps) + 1);
+    result.push_back(points.front());
+    for (std::size_t index = 0; index + 1 < points.size(); ++index) {
+        const Point2& p0 = points[index == 0 ? 0 : index - 1];
+        const Point2& p1 = points[index];
+        const Point2& p2 = points[index + 1];
+        const Point2& p3 = points[index + 2 < points.size() ? index + 2 : points.size() - 1];
+        for (int step = 1; step <= steps; ++step) {
+            const double t = static_cast<double>(step) / steps;
+            const double t2 = t * t;
+            const double t3 = t2 * t;
+            const Point2 value =
+                0.5 * ((2.0 * p1) + (-p0 + p2) * t +
+                       (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
+                       (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
+            result.push_back(value);
+        }
+    }
+    return result;
+}
+
 namespace {
 
 // Component body 图形在世界坐标下的包围盒（应用位置、旋转与镜像）。
@@ -260,6 +305,52 @@ Rect2 point_entity_bounds(const Point2& position, double padding) noexcept {
     return Rect2(position - half, position + half);
 }
 
+Rect2 points_bounds(const std::vector<Point2>& points) noexcept {
+    if (points.empty()) {
+        return Rect2();
+    }
+    Rect2 result(points.front(), points.front());
+    for (const Point2& point : points) {
+        result.extend(point);
+    }
+    return result;
+}
+
+bool points_hit(const std::vector<Point2>& points, bool closed, const Point2& point,
+                double radius_squared) noexcept {
+    if (points.empty()) {
+        return false;
+    }
+    if (points.size() == 1) {
+        return (point - points.front()).squaredNorm() <= radius_squared;
+    }
+    for (std::size_t index = 0; index + 1 < points.size(); ++index) {
+        if (distance_squared(point, points[index], points[index + 1]) <= radius_squared) {
+            return true;
+        }
+    }
+    return closed && points.size() > 2 &&
+           distance_squared(point, points.back(), points.front()) <= radius_squared;
+}
+
+bool points_intersect(const std::vector<Point2>& points, bool closed, const Rect2& rect,
+                      double padding) noexcept {
+    if (points.empty()) {
+        return false;
+    }
+    const Rect2 expanded_rect = expanded(rect, padding);
+    if (points.size() == 1) {
+        return expanded_rect.contains(points.front());
+    }
+    for (std::size_t index = 0; index + 1 < points.size(); ++index) {
+        if (segment_intersects(points[index], points[index + 1], expanded_rect)) {
+            return true;
+        }
+    }
+    return closed && points.size() > 2 &&
+           segment_intersects(points.back(), points.front(), expanded_rect);
+}
+
 } // namespace
 
 ObjectType type_of(const Shape& shape) noexcept {
@@ -284,6 +375,14 @@ ObjectType type_of(const Entity& entity) noexcept {
             return ObjectType::Rectangle;
         } else if constexpr (std::is_same_v<T, Point>) {
             return ObjectType::Point;
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            return ObjectType::Circle;
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            return ObjectType::Arc;
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            return ObjectType::Polyline;
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            return ObjectType::Spline;
         } else if constexpr (std::is_same_v<T, Component>) {
             return ObjectType::Component;
         } else if constexpr (std::is_same_v<T, Pin>) {
@@ -310,6 +409,14 @@ std::string_view type_name(ObjectType type) noexcept {
         return "rectangle";
     case ObjectType::Point:
         return "point";
+    case ObjectType::Circle:
+        return "circle";
+    case ObjectType::Arc:
+        return "arc";
+    case ObjectType::Polyline:
+        return "polyline";
+    case ObjectType::Spline:
+        return "spline";
     case ObjectType::Component:
         return "component";
     case ObjectType::Pin:
@@ -345,6 +452,23 @@ bool is_valid(const Entity& entity) noexcept {
             return value.position.allFinite() && value.size.allFinite();
         } else if constexpr (std::is_same_v<T, Point>) {
             return value.position.allFinite();
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0;
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0 &&
+                   std::isfinite(value.start_angle) && std::isfinite(value.end_angle);
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            if (value.points.size() < 2) {
+                return false;
+            }
+            return std::all_of(value.points.begin(), value.points.end(),
+                               [](const Point2& point) { return point.allFinite(); });
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            if (value.points.size() < 2) {
+                return false;
+            }
+            return std::all_of(value.points.begin(), value.points.end(),
+                               [](const Point2& point) { return point.allFinite(); });
         } else if constexpr (std::is_same_v<T, Component>) {
             if (!value.position.allFinite() || !std::isfinite(value.rotation)) {
                 return false;
@@ -397,6 +521,16 @@ Rect2 bounds(const Entity& entity) noexcept {
             return make_rect(value.position, value.position + value.size);
         } else if constexpr (std::is_same_v<T, Point>) {
             return Rect2(value.position, value.position);
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            const Vector2 half = Vector2::Constant(value.radius);
+            return Rect2(value.center - half, value.center + half);
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            return points_bounds(sample_arc(value.center, value.radius, value.start_angle,
+                                            value.end_angle, 96));
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            return points_bounds(value.points);
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            return points_bounds(sample_spline(value.points));
         } else if constexpr (std::is_same_v<T, Component>) {
             return component_world_bounds(value);
         } else if constexpr (std::is_same_v<T, Pin>) {
@@ -439,6 +573,12 @@ void translate(Entity& entity, const Vector2& delta) noexcept {
         } else if constexpr (std::is_same_v<T, Component>) {
             // body 为本地坐标，仅移动原点。
             value.position += delta;
+        } else if constexpr (std::is_same_v<T, Circle> || std::is_same_v<T, Arc>) {
+            value.center += delta;
+        } else if constexpr (std::is_same_v<T, Polyline> || std::is_same_v<T, Spline>) {
+            for (Point2& point : value.points) {
+                point += delta;
+            }
         } else if constexpr (std::is_same_v<T, Rectangle> || std::is_same_v<T, Point> ||
                              std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
                              std::is_same_v<T, NetLabel>) {
@@ -476,6 +616,17 @@ bool hit_test(const Object& object, const Point2& point, double tolerance) noexc
             return bounds(object).contains(point);
         } else if constexpr (std::is_same_v<T, Point>) {
             return (point - value.position).squaredNorm() <= radius * radius;
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            return points_hit(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true, point,
+                              radius * radius);
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            return points_hit(sample_arc(value.center, value.radius, value.start_angle,
+                                         value.end_angle, 48),
+                              false, point, radius * radius);
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            return points_hit(value.points, value.closed, point, radius * radius);
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            return points_hit(sample_spline(value.points), false, point, radius * radius);
         } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
                              std::is_same_v<T, NetLabel>) {
             return (point - value.position).squaredNorm() <= radius * radius;
@@ -502,6 +653,17 @@ bool intersects(const Object& object, const Rect2& rect) noexcept {
             return bounds(object).intersects(rect);
         } else if constexpr (std::is_same_v<T, Point>) {
             return expanded(rect, padding).contains(value.position);
+        } else if constexpr (std::is_same_v<T, Circle>) {
+            return points_intersect(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true,
+                                    rect, padding);
+        } else if constexpr (std::is_same_v<T, Arc>) {
+            return points_intersect(sample_arc(value.center, value.radius, value.start_angle,
+                                               value.end_angle, 48),
+                                    false, rect, padding);
+        } else if constexpr (std::is_same_v<T, Polyline>) {
+            return points_intersect(value.points, value.closed, rect, padding);
+        } else if constexpr (std::is_same_v<T, Spline>) {
+            return points_intersect(sample_spline(value.points), false, rect, padding);
         } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
                              std::is_same_v<T, NetLabel>) {
             return expanded(rect, padding).contains(value.position);

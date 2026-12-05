@@ -1,11 +1,15 @@
 #include "tool_manager.h"
 
 #include "component_library.h"
+#include "interactions/arc_draw_action.h"
+#include "interactions/circle_draw_action.h"
 #include "interactions/line_draw_action.h"
 #include "interactions/place_component_action.h"
 #include "interactions/point_draw_action.h"
+#include "interactions/polyline_draw_action.h"
 #include "interactions/rect_draw_action.h"
 #include "interactions/select_action.h"
+#include "interactions/spline_draw_action.h"
 #include "interactions/wire_draw_action.h"
 #include <QAction>
 #include <QActionGroup>
@@ -19,11 +23,16 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     m_draw_wire = new QAction(QIcon(":/icon/polyline.svg"), tr("Wire"), this);
     m_draw_wire->setToolTip(tr("布线 (W)"));
     m_draw_line = new QAction(QIcon(":/icon/line.svg"), tr("Line"), this);
+    m_draw_circle = new QAction(QIcon(":/icon/circle.svg"), tr("Circle"), this);
+    m_draw_arc = new QAction(QIcon(":/icon/arc.svg"), tr("Arc"), this);
+    m_draw_polyline = new QAction(QIcon(":/icon/polyline.svg"), tr("Polyline"), this);
+    m_draw_spline = new QAction(QIcon(":/icon/spline.svg"), tr("Spline"), this);
     m_draw_rectangle = new QAction(QIcon(":/icon/rect.svg"), tr("Rectangle"), this);
     m_draw_point = new QAction(QIcon(":/icon/point.svg"), tr("Point"), this);
 
-    const QList<QAction*> actions = {m_select, m_draw_wire, m_draw_line, m_draw_rectangle,
-                                     m_draw_point};
+    const QList<QAction*> actions = {m_select,        m_draw_wire,     m_draw_line,
+                                     m_draw_circle,   m_draw_arc,      m_draw_polyline,
+                                     m_draw_spline,   m_draw_rectangle, m_draw_point};
     auto* group = new QActionGroup(this);
     group->setExclusive(true);
     for (QAction* action : actions) {
@@ -35,6 +44,18 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     connect(m_draw_wire, &QAction::triggered, this, &ToolController::activate_wire);
     connect(m_draw_line, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<LINE_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_circle, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<CIRCLE_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_arc, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<ARC_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_polyline, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<POLYLINE_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_spline, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<SPLINE_DRAW_ACTION>(*this));
     });
     connect(m_draw_rectangle, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<RECT_DRAW_ACTION>(*this));

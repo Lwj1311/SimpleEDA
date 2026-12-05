@@ -118,6 +118,17 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             glBegin(GL_POINTS);
             glVertex2d(value.position.x(), value.position.y());
             glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::Circle>) {
+            draw_polyline(eda::core::sample_arc(value.center, value.radius, 0.0, 360.0, 64), true,
+                          style, stroke);
+        } else if constexpr (std::is_same_v<T, eda::core::Arc>) {
+            draw_polyline(eda::core::sample_arc(value.center, value.radius, value.start_angle,
+                                                value.end_angle, 48),
+                          false, style, stroke);
+        } else if constexpr (std::is_same_v<T, eda::core::Polyline>) {
+            draw_polyline(value.points, value.closed, style, stroke);
+        } else if constexpr (std::is_same_v<T, eda::core::Spline>) {
+            draw_polyline(eda::core::sample_spline(value.points), false, style, stroke);
         } else if constexpr (std::is_same_v<T, eda::core::Component>) {
             draw_component(value, style, stroke);
         } else if constexpr (std::is_same_v<T, eda::core::Pin>) {
@@ -147,11 +158,26 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
     }, entity);
 }
 
+void RENDERER::draw_polyline(const std::vector<eda::core::Point2>& points, bool closed,
+                             const eda::core::Style& style, std::uint32_t stroke)
+{
+    if (points.size() < 2 || (stroke >> 24) == 0) {
+        return;
+    }
+    set_color(stroke);
+    glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
+    glBegin(closed ? GL_LINE_LOOP : GL_LINE_STRIP);
+    for (const auto& point : points) {
+        glVertex2d(point.x(), point.y());
+    }
+    glEnd();
+}
+
 void RENDERER::draw_component(const eda::core::Component& component,
                               const eda::core::Style& style,
                               std::uint32_t stroke)
 {
-    const auto world = [&component](const eda::core::Point2& local) {
+    const auto world = [&component](const eda::core::Point2& local) -> eda::core::Point2 {
         return component.position +
                eda::core::transform_local(local, component.rotation, component.mirrored);
     };

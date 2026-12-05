@@ -8,10 +8,10 @@
             "name": "SimpleEDA (CodeLLDB)",
             "type": "lldb",
             "request": "launch",
-            "program": "${workspaceFolder}/build/Debug/bin/SimpleEDAd.exe",
+            "program": "${workspaceFolder}/build/Ninja-Debug/Debug/bin/SimpleEDAd.exe",
             "args": [],
             "stopAtEntry": false,
-            "cwd": "${workspaceFolder}/build/Debug/bin",
+            "cwd": "${workspaceFolder}/build/Ninja-Debug/Debug/bin",
             "env": {
                 "PATH": "D:/Qt/6.10.2/msvc2022_64/bin;${env:PATH}"
             }

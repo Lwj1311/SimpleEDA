@@ -20,6 +20,10 @@ add_executable(eda_editor_tests
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
     ../schematic/interactions/line_draw_action.cpp
+    ../schematic/interactions/circle_draw_action.cpp
+    ../schematic/interactions/arc_draw_action.cpp
+    ../schematic/interactions/polyline_draw_action.cpp
+    ../schematic/interactions/spline_draw_action.cpp
     ../schematic/interactions/point_draw_action.cpp
     ../schematic/interactions/rect_draw_action.cpp
     ../schematic/interactions/select_action.cpp
@@ -57,6 +61,10 @@ add_executable(eda_view_tests
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
     ../schematic/interactions/line_draw_action.cpp
+    ../schematic/interactions/circle_draw_action.cpp
+    ../schematic/interactions/arc_draw_action.cpp
+    ../schematic/interactions/polyline_draw_action.cpp
+    ../schematic/interactions/spline_draw_action.cpp
     ../schematic/interactions/point_draw_action.cpp
     ../schematic/interactions/rect_draw_action.cpp
     ../schematic/interactions/select_action.cpp

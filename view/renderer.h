@@ -23,6 +23,8 @@ private:
     void draw_component(const eda::core::Component& component, const eda::core::Style& style,
                         std::uint32_t stroke);
     void draw_pin(const eda::core::Pin& pin, const eda::core::Style& style, std::uint32_t stroke);
+    void draw_polyline(const std::vector<eda::core::Point2>& points, bool closed,
+                       const eda::core::Style& style, std::uint32_t stroke);
     void set_color(std::uint32_t rgba);
 
     bool m_initialized = false;

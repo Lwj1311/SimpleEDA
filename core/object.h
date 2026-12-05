@@ -57,6 +57,68 @@ struct Point {
     }
 };
 
+// 圆：中心与半径（mm）。
+struct Circle {
+    Point2 center = Point2::Zero();
+    double radius = 1.0;
+
+    bool operator==(const Circle& other) const noexcept {
+        return center.x() == other.center.x() && center.y() == other.center.y() &&
+               radius == other.radius;
+    }
+};
+
+// 圆弧：中心、半径与起止角（度，逆时针，0° 指向 +x）。
+struct Arc {
+    Point2 center = Point2::Zero();
+    double radius = 1.0;
+    double start_angle = 0.0;
+    double end_angle = 90.0;
+
+    bool operator==(const Arc& other) const noexcept {
+        return center.x() == other.center.x() && center.y() == other.center.y() &&
+               radius == other.radius && start_angle == other.start_angle &&
+               end_angle == other.end_angle;
+    }
+};
+
+// 折线：世界坐标顶点序列，closed 表示首尾闭合。
+struct Polyline {
+    std::vector<Point2> points;
+    bool closed = false;
+
+    bool operator==(const Polyline& other) const noexcept {
+        if (closed != other.closed || points.size() != other.points.size()) {
+            return false;
+        }
+        for (std::size_t index = 0; index < points.size(); ++index) {
+            if (points[index].x() != other.points[index].x() ||
+                points[index].y() != other.points[index].y()) {
+                return false;
+            }
+        }
+        return true;
+    }
+};
+
+// 样条：世界坐标控制点，按 Catmull-Rom 平滑渲染。
+struct Spline {
+    std::vector<Point2> points;
+
+    bool operator==(const Spline& other) const noexcept {
+        if (points.size() != other.points.size()) {
+            return false;
+        }
+        for (std::size_t index = 0; index < points.size(); ++index) {
+            if (points[index].x() != other.points[index].x() ||
+                points[index].y() != other.points[index].y()) {
+                return false;
+            }
+        }
+        return true;
+    }
+};
+
 using Shape = std::variant<Line, Rectangle, Point>;
 
 // --- 电气语义类型 ---
@@ -148,7 +210,8 @@ struct NetLabel {
 };
 
 // 顶层实体 variant：装饰图形 + 电气实体。
-using Entity = std::variant<Line, Rectangle, Point, Component, Pin, Wire, Junction, NetLabel>;
+using Entity = std::variant<Line, Rectangle, Point, Circle, Arc, Polyline, Spline, Component, Pin,
+                            Wire, Junction, NetLabel>;
 
 struct Object {
     ObjectId id;
@@ -164,6 +227,10 @@ enum class ObjectType {
     Line,
     Rectangle,
     Point,
+    Circle,
+    Arc,
+    Polyline,
+    Spline,
     Component,
     Pin,
     Wire,

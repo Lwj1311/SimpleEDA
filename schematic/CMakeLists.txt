@@ -12,6 +12,10 @@ set(TOOL_MANAGER_SRC
     tool_manager.cpp
     editor_controller.cpp
     interactions/line_draw_action.cpp
+    interactions/circle_draw_action.cpp
+    interactions/arc_draw_action.cpp
+    interactions/polyline_draw_action.cpp
+    interactions/spline_draw_action.cpp
     interactions/point_draw_action.cpp
     interactions/rect_draw_action.cpp
     interactions/select_action.cpp

@@ -31,6 +31,11 @@ public:
     eda::core::ObjectId add_line(const eda::core::Point2& start, const eda::core::Point2& end);
     eda::core::ObjectId add_rectangle(const eda::core::Point2& first, const eda::core::Point2& second);
     eda::core::ObjectId add_point(const eda::core::Point2& position);
+    eda::core::ObjectId add_circle(const eda::core::Point2& center, double radius);
+    eda::core::ObjectId add_arc(const eda::core::Point2& center, double radius,
+                                double start_angle, double end_angle);
+    eda::core::ObjectId add_polyline(std::vector<eda::core::Point2> points, bool closed);
+    eda::core::ObjectId add_spline(std::vector<eda::core::Point2> points);
     // 新增一条导线；端点落在已有导线中段或交叉时自动插入连接点，整体一次事务。
     eda::core::ObjectId add_wire(const eda::core::Point2& start, const eda::core::Point2& end);
     // 将一次连续布线内的多段导线合并为一步撤销。

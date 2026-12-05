@@ -302,6 +302,28 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         label.rotation = read_double(required(value, "rotation", context), context + ".rotation");
         return label;
     }
+    if (type == "port") {
+        Port port;
+        port.position = read_point(required(value, "position", context), context + ".position");
+        port.name = read_string(required(value, "name", context), context + ".name");
+        port.rotation = read_double(required(value, "rotation", context), context + ".rotation");
+        return port;
+    }
+    if (type == "bus") {
+        Bus bus;
+        bus.start = read_point(required(value, "start", context), context + ".start");
+        bus.end = read_point(required(value, "end", context), context + ".end");
+        bus.name = read_string(required(value, "name", context), context + ".name");
+        return bus;
+    }
+    if (type == "text") {
+        Text text;
+        text.position = read_point(required(value, "position", context), context + ".position");
+        text.text = read_string(required(value, "text", context), context + ".text");
+        text.rotation = read_double(required(value, "rotation", context), context + ".rotation");
+        text.height = read_double(required(value, "height", context), context + ".height");
+        return text;
+    }
     if (type == "component") {
         Component component;
         component.position =
@@ -409,6 +431,19 @@ Json object_json(const Object& object) {
             value["position"] = point_json(entity.position);
             value["text"] = entity.text;
             value["rotation"] = entity.rotation;
+        } else if constexpr (std::is_same_v<T, Port>) {
+            value["position"] = point_json(entity.position);
+            value["name"] = entity.name;
+            value["rotation"] = entity.rotation;
+        } else if constexpr (std::is_same_v<T, Bus>) {
+            value["start"] = point_json(entity.start);
+            value["end"] = point_json(entity.end);
+            value["name"] = entity.name;
+        } else if constexpr (std::is_same_v<T, Text>) {
+            value["position"] = point_json(entity.position);
+            value["text"] = entity.text;
+            value["rotation"] = entity.rotation;
+            value["height"] = entity.height;
         } else if constexpr (std::is_same_v<T, Component>) {
             value["position"] = point_json(entity.position);
             value["rotation"] = entity.rotation;

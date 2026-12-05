@@ -13,6 +13,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QWheelEvent>
+#include <algorithm>
+#include <type_traits>
 
 CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent)
     : QOpenGLWidget(parent)
@@ -53,35 +55,86 @@ void CANVAS_SHOW::paintGL()
         }
     }
     m_renderer.end_frame();
-    draw_net_labels();
+    draw_annotations(hidden);
     draw_snap_highlight();
 }
 
-void CANVAS_SHOW::draw_net_labels()
+void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidden)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    QFont font = painter.font();
-    font.setPointSizeF(9.0);
-    painter.setFont(font);
+    const QColor selected_color(0x00, 0xA6, 0xA6);
 
-    for (const auto& [id, object] : m_editor.document().objects()) {
-        const auto* label = std::get_if<eda::core::NetLabel>(&object.entity);
-        if (label == nullptr || !object.visible) {
-            continue;
-        }
-        const eda::core::Point2 world = label->position;
+    const auto anchor_of = [this](const eda::core::Point2& world) {
         const eda::core::Point2 screen = m_view.world_to_screen(world);
         // OpenGL 视口 y 向上，QPainter 的 y 向下，这里做一次翻转。
-        const QPointF anchor(screen.x(), static_cast<double>(height()) - screen.y());
-        const bool selected = m_editor.selection().contains(id);
-        painter.setPen(selected ? QColor(0x00, 0xA6, 0xA6) : QColor(0x1E, 0x6F, 0x5C));
+        return QPointF(screen.x(), static_cast<double>(height()) - screen.y());
+    };
+    const auto annotation_font = [&painter]() {
+        QFont font = painter.font();
+        font.setPointSizeF(9.0);
+        return font;
+    };
 
-        painter.save();
-        painter.translate(anchor);
-        painter.rotate(-label->rotation);
-        painter.drawText(QPointF(8.0, -4.0), QString::fromStdString(label->text));
-        painter.restore();
+    // 统一绘制一个实体的文字部分；selected 仅文档对象可能为真。
+    const auto draw_entity = [this, &painter, &anchor_of, &annotation_font, &selected_color](
+                                 const eda::core::Entity& entity, bool selected) {
+        std::visit(
+            [&](const auto& value) {
+                using T = std::decay_t<decltype(value)>;
+                if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
+                    painter.setFont(annotation_font());
+                    painter.setPen(selected ? selected_color : QColor(0x1E, 0x6F, 0x5C));
+                    painter.save();
+                    painter.translate(anchor_of(value.position));
+                    painter.rotate(-value.rotation);
+                    painter.drawText(QPointF(8.0, -4.0), QString::fromStdString(value.text));
+                    painter.restore();
+                } else if constexpr (std::is_same_v<T, eda::core::Port>) {
+                    painter.setFont(annotation_font());
+                    painter.setPen(selected ? selected_color : QColor(0xB3, 0x5C, 0x00));
+                    painter.save();
+                    painter.translate(anchor_of(value.position));
+                    painter.rotate(-value.rotation);
+                    painter.drawText(QPointF(12.0, -6.0), QString::fromStdString(value.name));
+                    painter.restore();
+                } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
+                    if (value.name.empty()) {
+                        return;
+                    }
+                    painter.setFont(annotation_font());
+                    painter.setPen(selected ? selected_color : QColor(0x8E, 0x44, 0xAD));
+                    const eda::core::Point2 middle = (value.start + value.end) * 0.5;
+                    painter.drawText(anchor_of(middle) + QPointF(6.0, -6.0),
+                                     QString::fromStdString(value.name));
+                } else if constexpr (std::is_same_v<T, eda::core::Text>) {
+                    // 字号按字高（mm）与视图缩放换算为像素，随缩放保持一致。
+                    QFont font = painter.font();
+                    font.setPixelSize(
+                        std::max(6, static_cast<int>(value.height * m_view.scale())));
+                    painter.setFont(font);
+                    painter.setPen(selected ? selected_color : QColor(0x40, 0x40, 0x40));
+                    painter.save();
+                    painter.translate(anchor_of(value.position));
+                    painter.rotate(-value.rotation);
+                    painter.drawText(QPointF(0.0, 0.0), QString::fromStdString(value.text));
+                    painter.restore();
+                }
+            },
+            entity);
+    };
+
+    for (const auto& [id, object] : m_editor.document().objects()) {
+        if (!object.visible || std::find(hidden.begin(), hidden.end(), id) != hidden.end()) {
+            continue;
+        }
+        draw_entity(object.entity, m_editor.selection().contains(id));
+    }
+    // 工具预览中的文字同样叠加显示（放置/拖动时可见）。
+    if (BASE_ACTION* action = m_tools.current_action()) {
+        for (const auto& preview : action->preview()) {
+            draw_entity(preview.data, false);
+        }
     }
 }
 

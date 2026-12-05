@@ -160,6 +160,45 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             glVertex2d(value.position.x() + kSize, value.position.y());
             glVertex2d(value.position.x() + 1.6, value.position.y());
             glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::Port>) {
+            // 端口：五边形符号（矩形 + 箭头），position 为连接锚点，随 rotation 旋转；
+            // 端口名由画布用 QPainter 叠加绘制。
+            constexpr double kPi = 3.14159265358979323846;
+            const double radians = value.rotation * kPi / 180.0;
+            const eda::core::Vector2 along(std::cos(radians), std::sin(radians));
+            const eda::core::Vector2 up(-std::sin(radians), std::cos(radians));
+            const auto corner = [&value, &along, &up](double x, double y) {
+                const eda::core::Point2 point = value.position + x * along + y * up;
+                glVertex2d(point.x(), point.y());
+            };
+            set_color(stroke);
+            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
+            glBegin(GL_LINE_LOOP);
+            corner(0.0, -1.0);
+            corner(2.4, -1.0);
+            corner(3.2, 0.0);
+            corner(2.4, 1.0);
+            corner(0.0, 1.0);
+            glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
+            // 总线：加粗线段；名称由画布用 QPainter 叠加绘制。
+            set_color(stroke);
+            glLineWidth(std::max(2.5f, static_cast<float>(style.line_width * m_scale * 1.5)));
+            glBegin(GL_LINES);
+            glVertex2d(value.start.x(), value.start.y());
+            glVertex2d(value.end.x(), value.end.y());
+            glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::Text>) {
+            // 文字：仅绘制基线左端的小十字基准标记，文本由画布用 QPainter 叠加绘制。
+            constexpr double kSize = 0.3;
+            set_color(stroke);
+            glLineWidth(1.0f);
+            glBegin(GL_LINES);
+            glVertex2d(value.position.x() - kSize, value.position.y());
+            glVertex2d(value.position.x() + kSize, value.position.y());
+            glVertex2d(value.position.x(), value.position.y() - kSize);
+            glVertex2d(value.position.x(), value.position.y() + kSize);
+            glEnd();
         } else if constexpr (std::is_same_v<T, eda::core::Junction>) {
             // 实心圆点：按世界半径绘制，随缩放变化。
             constexpr int kSegments = 16;

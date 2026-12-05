@@ -160,6 +160,54 @@ eda::core::ObjectId EditorController::add_net_label(const std::string& text,
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_port(const std::string& name,
+                                               const eda::core::Point2& position)
+{
+    if (name.empty()) {
+        return {};
+    }
+    eda::core::Port port;
+    port.position = position;
+    port.name = name;
+    const auto change = m_history.add(m_document, port);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_text(const std::string& text,
+                                               const eda::core::Point2& position, double height)
+{
+    if (text.empty()) {
+        return {};
+    }
+    eda::core::Text entity;
+    entity.position = position;
+    entity.text = text;
+    entity.height = height;
+    const auto change = m_history.add(m_document, entity);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_bus(const eda::core::Point2& start,
+                                              const eda::core::Point2& end,
+                                              const std::string& name)
+{
+    if (start.isApprox(end, 1e-9)) {
+        return {};
+    }
+    eda::core::Bus bus;
+    bus.start = start;
+    bus.end = end;
+    bus.name = name;
+    eda::core::Style style;
+    style.stroke_color = 0xFF8E44AD;
+    style.line_width = 0.6;
+    const auto change = m_history.add(m_document, bus, style);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
 {
     const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
@@ -589,6 +637,9 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
     case eda::core::ObjectType::Wire:
     case eda::core::ObjectType::Junction:
     case eda::core::ObjectType::NetLabel:
+    case eda::core::ObjectType::Port:
+    case eda::core::ObjectType::Bus:
+    case eda::core::ObjectType::Text:
         return true;
     }
     return false;

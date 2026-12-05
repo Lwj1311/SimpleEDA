@@ -2,15 +2,18 @@
 
 #include "component_library.h"
 #include "interactions/arc_draw_action.h"
+#include "interactions/bus_draw_action.h"
 #include "interactions/circle_draw_action.h"
 #include "interactions/line_draw_action.h"
 #include "interactions/net_label_action.h"
 #include "interactions/place_component_action.h"
 #include "interactions/point_draw_action.h"
 #include "interactions/polyline_draw_action.h"
+#include "interactions/port_place_action.h"
 #include "interactions/rect_draw_action.h"
 #include "interactions/select_action.h"
 #include "interactions/spline_draw_action.h"
+#include "interactions/text_draw_action.h"
 #include "interactions/wire_draw_action.h"
 #include <QAction>
 #include <QActionGroup>
@@ -24,6 +27,12 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     m_draw_wire = new QAction(QIcon(":/icon/polyline.svg"), tr("Wire"), this);
     m_draw_net_label = new QAction(QIcon(":/icon/netlabel.svg"), tr("NetLabel"), this);
     m_draw_net_label->setToolTip(tr("放置网络标签"));
+    m_draw_text = new QAction(QIcon(":/icon/text.svg"), tr("Text"), this);
+    m_draw_text->setToolTip(tr("放置装饰文字"));
+    m_place_port = new QAction(QIcon(":/icon/port.svg"), tr("Port"), this);
+    m_place_port->setToolTip(tr("放置端口（命名所在网络，端口名优先）"));
+    m_draw_bus = new QAction(QIcon(":/icon/bus.svg"), tr("Bus"), this);
+    m_draw_bus->setToolTip(tr("绘制总线（属性面板命名，如 A[7:0]）"));
     m_orthogonal = new QAction(QIcon(":/icon/orthogonal.svg"), tr("正交"), this);
     m_orthogonal->setCheckable(true);
     m_orthogonal->setToolTip(tr("正交/自由走线切换（O）"));
@@ -39,7 +48,8 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     const QList<QAction*> actions = {m_select,        m_draw_wire,     m_draw_net_label,
                                      m_draw_line,     m_draw_circle,   m_draw_arc,
                                      m_draw_polyline, m_draw_spline,   m_draw_rectangle,
-                                     m_draw_point};
+                                     m_draw_point,    m_draw_text,     m_place_port,
+                                     m_draw_bus};
     auto* group = new QActionGroup(this);
     group->setExclusive(true);
     for (QAction* action : actions) {
@@ -70,6 +80,15 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     });
     connect(m_draw_point, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<POINT_DRAW_ACTION>(*this));
+    });
+    connect(m_draw_text, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<TEXT_DRAW_ACTION>(*this));
+    });
+    connect(m_place_port, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<PORT_PLACE_ACTION>(*this));
+    });
+    connect(m_draw_bus, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<BUS_DRAW_ACTION>(*this));
     });
 
     const auto& templates = component_templates();

@@ -107,6 +107,12 @@ void GENERAL_PROPERTY_PANEL::refresh()
         add_pin_group(*pin, id);
     } else if (const auto* label = std::get_if<eda::core::NetLabel>(&object->entity)) {
         add_net_label_group(*label, id);
+    } else if (const auto* port = std::get_if<eda::core::Port>(&object->entity)) {
+        add_port_group(*port, id);
+    } else if (const auto* text = std::get_if<eda::core::Text>(&object->entity)) {
+        add_text_entity_group(*text, id);
+    } else if (const auto* bus = std::get_if<eda::core::Bus>(&object->entity)) {
+        add_bus_group(*bus, id);
     }
 
     auto* geometry = group(tr("几何"));
@@ -262,6 +268,41 @@ void GENERAL_PROPERTY_PANEL::refresh()
         add_number(geometry, tr("位置 Y"), label->position.y(), id,
                    [](eda::core::Object& value, double y) {
                        std::get<eda::core::NetLabel>(value.entity).position.y() = y;
+                   });
+    } else if (const auto* port = std::get_if<eda::core::Port>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), port->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Port>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), port->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Port>(value.entity).position.y() = y;
+                   });
+    } else if (const auto* text = std::get_if<eda::core::Text>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), text->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Text>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), text->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Text>(value.entity).position.y() = y;
+                   });
+    } else if (const auto* bus = std::get_if<eda::core::Bus>(&object->entity)) {
+        add_number(geometry, tr("起点 X"), bus->start.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Bus>(value.entity).start.x() = x;
+                   });
+        add_number(geometry, tr("起点 Y"), bus->start.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Bus>(value.entity).start.y() = y;
+                   });
+        add_number(geometry, tr("终点 X"), bus->end.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Bus>(value.entity).end.x() = x;
+                   });
+        add_number(geometry, tr("终点 Y"), bus->end.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Bus>(value.entity).end.y() = y;
                    });
     }
 
@@ -529,4 +570,71 @@ void GENERAL_PROPERTY_PANEL::add_net_label_group(const eda::core::NetLabel& labe
                    std::get<eda::core::NetLabel>(updated.entity).rotation = index * 90.0;
                    m_editor.update_object(updated);
                });
+}
+
+void GENERAL_PROPERTY_PANEL::add_port_group(const eda::core::Port& port, eda::core::ObjectId id)
+{
+    auto* port_group = group(tr("端口"));
+    add_text(port_group, tr("端口名"), QString::fromStdString(port.name), id,
+             [](eda::core::Object& value, const QString& text) {
+                 const QString trimmed = text.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 std::get<eda::core::Port>(value.entity).name = trimmed.toStdString();
+             });
+
+    int quarter = static_cast<int>(std::lround(port.rotation / 90.0));
+    quarter = ((quarter % 4) + 4) % 4;
+    add_choice(port_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
+               [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Port>(updated.entity).rotation = index * 90.0;
+                   m_editor.update_object(updated);
+               });
+}
+
+void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
+                                                   eda::core::ObjectId id)
+{
+    auto* text_group = group(tr("文字"));
+    add_text(text_group, tr("内容"), QString::fromStdString(text.text), id,
+             [](eda::core::Object& value, const QString& content) {
+                 const QString trimmed = content.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 std::get<eda::core::Text>(value.entity).text = trimmed.toStdString();
+             });
+    add_number(text_group, tr("字高 (mm)"), text.height, id,
+               [](eda::core::Object& value, double height) {
+                   std::get<eda::core::Text>(value.entity).height = std::max(0.1, height);
+               });
+
+    int quarter = static_cast<int>(std::lround(text.rotation / 90.0));
+    quarter = ((quarter % 4) + 4) % 4;
+    add_choice(text_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
+               [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Text>(updated.entity).rotation = index * 90.0;
+                   m_editor.update_object(updated);
+               });
+}
+
+void GENERAL_PROPERTY_PANEL::add_bus_group(const eda::core::Bus& bus, eda::core::ObjectId id)
+{
+    auto* bus_group = group(tr("总线"));
+    // 名称可清空；形如 A[7:0] 时网表面板展开 A7..A0 成员清单。
+    add_text(bus_group, tr("名称"), QString::fromStdString(bus.name), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Bus>(value.entity).name = text.trimmed().toStdString();
+             });
 }

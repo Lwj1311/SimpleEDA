@@ -37,6 +37,9 @@ private:
     void add_component_group(const eda::core::Component& component, eda::core::ObjectId id);
     void add_pin_group(const eda::core::Pin& pin, eda::core::ObjectId id);
     void add_net_label_group(const eda::core::NetLabel& label, eda::core::ObjectId id);
+    void add_port_group(const eda::core::Port& port, eda::core::ObjectId id);
+    void add_text_entity_group(const eda::core::Text& text, eda::core::ObjectId id);
+    void add_bus_group(const eda::core::Bus& bus, eda::core::ObjectId id);
 
     EditorController& m_editor;
     QTreeWidget* m_tree = nullptr;

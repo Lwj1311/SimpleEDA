@@ -33,6 +33,14 @@ public:
     eda::core::ObjectId add_point(const eda::core::Point2& position);
     // 放置网络标签；text 为空时忽略。
     eda::core::ObjectId add_net_label(const std::string& text, const eda::core::Point2& position);
+    // 放置端口；name 为空时忽略。端口与网络标签一样命名所在网络，且端口名优先。
+    eda::core::ObjectId add_port(const std::string& name, const eda::core::Point2& position);
+    // 放置装饰文字；text 为空时忽略，height 为字高 mm。
+    eda::core::ObjectId add_text(const std::string& text, const eda::core::Point2& position,
+                                 double height = 2.5);
+    // 放置总线线段；start==end 时忽略。name 可空，形如 A[7:0] 时展开成员网络清单。
+    eda::core::ObjectId add_bus(const eda::core::Point2& start, const eda::core::Point2& end,
+                                const std::string& name = {});
     eda::core::ObjectId add_circle(const eda::core::Point2& center, double radius);
     eda::core::ObjectId add_arc(const eda::core::Point2& center, double radius,
                                 double start_angle, double end_angle);

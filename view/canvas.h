@@ -47,8 +47,9 @@ private:
     eda::core::Point2 screen_point(const QPoint& point) const;
     eda::core::Point2 world_point(const QPoint& point) const;
     eda::core::Rect2 viewport_rect() const;
-    // 网络标签文字使用 QPainter 叠加在 OpenGL 场景之上。
-    void draw_net_labels();
+    // 网络标签/端口/总线名字/装饰文字使用 QPainter 叠加在 OpenGL 场景之上，
+    // 含工具预览中的文字；hidden 中的对象（如拖动原对象）跳过，避免重影。
+    void draw_annotations(const std::vector<eda::core::ObjectId>& hidden);
     // 更新/绘制当前光标吸附到的引脚高亮。
     void update_snap_highlight(const QPoint& pos, Qt::KeyboardModifiers modifiers);
     void draw_snap_highlight();

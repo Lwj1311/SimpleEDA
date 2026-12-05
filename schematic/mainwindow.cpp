@@ -379,6 +379,9 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     panel->addLargeAction(m_tools.select_action());
     panel->addLargeAction(m_tools.wire_action());
     panel->addLargeAction(m_tools.net_label_action());
+    panel->addLargeAction(m_tools.port_action());
+    panel->addLargeAction(m_tools.bus_action());
+    panel->addLargeAction(m_tools.text_action());
     panel->addMediumAction(m_tools.orthogonal_action());
     panel->addLargeAction(m_tools.line_action());
     panel->addLargeAction(m_tools.circle_action());

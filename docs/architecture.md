@@ -40,7 +40,10 @@
 `Entity` 为 `std::variant`，当前包含：
 
 - 基础图元：`Line`、`Rectangle`、`Circle`、`Arc`、`Polyline`、`Spline`、`Point`
-- 电气对象：`Component`、`Pin`、`Wire`、`Junction`、`NetLabel`
+- 电气对象：`Component`、`Pin`、`Wire`、`Junction`、`NetLabel`、`Port`、`Bus`
+- 装饰文字：`Text`（字高 mm，不参与电气推导）
+
+`Port` 与 `NetLabel` 一样作为命名终端参与连通分量，端口名优先于标签名，全部命名文本一起参与冲突检测；`Bus` 不短接网络，仅按 `PREFIX[msb:lsb]` 展开成员清单（`expand_bus_name`）。
 
 所有对象共享 `Object` 外壳：`id`、`entity`、`style`、`visible`、`locked`。
 
@@ -115,7 +118,7 @@
 | `VIEW` | 世界坐标与屏幕坐标变换、缩放、平移 |
 | `PREVIEW_PRIMITIVE` | 工具预览图元的数据载体 |
 
-网络标签文字与引脚吸附高亮在 OpenGL 场景之上用 `QPainter` 叠加绘制。
+网络标签、端口名、总线名与装饰文字在 OpenGL 场景之上用 `QPainter` 叠加绘制（含工具预览，拖动时按 `hidden_ids()` 跳过原对象文字）；引脚吸附高亮同样以 `QPainter` 叠加。
 
 ## 6. 测试结构（qa）
 

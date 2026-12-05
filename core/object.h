@@ -212,9 +212,48 @@ struct NetLabel {
     }
 };
 
+// 端口：层次接口，命名语义与 NetLabel 一致（所在网络以端口名命名），
+// 同一网络上端口名与标签名不一致时按冲突报告。
+struct Port {
+    Point2 position = Point2::Zero();
+    std::string name;          // 端口名
+    double rotation = 0.0;     // 角度
+
+    bool operator==(const Port& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               name == other.name && rotation == other.rotation;
+    }
+};
+
+// 总线：粗线段的命名载体（如 A[7:0]）。原型语义：不短接任何网络，
+// 仅按名字展开成员网络清单（A7..A0），供网表面板展示与核对。
+struct Bus {
+    Point2 start = Point2::Zero();
+    Point2 end = Point2::Zero();
+    std::string name;          // 可空；带 [msb:lsb] 时展开成员
+
+    bool operator==(const Bus& other) const noexcept {
+        return start.x() == other.start.x() && start.y() == other.start.y() &&
+               end.x() == other.end.x() && end.y() == other.end.y() && name == other.name;
+    }
+};
+
+// 文字：纯装饰文本，不参与电气推导；height 为字高（mm），position 为基线左端点。
+struct Text {
+    Point2 position = Point2::Zero();
+    std::string text;
+    double rotation = 0.0;     // 角度
+    double height = 2.5;       // 字高 mm
+
+    bool operator==(const Text& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               text == other.text && rotation == other.rotation && height == other.height;
+    }
+};
+
 // 顶层实体 variant：装饰图形 + 电气实体。
 using Entity = std::variant<Line, Rectangle, Point, Circle, Arc, Polyline, Spline, Component, Pin,
-                            Wire, Junction, NetLabel>;
+                            Wire, Junction, NetLabel, Port, Bus, Text>;
 
 struct Object {
     ObjectId id;
@@ -239,6 +278,9 @@ enum class ObjectType {
     Wire,
     Junction,
     NetLabel,
+    Port,
+    Bus,
+    Text,
 };
 
 [[nodiscard]] ObjectType type_of(const Shape& shape) noexcept;

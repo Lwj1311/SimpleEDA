@@ -23,6 +23,9 @@ set(TOOL_MANAGER_SRC
     interactions/place_component_action.cpp
     interactions/wire_draw_action.cpp
     interactions/net_label_action.cpp
+    interactions/text_draw_action.cpp
+    interactions/port_place_action.cpp
+    interactions/bus_draw_action.cpp
 )
 
 set(DLG_SRC

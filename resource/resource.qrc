@@ -48,6 +48,9 @@
         <file>icon/orthogonal.svg</file>
         <file>icon/netlabel.svg</file>
         <file>icon/netlist.svg</file>
+        <file>icon/text.svg</file>
+        <file>icon/port.svg</file>
+        <file>icon/bus.svg</file>
 
         <!-- Icons for component placement -->
         <file>icon/resistor.svg</file>

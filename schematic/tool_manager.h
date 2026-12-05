@@ -31,6 +31,9 @@ public:
     QAction* point_action() const { return m_draw_point; }
     QAction* wire_action() const { return m_draw_wire; }
     QAction* net_label_action() const { return m_draw_net_label; }
+    QAction* text_action() const { return m_draw_text; }
+    QAction* port_action() const { return m_place_port; }
+    QAction* bus_action() const { return m_draw_bus; }
     QAction* orthogonal_action() const { return m_orthogonal; }
     // 正交走线模式：开启后布线/端点拖拽约束到水平、垂直或 45°。
     bool orthogonal_mode() const;
@@ -63,6 +66,9 @@ private:
     QAction* m_select = nullptr;
     QAction* m_draw_wire = nullptr;
     QAction* m_draw_net_label = nullptr;
+    QAction* m_draw_text = nullptr;
+    QAction* m_place_port = nullptr;
+    QAction* m_draw_bus = nullptr;
     QAction* m_orthogonal = nullptr;
     QAction* m_draw_line = nullptr;
     QAction* m_draw_circle = nullptr;

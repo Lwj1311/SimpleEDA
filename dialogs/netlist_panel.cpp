@@ -102,6 +102,28 @@ void NETLIST_PANEL::refresh()
             child->setText(0, QString::fromStdString(text));
             child->setText(1, tr("网络标签"));
         }
+        for (const auto& text : net.port_texts) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(text));
+            child->setText(1, tr("端口"));
+        }
+    }
+    // 总线独立展示：名字展开的 Members 逐一核对同名网络是否存在。
+    for (const auto& bus : netlist.buses) {
+        auto* item = new QTreeWidgetItem(m_tree);
+        item->setText(0, bus.name.empty() ? tr("Bus %1").arg(bus.id.value)
+                                          : QString::fromStdString(bus.name));
+        item->setText(1, bus.members.empty() ? tr("总线")
+                                             : tr("总线 · %1 成员").arg(bus.members.size()));
+        for (const auto& member : bus.members) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(member));
+            const bool exists = std::any_of(netlist.nets.begin(), netlist.nets.end(),
+                                            [&member](const eda::core::Net& net) {
+                                                return net.name == member;
+                                            });
+            child->setText(1, exists ? tr("已找到同名网络") : tr("未找到同名网络"));
+        }
     }
     m_tree->expandAll();
 

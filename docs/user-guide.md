@@ -43,7 +43,7 @@
 
 ## 4. 绘制工具
 
-Draw 页签包含 Select、Wire、NetLabel、Line、Rectangle、Circle、Arc、Polyline、Spline、Point。
+Draw 页签包含 Select、Wire、NetLabel、Port、Bus、Text、Line、Rectangle、Circle、Arc、Polyline、Spline、Point。
 
 | 工具 | 操作 |
 | --- | --- |
@@ -56,10 +56,15 @@ Draw 页签包含 Select、Wire、NetLabel、Line、Rectangle、Circle、Arc、P
 | Point | 左键放置参考点 |
 | Wire | 左键起点后连续左键落点，右键或 `Esc` 结束 |
 | NetLabel | 左键放置，自动命名 `NET1`、`NET2`…，可在属性面板重命名 |
+| Port | 左键放置，自动命名 `P1`、`P2`…；命名所在网络且端口名优先于标签名 |
+| Bus | 左键确定起点与终点；属性面板命名（如 `A[7:0]`），网表面板展开成员清单 |
+| Text | 左键放置默认文字，属性面板编辑内容、字高与旋转 |
 
 - 多段工具按 `Esc` 取消当前绘制。
 - 绘制过程中显示蓝色预览，落点遵循吸附规则。
 - 网络标签参与网表推导，同名标签视为同一网络。
+- 端口与网络标签一样命名网络；同一网络上端口名与标签名不一致时，网表与 ERC 报告命名冲突。
+- 总线不短接任何网络，仅作为命名载体：`A[7:0]` 展开为 `A7`…`A0`，网表面板逐一核对同名网络是否存在。
 
 ## 5. 元器件放置
 
@@ -112,6 +117,9 @@ Draw 页签包含 Select、Wire、NetLabel、Line、Rectangle、Circle、Arc、P
 - Pin：电气类型、方向、长度、可见性。
 - Wire：起点/终点坐标。
 - NetLabel：标签名称与位置。
+- Port：端口名称、旋转与位置。
+- Bus：总线名称（可含位宽区间）与起止点。
+- Text：文字内容、字高、旋转与位置。
 - Line / Rectangle / Point / Circle / Arc / Polyline / Spline：几何参数与样式。
 
 读取只读字段（ID、类型）不可编辑；修改在提交后进入撤销历史。
@@ -119,7 +127,8 @@ Draw 页签包含 Select、Wire、NetLabel、Line、Rectangle、Circle、Arc、P
 ## 10. 网表
 
 - 打开 View 页签「网表」显示/隐藏网表面板。
-- 面板按网络列出连接的引脚、导线与标签。
+- 面板按网络列出连接的引脚、导线、标签与端口。
+- 总线单独列出：命名含位宽区间（如 `A[7:0]`）时展开成员清单，并标注同名网络是否存在。
 - 汇总信息包含网络数、引脚数、单点网络（可能未连接）与标签冲突数。
 - 「导出 CSV…」将当前网表写入文件。
 

@@ -305,6 +305,21 @@ Rect2 point_entity_bounds(const Point2& position, double padding) noexcept {
     return Rect2(position - half, position + half);
 }
 
+// 文字实体的估算包围盒：position 为基线左端点，字宽按 0.6 × 字高估算，
+// 四角随 rotation 旋转后取轴对齐包围盒。
+Rect2 text_bounds(const Text& text) noexcept {
+    const double width = std::max(0.5, 0.6 * text.height * static_cast<double>(text.text.size()));
+    const double height = std::max(0.5, text.height);
+    const double radians = text.rotation * 3.14159265358979323846 / 180.0;
+    const Vector2 along(std::cos(radians), std::sin(radians));
+    const Vector2 up(-std::sin(radians), std::cos(radians));
+    Rect2 result(text.position, text.position);
+    result.extend(text.position + width * along);
+    result.extend(text.position + height * up);
+    result.extend(text.position + width * along + height * up);
+    return result;
+}
+
 Rect2 points_bounds(const std::vector<Point2>& points) noexcept {
     if (points.empty()) {
         return Rect2();
@@ -391,8 +406,14 @@ ObjectType type_of(const Entity& entity) noexcept {
             return ObjectType::Wire;
         } else if constexpr (std::is_same_v<T, Junction>) {
             return ObjectType::Junction;
-        } else {
+        } else if constexpr (std::is_same_v<T, NetLabel>) {
             return ObjectType::NetLabel;
+        } else if constexpr (std::is_same_v<T, Port>) {
+            return ObjectType::Port;
+        } else if constexpr (std::is_same_v<T, Bus>) {
+            return ObjectType::Bus;
+        } else {
+            return ObjectType::Text;
         }
     }, entity);
 }
@@ -427,6 +448,12 @@ std::string_view type_name(ObjectType type) noexcept {
         return "junction";
     case ObjectType::NetLabel:
         return "netlabel";
+    case ObjectType::Port:
+        return "port";
+    case ObjectType::Bus:
+        return "bus";
+    case ObjectType::Text:
+        return "text";
     }
     return "unknown";
 }
@@ -486,8 +513,16 @@ bool is_valid(const Entity& entity) noexcept {
             return value.start.allFinite() && value.end.allFinite();
         } else if constexpr (std::is_same_v<T, Junction>) {
             return value.position.allFinite();
-        } else {
+        } else if constexpr (std::is_same_v<T, NetLabel>) {
             return value.position.allFinite() && std::isfinite(value.rotation);
+        } else if constexpr (std::is_same_v<T, Port>) {
+            return value.position.allFinite() && std::isfinite(value.rotation) &&
+                   !value.name.empty();
+        } else if constexpr (std::is_same_v<T, Bus>) {
+            return value.start.allFinite() && value.end.allFinite();
+        } else {
+            return value.position.allFinite() && std::isfinite(value.rotation) &&
+                   std::isfinite(value.height) && value.height > 0.0 && !value.text.empty();
         }
     }, entity);
 }
@@ -535,10 +570,12 @@ Rect2 bounds(const Entity& entity) noexcept {
             return component_world_bounds(value);
         } else if constexpr (std::is_same_v<T, Pin>) {
             return point_entity_bounds(value.position, 0.5);
-        } else if constexpr (std::is_same_v<T, Wire>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
             return make_rect(value.start, value.end);
         } else if constexpr (std::is_same_v<T, Junction>) {
             return point_entity_bounds(value.position, 0.5);
+        } else if constexpr (std::is_same_v<T, Text>) {
+            return text_bounds(value);
         } else {
             return point_entity_bounds(value.position, 0.5);
         }
@@ -567,7 +604,7 @@ void translate(Entity& entity, const Vector2& delta) noexcept {
         if constexpr (std::is_same_v<T, Line>) {
             value.start += delta;
             value.end += delta;
-        } else if constexpr (std::is_same_v<T, Wire>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
             value.start += delta;
             value.end += delta;
         } else if constexpr (std::is_same_v<T, Component>) {
@@ -581,7 +618,8 @@ void translate(Entity& entity, const Vector2& delta) noexcept {
             }
         } else if constexpr (std::is_same_v<T, Rectangle> || std::is_same_v<T, Point> ||
                              std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel>) {
+                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port> ||
+                             std::is_same_v<T, Text>) {
             value.position += delta;
         }
     }, entity);
@@ -608,11 +646,13 @@ bool hit_test(const Object& object, const Point2& point, double tolerance) noexc
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, Line>) {
             return distance_squared(point, value.start, value.end) <= radius * radius;
-        } else if constexpr (std::is_same_v<T, Wire>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
             return distance_squared(point, value.start, value.end) <= radius * radius;
         } else if constexpr (std::is_same_v<T, Rectangle>) {
             return bounds(object).contains(point);
         } else if constexpr (std::is_same_v<T, Component>) {
+            return bounds(object).contains(point);
+        } else if constexpr (std::is_same_v<T, Text>) {
             return bounds(object).contains(point);
         } else if constexpr (std::is_same_v<T, Point>) {
             return (point - value.position).squaredNorm() <= radius * radius;
@@ -628,7 +668,7 @@ bool hit_test(const Object& object, const Point2& point, double tolerance) noexc
         } else if constexpr (std::is_same_v<T, Spline>) {
             return points_hit(sample_spline(value.points), false, point, radius * radius);
         } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel>) {
+                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port>) {
             return (point - value.position).squaredNorm() <= radius * radius;
         }
         return false;
@@ -645,11 +685,13 @@ bool intersects(const Object& object, const Rect2& rect) noexcept {
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, Line>) {
             return segment_intersects(value.start, value.end, expanded(rect, padding));
-        } else if constexpr (std::is_same_v<T, Wire>) {
+        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus>) {
             return segment_intersects(value.start, value.end, expanded(rect, padding));
         } else if constexpr (std::is_same_v<T, Rectangle>) {
             return bounds(object).intersects(rect);
         } else if constexpr (std::is_same_v<T, Component>) {
+            return bounds(object).intersects(rect);
+        } else if constexpr (std::is_same_v<T, Text>) {
             return bounds(object).intersects(rect);
         } else if constexpr (std::is_same_v<T, Point>) {
             return expanded(rect, padding).contains(value.position);
@@ -665,7 +707,7 @@ bool intersects(const Object& object, const Rect2& rect) noexcept {
         } else if constexpr (std::is_same_v<T, Spline>) {
             return points_intersect(sample_spline(value.points), false, rect, padding);
         } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel>) {
+                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port>) {
             return expanded(rect, padding).contains(value.position);
         }
         return false;

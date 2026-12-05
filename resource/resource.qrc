@@ -45,5 +45,11 @@
         <file>icon/spline.svg</file>
         <file>icon/point.svg</file>
         <file>icon/rect.svg</file>
+        <file>icon/orthogonal.svg</file>
+
+        <!-- Icons for component placement -->
+        <file>icon/resistor.svg</file>
+        <file>icon/capacitor.svg</file>
+        <file>icon/chip.svg</file>
     </qresource>
 </RCC>

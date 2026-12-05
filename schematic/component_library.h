@@ -37,6 +37,7 @@ inline int component_index_from_mime(const QMimeData* data)
 struct COMPONENT_TEMPLATE {
     QString name;
     QString category;
+    QString icon;
     QString reference_prefix;
     eda::core::Component prototype;
     std::vector<eda::core::Pin> pins;
@@ -72,6 +73,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         COMPONENT_TEMPLATE item;
         item.name = QStringLiteral("电阻");
         item.category = QStringLiteral("基础");
+        item.icon = QStringLiteral(":/icon/resistor.svg");
         item.reference_prefix = QStringLiteral("R");
         item.prototype.value = "10k";
         item.prototype.footprint = "0603";
@@ -88,6 +90,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         COMPONENT_TEMPLATE item;
         item.name = QStringLiteral("电容");
         item.category = QStringLiteral("基础");
+        item.icon = QStringLiteral(":/icon/capacitor.svg");
         item.reference_prefix = QStringLiteral("C");
         item.prototype.value = "100nF";
         item.prototype.footprint = "0603";
@@ -107,6 +110,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         COMPONENT_TEMPLATE item;
         item.name = QStringLiteral("芯片");
         item.category = QStringLiteral("芯片");
+        item.icon = QStringLiteral(":/icon/chip.svg");
         item.reference_prefix = QStringLiteral("U");
         item.prototype.value = "LM358";
         item.prototype.footprint = "SOIC-8";

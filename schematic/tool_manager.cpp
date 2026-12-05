@@ -21,6 +21,9 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
 {
     m_select = new QAction(QIcon(":/icon/select.svg"), tr("Select"), this);
     m_draw_wire = new QAction(QIcon(":/icon/polyline.svg"), tr("Wire"), this);
+    m_orthogonal = new QAction(QIcon(":/icon/orthogonal.svg"), tr("正交"), this);
+    m_orthogonal->setCheckable(true);
+    m_orthogonal->setToolTip(tr("正交/自由走线切换（O）"));
     m_draw_wire->setToolTip(tr("布线 (W)"));
     m_draw_line = new QAction(QIcon(":/icon/line.svg"), tr("Line"), this);
     m_draw_circle = new QAction(QIcon(":/icon/circle.svg"), tr("Circle"), this);
@@ -67,13 +70,18 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     const auto& templates = builtin_component_templates();
     for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
         const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
-        auto* action = new QAction(item.name, this);
+        auto* action = new QAction(QIcon(item.icon), item.name, this);
         action->setCheckable(true);
         action->setToolTip(tr("放置%1").arg(item.name));
         group->addAction(action);
         connect(action, &QAction::triggered, this, [this, index] { activate_place(index); });
         m_place_actions.append(action);
     }
+
+    connect(m_orthogonal, &QAction::toggled, this, [this](bool checked) {
+        notify_status(checked ? tr("正交走线：开") : tr("正交走线：关"));
+        refresh();
+    });
 
     activate_select();
 }
@@ -137,6 +145,11 @@ void ToolController::place_component_at(int index, const eda::core::Point2& worl
 void ToolController::refresh()
 {
     emit update_requested();
+}
+
+bool ToolController::orthogonal_mode() const
+{
+    return m_orthogonal != nullptr && m_orthogonal->isChecked();
 }
 
 void ToolController::notify_status(const QString& message)

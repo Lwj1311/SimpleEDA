@@ -49,7 +49,8 @@ void SELECT_ACTION::on_mouse_move(const QPoint& screen, const eda::core::Point2&
         if (m_wire_drag_active) {
             m_current = wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
                                            modifiers.testFlag(Qt::AltModifier),
-                                           modifiers.testFlag(Qt::ShiftModifier));
+                                           m_owner.orthogonal_mode() ||
+                                               modifiers.testFlag(Qt::ShiftModifier));
             m_owner.refresh();
         }
         return;
@@ -94,7 +95,8 @@ void SELECT_ACTION::on_mouse_release(const QPoint& screen, const eda::core::Poin
             const eda::core::Point2 target =
                 wire_snap::resolve(editor.document(), point, m_fixed_endpoint,
                                    modifiers.testFlag(Qt::AltModifier),
-                                   modifiers.testFlag(Qt::ShiftModifier));
+                                   m_owner.orthogonal_mode() ||
+                                       modifiers.testFlag(Qt::ShiftModifier));
             // 避免拖成零长度导线。
             if (!target.isApprox(m_fixed_endpoint, 1e-9) &&
                 !target.isApprox(m_other_endpoint, 1e-9)) {

@@ -29,6 +29,9 @@ public:
     QAction* rectangle_action() const { return m_draw_rectangle; }
     QAction* point_action() const { return m_draw_point; }
     QAction* wire_action() const { return m_draw_wire; }
+    QAction* orthogonal_action() const { return m_orthogonal; }
+    // 正交走线模式：开启后布线/端点拖拽约束到水平、垂直或 45°。
+    bool orthogonal_mode() const;
     const QList<QAction*>& place_actions() const { return m_place_actions; }
 
     void activate_select();
@@ -51,6 +54,7 @@ private:
     std::unique_ptr<BASE_ACTION> m_current_action;
     QAction* m_select = nullptr;
     QAction* m_draw_wire = nullptr;
+    QAction* m_orthogonal = nullptr;
     QAction* m_draw_line = nullptr;
     QAction* m_draw_circle = nullptr;
     QAction* m_draw_arc = nullptr;

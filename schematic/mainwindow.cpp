@@ -41,6 +41,21 @@ void MainWindow::init_ui()
     wireShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(wireShortcut, &QShortcut::activated, this, [this] { m_tools.activate_wire(); });
 
+    // 旋转 / 镜像快捷键同样限定在画布上下文。
+    const auto add_canvas_shortcut = [this](Qt::Key key, auto handler) {
+        auto* shortcut = new QShortcut(QKeySequence(key), m_canvas);
+        shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(shortcut, &QShortcut::activated, this, handler);
+    };
+    add_canvas_shortcut(Qt::Key_Q, [this] { m_editor.rotate_selected_component(1); });
+    add_canvas_shortcut(Qt::Key_E, [this] { m_editor.rotate_selected_component(-1); });
+    add_canvas_shortcut(Qt::Key_H, [this] { m_editor.mirror_selected_component(true); });
+    add_canvas_shortcut(Qt::Key_V, [this] { m_editor.mirror_selected_component(false); });
+    add_canvas_shortcut(Qt::Key_O, [this] {
+        auto* action = m_tools.orthogonal_action();
+        action->setChecked(!action->isChecked());
+    });
+
     connect(&m_tools, &ToolController::status_message, m_status_bar,
             &STATUS_BAR_MANAGER::update_status_message);
     connect(m_canvas, &CANVAS_SHOW::coordinates_changed, this, [this](double x, double y) {
@@ -141,16 +156,16 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
     auto* modify = category->addPanel(tr("修改"));
     auto* rotate_left =
         make_action(QStringLiteral(":/icon/rotate_left.svg"), tr("逆时针"),
-                    tr("选中器件逆时针旋转 90°"));
+                    tr("选中器件逆时针旋转 90°（Q）"));
     auto* rotate_right =
         make_action(QStringLiteral(":/icon/rotate_right.svg"), tr("顺时针"),
-                    tr("选中器件顺时针旋转 90°"));
+                    tr("选中器件顺时针旋转 90°（E）"));
     auto* mirror_horizontal =
         make_action(QStringLiteral(":/icon/mirror_horizontal.svg"), tr("水平镜像"),
-                    tr("选中器件左右翻转"));
+                    tr("选中器件左右翻转（H）"));
     auto* mirror_vertical =
         make_action(QStringLiteral(":/icon/mirror_vertical.svg"), tr("垂直镜像"),
-                    tr("选中器件上下翻转"));
+                    tr("选中器件上下翻转（V）"));
     for (auto* action : {rotate_left, rotate_right, mirror_horizontal, mirror_vertical}) {
         modify->addMediumAction(action);
         m_transform_actions.append(action);
@@ -158,13 +173,13 @@ void MainWindow::create_edit_panel(SARibbonCategory* category)
 
     auto* move = category->addPanel(tr("平移"));
     auto* move_left = make_action(QStringLiteral(":/icon/arrow_left.svg"), tr("左移"),
-                                  tr("选中对象向左平移 1.27mm（Shift + 方向键可精调）"));
+                                  tr("选中对象向左平移 1.27mm（方向键，Shift 精调）"));
     auto* move_right = make_action(QStringLiteral(":/icon/arrow_right.svg"), tr("右移"),
-                                   tr("选中对象向右平移 1.27mm（Shift + 方向键可精调）"));
+                                   tr("选中对象向右平移 1.27mm（方向键，Shift 精调）"));
     auto* move_up = make_action(QStringLiteral(":/icon/arrow_up.svg"), tr("上移"),
-                                tr("选中对象向上平移 1.27mm（Shift + 方向键可精调）"));
+                                tr("选中对象向上平移 1.27mm（方向键，Shift 精调）"));
     auto* move_down = make_action(QStringLiteral(":/icon/arrow_down.svg"), tr("下移"),
-                                  tr("选中对象向下平移 1.27mm（Shift + 方向键可精调）"));
+                                  tr("选中对象向下平移 1.27mm（方向键，Shift 精调）"));
     for (auto* action : {move_left, move_right, move_up, move_down}) {
         move->addSmallAction(action);
         m_move_actions.append(action);
@@ -242,6 +257,7 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     auto* panel = category->addPanel(tr("Draw"));
     panel->addLargeAction(m_tools.select_action());
     panel->addLargeAction(m_tools.wire_action());
+    panel->addMediumAction(m_tools.orthogonal_action());
     panel->addLargeAction(m_tools.line_action());
     panel->addLargeAction(m_tools.circle_action());
     panel->addLargeAction(m_tools.arc_action());

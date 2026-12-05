@@ -26,7 +26,7 @@ void WIRE_DRAW_ACTION::on_activate()
     // 整条折线共用一次撤销事务，逐段落点即时可见。
     m_owner.editor().begin_wire_group();
     m_owner.notify_status(
-        QStringLiteral("布线：左键确定起点（Shift 正交/45°，Alt 自由坐标） / Esc 取消"));
+        QStringLiteral("布线：左键确定起点（Shift 或“正交”按钮约束走线，Alt 自由坐标） / Esc 取消"));
 }
 
 void WIRE_DRAW_ACTION::on_deactivate()
@@ -47,14 +47,15 @@ void WIRE_DRAW_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& po
         return;
     }
 
+    const bool constrain =
+        modifiers.testFlag(Qt::ShiftModifier) || m_owner.orthogonal_mode();
     const eda::core::Point2 target =
-        snapped(point, modifiers.testFlag(Qt::AltModifier),
-                modifiers.testFlag(Qt::ShiftModifier));
+        snapped(point, modifiers.testFlag(Qt::AltModifier), constrain);
     if (!m_start) {
         m_start = target;
         m_current = target;
         m_owner.notify_status(
-            QStringLiteral("布线：左键确定落点（Shift 正交/45°，Alt 自由坐标） / Esc 取消"));
+            QStringLiteral("布线：左键确定落点（Shift 或“正交”按钮约束走线，Alt 自由坐标） / Esc 取消"));
         m_owner.refresh();
         return;
     }
@@ -77,8 +78,9 @@ void WIRE_DRAW_ACTION::on_mouse_move(const QPoint&, const eda::core::Point2& poi
     if (!m_start) {
         return;
     }
-    m_current = snapped(point, modifiers.testFlag(Qt::AltModifier),
-                        modifiers.testFlag(Qt::ShiftModifier));
+    const bool constrain =
+        modifiers.testFlag(Qt::ShiftModifier) || m_owner.orthogonal_mode();
+    m_current = snapped(point, modifiers.testFlag(Qt::AltModifier), constrain);
     m_owner.refresh();
 }
 

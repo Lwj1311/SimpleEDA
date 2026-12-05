@@ -1,0 +1,29 @@
+#ifndef NETLIST_PANEL_H
+#define NETLIST_PANEL_H
+
+#include "core/object.h"
+#include <QWidget>
+
+class QLabel;
+class QTreeWidget;
+class EditorController;
+
+// 网表 Dock：实时展示 derive_netlist 结果，并提供 CSV 导出。
+class NETLIST_PANEL : public QWidget {
+    Q_OBJECT
+public:
+    explicit NETLIST_PANEL(EditorController& editor, QWidget* parent = nullptr);
+
+public slots:
+    void refresh();
+
+private:
+    void export_csv();
+    QString pin_label(eda::core::ObjectId id) const;
+
+    EditorController& m_editor;
+    QLabel* m_summary = nullptr;
+    QTreeWidget* m_tree = nullptr;
+};
+
+#endif // NETLIST_PANEL_H

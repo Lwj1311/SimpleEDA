@@ -46,6 +46,8 @@
         <file>icon/point.svg</file>
         <file>icon/rect.svg</file>
         <file>icon/orthogonal.svg</file>
+        <file>icon/netlabel.svg</file>
+        <file>icon/netlist.svg</file>
 
         <!-- Icons for component placement -->
         <file>icon/resistor.svg</file>

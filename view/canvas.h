@@ -45,6 +45,8 @@ private:
     eda::core::Point2 screen_point(const QPoint& point) const;
     eda::core::Point2 world_point(const QPoint& point) const;
     eda::core::Rect2 viewport_rect() const;
+    // 网络标签文字使用 QPainter 叠加在 OpenGL 场景之上。
+    void draw_net_labels();
 
     EditorController& m_editor;
     ToolController& m_tools;

@@ -140,6 +140,21 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             glVertex2d(value.start.x(), value.start.y());
             glVertex2d(value.end.x(), value.end.y());
             glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
+            // 网络标签基准点：小菱形 + 引线；文字由画布用 QPainter 叠加绘制。
+            constexpr double kSize = 0.45;
+            set_color(stroke);
+            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
+            glBegin(GL_LINE_LOOP);
+            glVertex2d(value.position.x(), value.position.y() - kSize);
+            glVertex2d(value.position.x() + kSize, value.position.y());
+            glVertex2d(value.position.x(), value.position.y() + kSize);
+            glVertex2d(value.position.x() - kSize, value.position.y());
+            glEnd();
+            glBegin(GL_LINES);
+            glVertex2d(value.position.x() + kSize, value.position.y());
+            glVertex2d(value.position.x() + 1.6, value.position.y());
+            glEnd();
         } else if constexpr (std::is_same_v<T, eda::core::Junction>) {
             // 实心圆点：按世界半径绘制，随缩放变化。
             constexpr int kSegments = 16;

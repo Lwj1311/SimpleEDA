@@ -10,6 +10,7 @@
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QWheelEvent>
 
 CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent)
@@ -47,6 +48,35 @@ void CANVAS_SHOW::paintGL()
         }
     }
     m_renderer.end_frame();
+    draw_net_labels();
+}
+
+void CANVAS_SHOW::draw_net_labels()
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QFont font = painter.font();
+    font.setPointSizeF(9.0);
+    painter.setFont(font);
+
+    for (const auto& [id, object] : m_editor.document().objects()) {
+        const auto* label = std::get_if<eda::core::NetLabel>(&object.entity);
+        if (label == nullptr || !object.visible) {
+            continue;
+        }
+        const eda::core::Point2 world = label->position;
+        const eda::core::Point2 screen = m_view.world_to_screen(world);
+        // OpenGL 视口 y 向上，QPainter 的 y 向下，这里做一次翻转。
+        const QPointF anchor(screen.x(), static_cast<double>(height()) - screen.y());
+        const bool selected = m_editor.selection().contains(id);
+        painter.setPen(selected ? QColor(0x00, 0xA6, 0xA6) : QColor(0x1E, 0x6F, 0x5C));
+
+        painter.save();
+        painter.translate(anchor);
+        painter.rotate(-label->rotation);
+        painter.drawText(QPointF(8.0, -4.0), QString::fromStdString(label->text));
+        painter.restore();
+    }
 }
 
 void CANVAS_SHOW::resizeGL(int width, int height)
@@ -133,7 +163,7 @@ namespace {
 bool accepts_component_drag(const QMimeData* mime)
 {
     const int index = component_index_from_mime(mime);
-    return index >= 0 && index < static_cast<int>(builtin_component_templates().size());
+    return index >= 0 && index < static_cast<int>(component_templates().size());
 }
 
 } // namespace
@@ -159,7 +189,7 @@ void CANVAS_SHOW::dragMoveEvent(QDragMoveEvent* event)
 void CANVAS_SHOW::dropEvent(QDropEvent* event)
 {
     const int index = component_index_from_mime(event->mimeData());
-    if (index < 0 || index >= static_cast<int>(builtin_component_templates().size())) {
+    if (index < 0 || index >= static_cast<int>(component_templates().size())) {
         event->ignore();
         return;
     }

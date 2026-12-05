@@ -166,6 +166,8 @@ struct Component {
     std::string value;                  // 值，如 "10k"
     std::string footprint;              // 封装，如 "0603"
     std::string manufacturer_part_number;
+    // 库符号 ID（如 builtin.resistor）；符号几何仍内联在 body。
+    std::string symbol;
     std::vector<Shape> body;            // 符号外形装饰图形（本地坐标，随 position/rotation 变换）
 
     bool operator==(const Component& other) const noexcept {
@@ -173,7 +175,8 @@ struct Component {
                rotation == other.rotation && mirrored == other.mirrored &&
                reference == other.reference && value == other.value &&
                footprint == other.footprint &&
-               manufacturer_part_number == other.manufacturer_part_number && body == other.body;
+               manufacturer_part_number == other.manufacturer_part_number &&
+               symbol == other.symbol && body == other.body;
     }
 };
 

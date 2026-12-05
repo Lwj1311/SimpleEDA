@@ -12,9 +12,11 @@ class SELECTION_FILTER_PANEL;
 class GENERAL_PROPERTY_PANEL;
 class VIEWPORT_PROPERTY_PANEL;
 class COMPONENT_LIBRARY_PANEL;
+class NETLIST_PANEL;
 class STATUS_BAR_MANAGER;
 class QAction;
 class QCloseEvent;
+class QDockWidget;
 
 class MainWindow : public SARibbonMainWindow {
     Q_OBJECT
@@ -59,6 +61,9 @@ private:
     GENERAL_PROPERTY_PANEL* m_general_property_panel = nullptr;
     VIEWPORT_PROPERTY_PANEL* m_view_port_panel = nullptr;
     COMPONENT_LIBRARY_PANEL* m_component_library_panel = nullptr;
+    NETLIST_PANEL* m_netlist_panel = nullptr;
+    QDockWidget* m_netlist_dock = nullptr;
+    QAction* m_netlist_action = nullptr;
     STATUS_BAR_MANAGER* m_status_bar = nullptr;
     QList<QAction*> m_transform_actions;
     QList<QAction*> m_move_actions;

@@ -146,6 +146,20 @@ eda::core::ObjectId EditorController::add_point(const eda::core::Point2& positio
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_net_label(const std::string& text,
+                                                    const eda::core::Point2& position)
+{
+    if (text.empty()) {
+        return {};
+    }
+    eda::core::NetLabel label;
+    label.position = position;
+    label.text = text;
+    const auto change = m_history.add(m_document, label);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
 {
     const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
@@ -301,7 +315,38 @@ void EditorController::update_object(const eda::core::Object& object)
     if (!current || current->locked) {
         return;
     }
-    publish_change(m_history.update(m_document, object));
+
+    eda::core::Object updated = object;
+    std::vector<eda::core::Object> objects;
+    objects.push_back(updated);
+
+    // 引脚的可视/锁定状态必须跟随所属器件。
+    if (const auto* pin = std::get_if<eda::core::Pin>(&updated.entity)) {
+        if (const auto* parent = m_document.find(pin->parent_id)) {
+            updated.visible = parent->visible;
+            updated.locked = parent->locked;
+            objects.front() = updated;
+        }
+    }
+
+    // 器件可视/锁定变化时同步全部引脚，仍作为一步撤销。
+    if (std::holds_alternative<eda::core::Component>(updated.entity)) {
+        for (const auto id : m_document.children_of(updated.id)) {
+            const auto* child = m_document.find(id);
+            if (!child || !std::holds_alternative<eda::core::Pin>(child->entity)) {
+                continue;
+            }
+            if (child->visible == updated.visible && child->locked == updated.locked) {
+                continue;
+            }
+            eda::core::Object pin = *child;
+            pin.visible = updated.visible;
+            pin.locked = updated.locked;
+            objects.push_back(std::move(pin));
+        }
+    }
+
+    publish_change(m_history.update(m_document, objects));
 }
 
 void EditorController::delete_selection()

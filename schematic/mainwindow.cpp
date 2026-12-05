@@ -2,6 +2,7 @@
 
 #include "actions/actions_manager.h"
 #include "dialogs/component_library_panel.h"
+#include "dialogs/netlist_panel.h"
 #include "dialogs/general_property_panel.h"
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/viewport_property_panel.h"
@@ -250,6 +251,17 @@ void MainWindow::create_view_panel(SARibbonCategory* category)
     connect(zoomIn, &QAction::triggered, this, &MainWindow::on_action_zoom_in_triggered);
     connect(zoomOut, &QAction::triggered, this, &MainWindow::on_action_zoom_out_triggered);
     connect(center, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
+
+    auto* netlist = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
+    netlist->setCheckable(true);
+    netlist->setToolTip(tr("显示/隐藏网表（实时推导）"));
+    panel->addMediumAction(netlist);
+    m_netlist_action = netlist;
+    connect(netlist, &QAction::toggled, this, [this](bool checked) {
+        if (m_netlist_dock) {
+            m_netlist_dock->setVisible(checked);
+        }
+    });
 }
 
 void MainWindow::create_draw_panel(SARibbonCategory* category)
@@ -257,6 +269,7 @@ void MainWindow::create_draw_panel(SARibbonCategory* category)
     auto* panel = category->addPanel(tr("Draw"));
     panel->addLargeAction(m_tools.select_action());
     panel->addLargeAction(m_tools.wire_action());
+    panel->addLargeAction(m_tools.net_label_action());
     panel->addMediumAction(m_tools.orthogonal_action());
     panel->addLargeAction(m_tools.line_action());
     panel->addLargeAction(m_tools.circle_action());
@@ -302,6 +315,19 @@ void MainWindow::create_dock_panels()
     libraryDock->setWidget(m_component_library_panel);
     addDockWidget(Qt::LeftDockWidgetArea, libraryDock);
     splitDockWidget(libraryDock, viewportDock, Qt::Vertical);
+
+    m_netlist_dock = new QDockWidget(tr("网表"), this);
+    m_netlist_dock->setObjectName("NetlistDock");
+    m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
+    m_netlist_dock->setWidget(m_netlist_panel);
+    addDockWidget(Qt::RightDockWidgetArea, m_netlist_dock);
+    tabifyDockWidget(propertyDock, m_netlist_dock);
+    m_netlist_dock->hide();
+    connect(m_netlist_dock, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (m_netlist_action) {
+            m_netlist_action->setChecked(visible);
+        }
+    });
 
     connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
             &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);

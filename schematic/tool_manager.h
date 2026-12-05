@@ -29,6 +29,7 @@ public:
     QAction* rectangle_action() const { return m_draw_rectangle; }
     QAction* point_action() const { return m_draw_point; }
     QAction* wire_action() const { return m_draw_wire; }
+    QAction* net_label_action() const { return m_draw_net_label; }
     QAction* orthogonal_action() const { return m_orthogonal; }
     // 正交走线模式：开启后布线/端点拖拽约束到水平、垂直或 45°。
     bool orthogonal_mode() const;
@@ -36,6 +37,7 @@ public:
 
     void activate_select();
     void activate_wire();
+    void activate_net_label();
     // 装载内置库第 index 个模板并进入放置态。
     void activate_place(int index);
     // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
@@ -54,6 +56,7 @@ private:
     std::unique_ptr<BASE_ACTION> m_current_action;
     QAction* m_select = nullptr;
     QAction* m_draw_wire = nullptr;
+    QAction* m_draw_net_label = nullptr;
     QAction* m_orthogonal = nullptr;
     QAction* m_draw_line = nullptr;
     QAction* m_draw_circle = nullptr;

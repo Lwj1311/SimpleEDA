@@ -1,0 +1,157 @@
+#include "netlist_panel.h"
+
+#include "core/connectivity.h"
+#include "editor_controller.h"
+#include <QFile>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QPushButton>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+#include <algorithm>
+
+NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
+    : QWidget(parent)
+    , m_editor(editor)
+{
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(6, 6, 6, 6);
+    layout->setSpacing(6);
+
+    m_summary = new QLabel(this);
+    m_summary->setWordWrap(true);
+    layout->addWidget(m_summary);
+
+    m_tree = new QTreeWidget(this);
+    m_tree->setColumnCount(2);
+    m_tree->setHeaderLabels({tr("网络"), tr("连接")});
+    m_tree->header()->setStretchLastSection(true);
+    m_tree->setColumnWidth(0, 130);
+    m_tree->setAlternatingRowColors(true);
+    layout->addWidget(m_tree, 1);
+
+    auto* buttons = new QHBoxLayout;
+    auto* refresh_button = new QPushButton(tr("刷新"), this);
+    auto* export_button = new QPushButton(tr("导出 CSV…"), this);
+    buttons->addWidget(refresh_button);
+    buttons->addWidget(export_button);
+    buttons->addStretch(1);
+    layout->addLayout(buttons);
+
+    connect(refresh_button, &QPushButton::clicked, this, &NETLIST_PANEL::refresh);
+    connect(export_button, &QPushButton::clicked, this, &NETLIST_PANEL::export_csv);
+    connect(&m_editor, &EditorController::document_changed, this, &NETLIST_PANEL::refresh);
+
+    refresh();
+}
+
+QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
+{
+    const auto* object = m_editor.document().find(id);
+    if (object == nullptr) {
+        return QStringLiteral("?");
+    }
+    const auto* pin = std::get_if<eda::core::Pin>(&object->entity);
+    if (pin == nullptr) {
+        return QStringLiteral("?");
+    }
+    QString reference = QStringLiteral("?");
+    if (const auto* parent = m_editor.document().find(pin->parent_id)) {
+        if (const auto* component = std::get_if<eda::core::Component>(&parent->entity)) {
+            reference = QString::fromStdString(component->reference);
+        }
+    }
+    QString label = reference;
+    if (!pin->number.empty()) {
+        label += QLatin1Char('.') + QString::fromStdString(pin->number);
+    }
+    if (!pin->name.empty()) {
+        label += QStringLiteral(" (") + QString::fromStdString(pin->name) + QLatin1Char(')');
+    }
+    return label;
+}
+
+void NETLIST_PANEL::refresh()
+{
+    m_tree->clear();
+    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor.document());
+
+    int pin_count = 0;
+    int single_pin_nets = 0;
+    for (const auto& net : netlist.nets) {
+        pin_count += static_cast<int>(net.pins.size());
+        if (net.pins.size() == 1) {
+            ++single_pin_nets;
+        }
+
+        auto* item = new QTreeWidgetItem(m_tree);
+        item->setText(0, QString::fromStdString(net.name));
+        item->setText(1, tr("%1 引脚 · %2 导线 · %3 连接点")
+                             .arg(static_cast<int>(net.pins.size()))
+                             .arg(static_cast<int>(net.wires.size()))
+                             .arg(static_cast<int>(net.junctions.size())));
+        for (const auto id : net.pins) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, pin_label(id));
+            child->setText(1, tr("引脚"));
+        }
+        for (const auto& text : net.label_texts) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(text));
+            child->setText(1, tr("网络标签"));
+        }
+    }
+    m_tree->expandAll();
+
+    m_summary->setText(tr("共 %1 个网络、%2 个引脚；%3 个单点网络（可能未连接）%4")
+                           .arg(netlist.nets.size())
+                           .arg(pin_count)
+                           .arg(single_pin_nets)
+                           .arg(netlist.label_conflicts.empty()
+                                    ? QString()
+                                    : tr("；%1 处标签冲突")
+                                          .arg(netlist.label_conflicts.size())));
+}
+
+void NETLIST_PANEL::export_csv()
+{
+    const QString path = QFileDialog::getSaveFileName(this, tr("导出网表"), QString(),
+                                                      tr("CSV 文件 (*.csv);;文本文件 (*.txt)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        m_summary->setText(tr("导出失败：无法写入 %1").arg(path));
+        return;
+    }
+    QString csv = QString(QChar(0xFEFF)) +
+                  QStringLiteral("Network,Pins,Wires,Junctions,Labels\n");
+    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor.document());
+    for (const auto& net : netlist.nets) {
+        QStringList pins;
+        for (const auto id : net.pins) {
+            pins << pin_label(id);
+        }
+        QStringList labels;
+        for (const auto& text : net.label_texts) {
+            labels << QString::fromStdString(text);
+        }
+        csv += QStringLiteral("\"%1\",\"%2\",%3,%4,\"%5\"\n")
+                   .arg(QString::fromStdString(net.name), pins.join(QStringLiteral("; ")))
+                   .arg(static_cast<int>(net.wires.size()))
+                   .arg(static_cast<int>(net.junctions.size()))
+                   .arg(labels.join(QStringLiteral("; ")));
+    }
+    const QByteArray bytes = csv.toUtf8();
+    if (file.write(bytes) != bytes.size()) {
+        m_summary->setText(tr("导出失败：写入不完整"));
+        return;
+    }
+    file.close();
+    m_summary->setText(tr("已导出 %1 个网络到 %2")
+                           .arg(static_cast<int>(netlist.nets.size()))
+                           .arg(path));
+}

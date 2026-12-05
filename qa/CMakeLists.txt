@@ -19,6 +19,7 @@ add_executable(eda_editor_tests
     select_action_test.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
+    ../schematic/component_library.cpp
     ../schematic/interactions/line_draw_action.cpp
     ../schematic/interactions/circle_draw_action.cpp
     ../schematic/interactions/arc_draw_action.cpp
@@ -29,6 +30,7 @@ add_executable(eda_editor_tests
     ../schematic/interactions/select_action.cpp
     ../schematic/interactions/place_component_action.cpp
     ../schematic/interactions/wire_draw_action.cpp
+    ../schematic/interactions/net_label_action.cpp
 )
 target_include_directories(eda_editor_tests PRIVATE
     ${CMAKE_SOURCE_DIR}
@@ -60,6 +62,7 @@ add_executable(eda_view_tests
     ../view/view_manager.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
+    ../schematic/component_library.cpp
     ../schematic/interactions/line_draw_action.cpp
     ../schematic/interactions/circle_draw_action.cpp
     ../schematic/interactions/arc_draw_action.cpp
@@ -70,6 +73,7 @@ add_executable(eda_view_tests
     ../schematic/interactions/select_action.cpp
     ../schematic/interactions/place_component_action.cpp
     ../schematic/interactions/wire_draw_action.cpp
+    ../schematic/interactions/net_label_action.cpp
 )
 target_include_directories(eda_view_tests PRIVATE
     ${CMAKE_SOURCE_DIR}

@@ -32,6 +32,8 @@ public:
     ChangeSet move(Document& document, ObjectId id, const Vector2& delta);
     ChangeSet move(Document& document, const std::vector<ObjectId>& ids, const Vector2& delta);
     ChangeSet update(Document& document, Object object);
+    // 一次提交多个对象更新（如元器件与其引脚），合并为一步撤销。
+    ChangeSet update(Document& document, const std::vector<Object>& objects);
 
     ChangeSet undo(Document& document);
     ChangeSet redo(Document& document);

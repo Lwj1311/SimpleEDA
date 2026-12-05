@@ -4,6 +4,7 @@
 #include "interactions/arc_draw_action.h"
 #include "interactions/circle_draw_action.h"
 #include "interactions/line_draw_action.h"
+#include "interactions/net_label_action.h"
 #include "interactions/place_component_action.h"
 #include "interactions/point_draw_action.h"
 #include "interactions/polyline_draw_action.h"
@@ -21,6 +22,8 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
 {
     m_select = new QAction(QIcon(":/icon/select.svg"), tr("Select"), this);
     m_draw_wire = new QAction(QIcon(":/icon/polyline.svg"), tr("Wire"), this);
+    m_draw_net_label = new QAction(QIcon(":/icon/netlabel.svg"), tr("NetLabel"), this);
+    m_draw_net_label->setToolTip(tr("放置网络标签"));
     m_orthogonal = new QAction(QIcon(":/icon/orthogonal.svg"), tr("正交"), this);
     m_orthogonal->setCheckable(true);
     m_orthogonal->setToolTip(tr("正交/自由走线切换（O）"));
@@ -33,9 +36,10 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     m_draw_rectangle = new QAction(QIcon(":/icon/rect.svg"), tr("Rectangle"), this);
     m_draw_point = new QAction(QIcon(":/icon/point.svg"), tr("Point"), this);
 
-    const QList<QAction*> actions = {m_select,        m_draw_wire,     m_draw_line,
-                                     m_draw_circle,   m_draw_arc,      m_draw_polyline,
-                                     m_draw_spline,   m_draw_rectangle, m_draw_point};
+    const QList<QAction*> actions = {m_select,        m_draw_wire,     m_draw_net_label,
+                                     m_draw_line,     m_draw_circle,   m_draw_arc,
+                                     m_draw_polyline, m_draw_spline,   m_draw_rectangle,
+                                     m_draw_point};
     auto* group = new QActionGroup(this);
     group->setExclusive(true);
     for (QAction* action : actions) {
@@ -45,6 +49,7 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
 
     connect(m_select, &QAction::triggered, this, &ToolController::activate_select);
     connect(m_draw_wire, &QAction::triggered, this, &ToolController::activate_wire);
+    connect(m_draw_net_label, &QAction::triggered, this, &ToolController::activate_net_label);
     connect(m_draw_line, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<LINE_DRAW_ACTION>(*this));
     });
@@ -67,7 +72,7 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
         set_current_action(std::make_unique<POINT_DRAW_ACTION>(*this));
     });
 
-    const auto& templates = builtin_component_templates();
+    const auto& templates = component_templates();
     for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
         const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
         auto* action = new QAction(QIcon(item.icon), item.name, this);
@@ -117,9 +122,15 @@ void ToolController::activate_wire()
     set_current_action(std::make_unique<WIRE_DRAW_ACTION>(*this));
 }
 
+void ToolController::activate_net_label()
+{
+    m_draw_net_label->setChecked(true);
+    set_current_action(std::make_unique<NET_LABEL_ACTION>(*this));
+}
+
 void ToolController::activate_place(int index)
 {
-    const auto& templates = builtin_component_templates();
+    const auto& templates = component_templates();
     if (index < 0 || index >= static_cast<int>(templates.size())) {
         return;
     }
@@ -132,7 +143,7 @@ void ToolController::activate_place(int index)
 
 void ToolController::place_component_at(int index, const eda::core::Point2& world)
 {
-    const auto& templates = builtin_component_templates();
+    const auto& templates = component_templates();
     if (index < 0 || index >= static_cast<int>(templates.size())) {
         return;
     }

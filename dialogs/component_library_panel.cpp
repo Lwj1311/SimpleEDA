@@ -5,16 +5,20 @@
 #include <QApplication>
 #include <QDrag>
 #include <QEvent>
+#include <QFileDialog>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QHash>
 #include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPalette>
 #include <QPen>
 #include <QPolygonF>
+#include <QPushButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -142,6 +146,15 @@ COMPONENT_LIBRARY_PANEL::COMPONENT_LIBRARY_PANEL(ToolController& tools, QWidget*
     m_info->setWordWrap(true);
     layout->addWidget(m_info);
 
+    auto* library_buttons = new QHBoxLayout;
+    auto* import_button = new QPushButton(tr("导入库…"), this);
+    auto* export_button = new QPushButton(tr("导出库…"), this);
+    library_buttons->addWidget(import_button);
+    library_buttons->addWidget(export_button);
+    layout->addLayout(library_buttons);
+    connect(import_button, &QPushButton::clicked, this, &COMPONENT_LIBRARY_PANEL::import_library);
+    connect(export_button, &QPushButton::clicked, this, &COMPONENT_LIBRARY_PANEL::export_library);
+
     populate();
 
     connect(m_search, &QLineEdit::textChanged, this, &COMPONENT_LIBRARY_PANEL::apply_filter);
@@ -159,7 +172,7 @@ void COMPONENT_LIBRARY_PANEL::populate()
 {
     m_tree->clear();
     QHash<QString, QTreeWidgetItem*> categories;
-    const auto& templates = builtin_component_templates();
+    const auto& templates = component_templates();
     for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
         const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
         auto* category = categories.value(item.category);
@@ -211,7 +224,7 @@ void COMPONENT_LIBRARY_PANEL::apply_filter(const QString& text)
 void COMPONENT_LIBRARY_PANEL::update_info()
 {
     const int index = index_of(m_tree->currentItem());
-    const auto& templates = builtin_component_templates();
+    const auto& templates = component_templates();
     if (index < 0 || index >= static_cast<int>(templates.size())) {
         m_info->setText(tr("单击装载，或拖拽到画布放置"));
         return;
@@ -281,4 +294,39 @@ QPixmap COMPONENT_LIBRARY_PANEL::render_thumbnail(const COMPONENT_TEMPLATE& item
                                                   const QSize& size) const
 {
     return draw_thumbnail(item, size, palette());
+}
+
+void COMPONENT_LIBRARY_PANEL::import_library()
+{
+    const QString path =
+        QFileDialog::getOpenFileName(this, tr("导入元器件库"), QString(),
+                                     tr("元器件库 (*.json);;所有文件 (*.*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    QString error;
+    if (!import_component_library(path, &error)) {
+        QMessageBox::warning(this, tr("导入失败"), error);
+        return;
+    }
+    populate();
+    m_info->setText(tr("已导入：%1").arg(path));
+}
+
+void COMPONENT_LIBRARY_PANEL::export_library()
+{
+    const QString path = QFileDialog::getSaveFileName(
+        this, tr("导出元器件库"), QStringLiteral("simpleeda-library.json"),
+        tr("元器件库 (*.json);;所有文件 (*.*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    QString error;
+    if (!export_component_library(path, &error)) {
+        QMessageBox::warning(this, tr("导出失败"), error);
+        return;
+    }
+    m_info->setText(tr("已导出 %1 个符号到 %2")
+                        .arg(static_cast<int>(component_templates().size()))
+                        .arg(path));
 }

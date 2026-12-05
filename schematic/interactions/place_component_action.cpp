@@ -154,6 +154,7 @@ eda::core::Component PLACE_COMPONENT_ACTION::ghost() const
     component.position = snapped(m_cursor);
     component.rotation = rotation_degrees();
     component.mirrored = m_mirrored;
+    component.symbol = m_template.symbol_id.toStdString();
     return component;
 }
 

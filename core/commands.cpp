@@ -416,19 +416,25 @@ ChangeSet CommandHistory::move(Document& document,
 }
 
 ChangeSet CommandHistory::update(Document& document, Object object) {
-    const Object* current = document.find(object.id);
-    if (current == nullptr) {
-        return no_change(document);
+    return update(document, std::vector<Object>{std::move(object)});
+}
+
+ChangeSet CommandHistory::update(Document& document, const std::vector<Object>& objects) {
+    std::vector<Object> before;
+    before.reserve(objects.size());
+    for (const Object& object : objects) {
+        if (const Object* current = document.find(object.id)) {
+            before.push_back(*current);
+        }
     }
-    const Object before = *current;
-    ChangeSet changes = document.update(std::move(object));
+    ChangeSet changes = document.update(objects);
     if (changes.empty()) {
         return changes;
     }
 
     auto command = std::make_unique<Command>();
     command->kind = Command::Kind::Update;
-    command->before = {before};
+    command->before = std::move(before);
     command->after = snapshots(document, changes.updated);
     push(std::move(command));
     return changes;

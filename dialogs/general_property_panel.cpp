@@ -15,6 +15,54 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+
+QString points_to_text(const std::vector<eda::core::Point2>& points)
+{
+    QStringList parts;
+    parts.reserve(static_cast<int>(points.size()));
+    for (const auto& point : points) {
+        parts << QStringLiteral("%1,%2").arg(point.x(), 0, 'f', 3).arg(point.y(), 0, 'f', 3);
+    }
+    return parts.join(QStringLiteral("; "));
+}
+
+bool text_to_points(const QString& text, std::vector<eda::core::Point2>& points)
+{
+    points.clear();
+    const QStringList parts = text.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    for (const QString& part : parts) {
+        const QStringList axes = part.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        if (axes.size() != 2) {
+            points.clear();
+            return false;
+        }
+        bool ok_x = false;
+        bool ok_y = false;
+        const double x = axes[0].trimmed().toDouble(&ok_x);
+        const double y = axes[1].trimmed().toDouble(&ok_y);
+        if (!ok_x || !ok_y) {
+            points.clear();
+            return false;
+        }
+        points.emplace_back(x, y);
+    }
+    return !points.empty();
+}
+
+QStringList pin_type_names()
+{
+    return {QObject::tr("未指定"), QObject::tr("输入"), QObject::tr("输出"),
+            QObject::tr("双向"), QObject::tr("电源"), QObject::tr("无源")};
+}
+
+QStringList pin_orientation_names()
+{
+    return {QObject::tr("右"), QObject::tr("左"), QObject::tr("上"), QObject::tr("下")};
+}
+
+} // namespace
+
 GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget* parent)
     : QWidget(parent)
     , m_editor(editor)
@@ -55,6 +103,10 @@ void GENERAL_PROPERTY_PANEL::refresh()
 
     if (const auto* component = std::get_if<eda::core::Component>(&object->entity)) {
         add_component_group(*component, id);
+    } else if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+        add_pin_group(*pin, id);
+    } else if (const auto* label = std::get_if<eda::core::NetLabel>(&object->entity)) {
+        add_net_label_group(*label, id);
     }
 
     auto* geometry = group(tr("几何"));
@@ -101,6 +153,116 @@ void GENERAL_PROPERTY_PANEL::refresh()
                    [](eda::core::Object& value, double y) {
                        std::get<eda::core::Point>(value.entity).position.y() = y;
                    });
+    } else if (const auto* wire = std::get_if<eda::core::Wire>(&object->entity)) {
+        // 导线端点数值编辑走端点移动命令，保持连接点关系一致。
+        const auto add_wire_number = [this, geometry, id](const QString& name, double value,
+                                                          bool move_start, bool x_axis) {
+            auto* item = new QTreeWidgetItem(geometry);
+            item->setText(0, name);
+            auto* edit = new QLineEdit(QString::number(value, 'f', 3), m_tree);
+            auto* validator = new QDoubleValidator(edit);
+            validator->setNotation(QDoubleValidator::StandardNotation);
+            edit->setValidator(validator);
+            m_tree->setItemWidget(item, 1, edit);
+            connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, move_start, x_axis] {
+                bool ok = false;
+                const double number = edit->text().toDouble(&ok);
+                const auto* current = m_editor.document().find(id);
+                const auto* current_wire =
+                    current ? std::get_if<eda::core::Wire>(&current->entity) : nullptr;
+                if (!ok || !current_wire) {
+                    return;
+                }
+                eda::core::Point2 target = move_start ? current_wire->start : current_wire->end;
+                if (x_axis) {
+                    target.x() = number;
+                } else {
+                    target.y() = number;
+                }
+                m_editor.move_wire_endpoint(id, move_start, target);
+            });
+        };
+        add_wire_number(tr("起点 X"), wire->start.x(), true, true);
+        add_wire_number(tr("起点 Y"), wire->start.y(), true, false);
+        add_wire_number(tr("终点 X"), wire->end.x(), false, true);
+        add_wire_number(tr("终点 Y"), wire->end.y(), false, false);
+    } else if (const auto* junction = std::get_if<eda::core::Junction>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), junction->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Junction>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), junction->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Junction>(value.entity).position.y() = y;
+                   });
+    } else if (const auto* circle = std::get_if<eda::core::Circle>(&object->entity)) {
+        add_number(geometry, tr("圆心 X"), circle->center.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Circle>(value.entity).center.x() = x;
+                   });
+        add_number(geometry, tr("圆心 Y"), circle->center.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Circle>(value.entity).center.y() = y;
+                   });
+        add_number(geometry, tr("半径"), circle->radius, id,
+                   [](eda::core::Object& value, double radius) {
+                       std::get<eda::core::Circle>(value.entity).radius = std::max(0.0, radius);
+                   });
+    } else if (const auto* arc = std::get_if<eda::core::Arc>(&object->entity)) {
+        add_number(geometry, tr("圆心 X"), arc->center.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::Arc>(value.entity).center.x() = x;
+                   });
+        add_number(geometry, tr("圆心 Y"), arc->center.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::Arc>(value.entity).center.y() = y;
+                   });
+        add_number(geometry, tr("半径"), arc->radius, id,
+                   [](eda::core::Object& value, double radius) {
+                       std::get<eda::core::Arc>(value.entity).radius = std::max(0.0, radius);
+                   });
+        add_number(geometry, tr("起始角 (°)"), arc->start_angle, id,
+                   [](eda::core::Object& value, double angle) {
+                       std::get<eda::core::Arc>(value.entity).start_angle = angle;
+                   });
+        add_number(geometry, tr("终止角 (°)"), arc->end_angle, id,
+                   [](eda::core::Object& value, double angle) {
+                       std::get<eda::core::Arc>(value.entity).end_angle = angle;
+                   });
+    } else if (const auto* polyline = std::get_if<eda::core::Polyline>(&object->entity)) {
+        add_text(geometry, tr("顶点 (x,y; ...)"), points_to_text(polyline->points), id,
+                 [](eda::core::Object& value, const QString& text) {
+                     std::vector<eda::core::Point2> points;
+                     if (text_to_points(text, points)) {
+                         std::get<eda::core::Polyline>(value.entity).points = std::move(points);
+                     }
+                 });
+        add_bool(geometry, tr("闭合"), polyline->closed, [this, id](bool checked) {
+            const auto* current = m_editor.document().find(id);
+            if (!current) {
+                return;
+            }
+            auto updated = *current;
+            std::get<eda::core::Polyline>(updated.entity).closed = checked;
+            m_editor.update_object(updated);
+        });
+    } else if (const auto* spline = std::get_if<eda::core::Spline>(&object->entity)) {
+        add_text(geometry, tr("控制点 (x,y; ...)"), points_to_text(spline->points), id,
+                 [](eda::core::Object& value, const QString& text) {
+                     std::vector<eda::core::Point2> points;
+                     if (text_to_points(text, points)) {
+                         std::get<eda::core::Spline>(value.entity).points = std::move(points);
+                     }
+                 });
+    } else if (const auto* label = std::get_if<eda::core::NetLabel>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), label->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::NetLabel>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), label->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::NetLabel>(value.entity).position.y() = y;
+                   });
     }
 
     auto* style = group(tr("样式"));
@@ -108,7 +270,8 @@ void GENERAL_PROPERTY_PANEL::refresh()
                [](eda::core::Object& value, double width) { value.style.line_width = std::max(0.0, width); });
     add_color(style, tr("线条颜色"), object->style.stroke_color, id,
               [](eda::core::Object& value, std::uint32_t color) { value.style.stroke_color = color; });
-    if (std::holds_alternative<eda::core::Rectangle>(object->entity)) {
+    if (std::holds_alternative<eda::core::Rectangle>(object->entity) ||
+        std::holds_alternative<eda::core::Circle>(object->entity)) {
         add_color(style, tr("填充颜色"), object->style.fill_color, id,
                   [](eda::core::Object& value, std::uint32_t color) { value.style.fill_color = color; });
     }
@@ -283,4 +446,87 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
     });
     add_read_only(component_group, tr("引脚数"),
                   QString::number(m_editor.document().children_of(id).size()));
+    add_read_only(component_group, tr("符号"),
+                  component.symbol.empty() ? QStringLiteral("-")
+                                           : QString::fromStdString(component.symbol));
+    add_text(component_group, tr("厂商型号"),
+             QString::fromStdString(component.manufacturer_part_number), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Component>(value.entity).manufacturer_part_number =
+                     text.trimmed().toStdString();
+             });
+}
+
+void GENERAL_PROPERTY_PANEL::add_pin_group(const eda::core::Pin& pin, eda::core::ObjectId id)
+{
+    auto* pin_group = group(tr("引脚"));
+
+    QString parent_reference = QStringLiteral("-");
+    if (const auto* parent = m_editor.document().find(pin.parent_id)) {
+        if (const auto* component = std::get_if<eda::core::Component>(&parent->entity)) {
+            parent_reference = QString::fromStdString(component->reference);
+        }
+    }
+    add_read_only(pin_group, tr("所属器件"), parent_reference);
+    add_text(pin_group, tr("编号"), QString::fromStdString(pin.number), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Pin>(value.entity).number = text.trimmed().toStdString();
+             });
+    add_text(pin_group, tr("名称"), QString::fromStdString(pin.name), id,
+             [](eda::core::Object& value, const QString& text) {
+                 std::get<eda::core::Pin>(value.entity).name = text.trimmed().toStdString();
+             });
+    add_choice(pin_group, tr("电气类型"), pin_type_names(),
+               static_cast<int>(pin.electrical_type), [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Pin>(updated.entity).electrical_type =
+                       static_cast<eda::core::PinElectricalType>(index);
+                   m_editor.update_object(updated);
+               });
+    add_choice(pin_group, tr("方向"), pin_orientation_names(),
+               static_cast<int>(pin.orientation), [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::Pin>(updated.entity).orientation =
+                       static_cast<eda::core::PinOrientation>(index);
+                   m_editor.update_object(updated);
+               });
+    add_number(pin_group, tr("长度 (mm)"), pin.length, id,
+               [](eda::core::Object& value, double length) {
+                   std::get<eda::core::Pin>(value.entity).length = std::max(0.0, length);
+               });
+}
+
+void GENERAL_PROPERTY_PANEL::add_net_label_group(const eda::core::NetLabel& label,
+                                                 eda::core::ObjectId id)
+{
+    auto* label_group = group(tr("网络标签"));
+    add_text(label_group, tr("网络名"), QString::fromStdString(label.text), id,
+             [](eda::core::Object& value, const QString& text) {
+                 const QString trimmed = text.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 std::get<eda::core::NetLabel>(value.entity).text = trimmed.toStdString();
+             });
+
+    int quarter = static_cast<int>(std::lround(label.rotation / 90.0));
+    quarter = ((quarter % 4) + 4) % 4;
+    add_choice(label_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
+               [this, id](int index) {
+                   const auto* current = m_editor.document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::NetLabel>(updated.entity).rotation = index * 90.0;
+                   m_editor.update_object(updated);
+               });
 }

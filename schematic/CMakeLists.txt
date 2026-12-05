@@ -10,6 +10,7 @@ set(VIEW_MANAGER_SRC
 
 set(TOOL_MANAGER_SRC
     tool_manager.cpp
+    component_library.cpp
     editor_controller.cpp
     interactions/line_draw_action.cpp
     interactions/circle_draw_action.cpp
@@ -21,6 +22,7 @@ set(TOOL_MANAGER_SRC
     interactions/select_action.cpp
     interactions/place_component_action.cpp
     interactions/wire_draw_action.cpp
+    interactions/net_label_action.cpp
 )
 
 set(DLG_SRC
@@ -28,6 +30,7 @@ set(DLG_SRC
     ../dialogs/select_filter_panel.cpp
     ../dialogs/general_property_panel.cpp
     ../dialogs/viewport_property_panel.cpp
+    ../dialogs/netlist_panel.cpp
 )
 
 add_executable(SimpleEDA

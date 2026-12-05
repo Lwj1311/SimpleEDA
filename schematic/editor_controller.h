@@ -31,6 +31,8 @@ public:
     eda::core::ObjectId add_line(const eda::core::Point2& start, const eda::core::Point2& end);
     eda::core::ObjectId add_rectangle(const eda::core::Point2& first, const eda::core::Point2& second);
     eda::core::ObjectId add_point(const eda::core::Point2& position);
+    // 放置网络标签；text 为空时忽略。
+    eda::core::ObjectId add_net_label(const std::string& text, const eda::core::Point2& position);
     eda::core::ObjectId add_circle(const eda::core::Point2& center, double radius);
     eda::core::ObjectId add_arc(const eda::core::Point2& center, double radius,
                                 double start_angle, double end_angle);

@@ -32,9 +32,10 @@ inline int component_index_from_mime(const QMimeData* data)
     return ok ? index : -1;
 }
 
-// 内置示例元器件模板：本轮不读取库文件，先提供 R / C / U 三个基础件。
+// 内置示例元器件模板：提供 R / C / U 三个基础件，可再导入外部库。
 // prototype.body 与 pins[].position 均为本地坐标（相对器件原点），随放置位姿变换。
 struct COMPONENT_TEMPLATE {
+    QString symbol_id;   // 库内唯一符号 ID，如 builtin.resistor
     QString name;
     QString category;
     QString icon;
@@ -71,6 +72,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
     // 电阻：矩形本体，左右各一引脚。
     auto resistor = [] {
         COMPONENT_TEMPLATE item;
+        item.symbol_id = QStringLiteral("builtin.resistor");
         item.name = QStringLiteral("电阻");
         item.category = QStringLiteral("基础");
         item.icon = QStringLiteral(":/icon/resistor.svg");
@@ -88,6 +90,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
     // 电容：双极板，左右各一引脚，引脚线端点正好接到极板。
     auto capacitor = [] {
         COMPONENT_TEMPLATE item;
+        item.symbol_id = QStringLiteral("builtin.capacitor");
         item.name = QStringLiteral("电容");
         item.category = QStringLiteral("基础");
         item.icon = QStringLiteral(":/icon/capacitor.svg");
@@ -108,6 +111,7 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
     // 芯片：矩形本体，左侧两输入、右侧一输出。
     auto chip = [] {
         COMPONENT_TEMPLATE item;
+        item.symbol_id = QStringLiteral("builtin.chip");
         item.name = QStringLiteral("芯片");
         item.category = QStringLiteral("芯片");
         item.icon = QStringLiteral(":/icon/chip.svg");
@@ -126,5 +130,12 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
     static const std::vector<COMPONENT_TEMPLATE> templates = {resistor, capacitor, chip};
     return templates;
 }
+
+// 当前库（内置 + 导入）的可变模板列表；索引用于放置工具与拖拽 MIME 载荷。
+std::vector<COMPONENT_TEMPLATE>& component_templates();
+
+// 元器件库 JSON 读写：format_version = 1；导入时按 symbol_id（缺失时按名称）覆盖同名符号。
+bool import_component_library(const QString& path, QString* error);
+bool export_component_library(const QString& path, QString* error);
 
 #endif // COMPONENT_LIBRARY_H

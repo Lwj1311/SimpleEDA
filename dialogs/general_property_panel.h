@@ -35,6 +35,8 @@ private:
     void add_choice(QTreeWidgetItem* group, const QString& name, const QStringList& options,
                     int current, const std::function<void(int)>& callback);
     void add_component_group(const eda::core::Component& component, eda::core::ObjectId id);
+    void add_pin_group(const eda::core::Pin& pin, eda::core::ObjectId id);
+    void add_net_label_group(const eda::core::NetLabel& label, eda::core::ObjectId id);
 
     EditorController& m_editor;
     QTreeWidget* m_tree = nullptr;

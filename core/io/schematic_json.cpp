@@ -317,6 +317,9 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         component.manufacturer_part_number =
             read_string(required(value, "manufacturer_part_number", context),
                         context + ".manufacturer_part_number");
+        if (value.contains("symbol")) {
+            component.symbol = read_string(value.at("symbol"), context + ".symbol");
+        }
 
         const Json& body = required(value, "body", context);
         if (!body.is_array()) {
@@ -414,6 +417,7 @@ Json object_json(const Object& object) {
             value["value"] = entity.value;
             value["footprint"] = entity.footprint;
             value["manufacturer_part_number"] = entity.manufacturer_part_number;
+            value["symbol"] = entity.symbol;
             Json body = Json::array();
             for (const Shape& shape : entity.body) {
                 body.push_back(shape_json(shape));

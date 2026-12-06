@@ -5,6 +5,20 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(Windows) Launch",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/Ninja-Debug/Debug/bin/SimpleEDAd.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "console": "internalConsole",
+            "env": {
+                "PATH": "D:/Qt/6.10.2/msvc2022_64/bin;${workspaceFolder}/3rdlib/bin;${env:PATH}"
+            }
+        },
+        {
             "name": "SimpleEDA (CodeLLDB)",
             "type": "lldb",
             "request": "launch",

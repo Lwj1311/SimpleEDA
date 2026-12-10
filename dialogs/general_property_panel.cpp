@@ -119,6 +119,26 @@ void GENERAL_PROPERTY_PANEL::refresh()
     add_read_only(basic, tr("类型"),
                   QString::fromLatin1(eda::core::type_name(eda::core::type_of(*object)).data()));
 
+    const bool is_pin = std::holds_alternative<eda::core::Pin>(object->entity);
+    add_bool(basic, tr("可见"), object->visible, [this, id](bool checked) {
+        m_editor.set_object_visible(id, checked);
+    });
+    if (is_pin) {
+        // 引脚的锁定状态跟随所属器件，只读展示。
+        add_read_only(basic, tr("锁定"), object->locked ? tr("跟随器件（已锁定）") : tr("跟随器件"));
+    } else {
+        add_bool(basic, tr("锁定"), object->locked, [this, id](bool checked) {
+            m_editor.set_object_locked(id, checked);
+        });
+    }
+    if (object->locked) {
+        // 锁定对象仍可选中，但其余属性只读，解锁后恢复编辑。
+        add_read_only(basic, tr("状态"),
+                      is_pin ? tr("所属器件已锁定，仅可切换可见性")
+                             : tr("已锁定，解锁后可编辑其他属性"));
+        return;
+    }
+
     if (const auto* component = std::get_if<eda::core::Component>(&object->entity)) {
         add_component_group(*component, id);
     } else if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {

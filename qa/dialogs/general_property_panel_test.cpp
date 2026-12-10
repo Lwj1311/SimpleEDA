@@ -266,3 +266,50 @@ TEST(GeneralPropertyPanelTest, MirrorCheckboxTogglesComponentMirror)
     EXPECT_FALSE(component->mirrored);
     EXPECT_TRUE(positions_equal(before, sorted_pin_positions(fixture.editor.document(), id)));
 }
+
+TEST(GeneralPropertyPanelTest, ObjectVisibilityAndLockCheckboxesWriteThrough)
+{
+    PropertyFixture fixture;
+    const ObjectId id = find_component_id(fixture.editor.document(), "R1");
+    ASSERT_TRUE(id);
+    fixture.refresh(id);
+
+    auto* visible = qobject_cast<QCheckBox*>(field_widget(fixture.tree, "对象", "可见"));
+    auto* locked = qobject_cast<QCheckBox*>(field_widget(fixture.tree, "对象", "锁定"));
+    ASSERT_NE(visible, nullptr);
+    ASSERT_NE(locked, nullptr);
+    EXPECT_TRUE(visible->isChecked());
+    EXPECT_FALSE(locked->isChecked());
+
+    // 隐藏后仍保留选择，便于立即恢复显示。
+    visible->setChecked(false);
+    ASSERT_NE(fixture.editor.document().find(id), nullptr);
+    EXPECT_FALSE(fixture.editor.document().find(id)->visible);
+    EXPECT_TRUE(fixture.editor.is_selected(id));
+    visible->setChecked(true);
+    EXPECT_TRUE(fixture.editor.document().find(id)->visible);
+
+    // 锁定器件时引脚同步锁定，并收起其余属性分组。
+    locked->setChecked(true);
+    ASSERT_NE(fixture.editor.document().find(id), nullptr);
+    EXPECT_TRUE(fixture.editor.document().find(id)->locked);
+    for (const auto pin_id : fixture.editor.document().children_of(id)) {
+        ASSERT_NE(fixture.editor.document().find(pin_id), nullptr);
+        EXPECT_TRUE(fixture.editor.document().find(pin_id)->locked);
+    }
+
+    fixture.panel.refresh();
+    auto* unlock = qobject_cast<QCheckBox*>(field_widget(fixture.tree, "对象", "锁定"));
+    ASSERT_NE(unlock, nullptr);
+    EXPECT_TRUE(unlock->isChecked());
+    EXPECT_NE(field_widget(fixture.tree, "对象", "状态"), nullptr);
+    EXPECT_EQ(field_widget(fixture.tree, "元器件", "位号"), nullptr);
+
+    unlock->setChecked(false);
+    ASSERT_NE(fixture.editor.document().find(id), nullptr);
+    EXPECT_FALSE(fixture.editor.document().find(id)->locked);
+    for (const auto pin_id : fixture.editor.document().children_of(id)) {
+        ASSERT_NE(fixture.editor.document().find(pin_id), nullptr);
+        EXPECT_FALSE(fixture.editor.document().find(pin_id)->locked);
+    }
+}

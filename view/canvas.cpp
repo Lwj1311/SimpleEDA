@@ -229,6 +229,13 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
             std::find(hidden.begin(), hidden.end(), object->id) != hidden.end()) {
             continue;
         }
+        // 器件隐藏时其引脚文字也不再绘制。
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            const auto* parent = m_editor.document().find(pin->parent_id);
+            if (parent != nullptr && !parent->visible) {
+                continue;
+            }
+        }
         draw_entity(object->entity, object->style, m_editor.selection().contains(object->id));
     }
     // 工具预览中的文字同样叠加显示（放置/拖动时可见）。

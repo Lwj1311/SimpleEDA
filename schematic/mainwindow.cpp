@@ -433,6 +433,9 @@ void MainWindow::populate_view_menu(QMenu* view_menu)
     connect(center, &QAction::triggered, this, &MainWindow::on_action_center_view_triggered);
 
     view_menu->addSeparator();
+    auto* showAll = view_menu->addAction(tr("显示全部隐藏对象"));
+    showAll->setStatusTip(tr("将所有隐藏对象恢复为可见"));
+    connect(showAll, &QAction::triggered, this, [this] { m_editor.show_all_objects(); });
     view_menu->addAction(m_netlist_action);
     view_menu->addSeparator();
 

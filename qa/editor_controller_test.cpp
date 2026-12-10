@@ -96,6 +96,48 @@ TEST(EditorControllerTest, FilterAppliesToWireAndTextTypes)
     EXPECT_TRUE(editor.selected_ids().empty());
 }
 
+TEST(EditorControllerTest, LockedObjectStaysSelectableButCannotMoveOrDelete)
+{
+    EditorController editor;
+    const ObjectId line = editor.add_line(Point2(0, 0), Point2(10, 0));
+    editor.select_only(line);
+    editor.set_object_locked(line, true);
+
+    // 锁定后仍保留选择并可按点位命中，否则无法在属性面板中解锁。
+    EXPECT_TRUE(editor.is_selected(line));
+    EXPECT_TRUE(editor.hit_test(Point2(5, 0)) == line);
+
+    editor.move_selected(Vector2(1, 0));
+    editor.delete_selection();
+    ASSERT_NE(editor.document().find(line), nullptr);
+    EXPECT_DOUBLE_EQ(std::get<Line>(editor.document().find(line)->entity).start.x(), 0.0);
+
+    editor.set_object_locked(line, false);
+    ASSERT_TRUE(editor.is_selected(line));
+    editor.move_selected(Vector2(1, 0));
+    EXPECT_DOUBLE_EQ(std::get<Line>(editor.document().find(line)->entity).start.x(), 1.0);
+}
+
+TEST(EditorControllerTest, HiddenObjectKeepsSelectionAndCanBeShownAgain)
+{
+    EditorController editor;
+    const ObjectId line = editor.add_line(Point2(0, 0), Point2(10, 0));
+    editor.select_only(line);
+
+    editor.set_object_visible(line, false);
+    ASSERT_NE(editor.document().find(line), nullptr);
+    EXPECT_FALSE(editor.document().find(line)->visible);
+    // 隐藏后保留选择以便立即取消隐藏，但不再参与点选。
+    EXPECT_TRUE(editor.is_selected(line));
+    EXPECT_FALSE(editor.hit_test(Point2(5, 0)));
+
+    editor.show_all_objects();
+    EXPECT_TRUE(editor.document().find(line)->visible);
+
+    editor.undo();
+    EXPECT_FALSE(editor.document().find(line)->visible);
+}
+
 TEST(EditorControllerTest, JsonRoundTripAndFailedOpenPreserveState)
 {
     const auto directory = std::filesystem::temp_directory_path();

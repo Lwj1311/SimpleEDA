@@ -387,8 +387,52 @@ eda::core::ObjectId EditorController::selected_component_id() const
 
 void EditorController::update_object(const eda::core::Object& object)
 {
+    apply_object_update(object, false);
+}
+
+void EditorController::set_object_visible(eda::core::ObjectId id, bool visible)
+{
+    const auto* current = m_document.find(id);
+    if (!current || current->visible == visible) {
+        return;
+    }
+    eda::core::Object updated = *current;
+    updated.visible = visible;
+    apply_object_update(updated, true);
+}
+
+void EditorController::set_object_locked(eda::core::ObjectId id, bool locked)
+{
+    const auto* current = m_document.find(id);
+    if (!current || current->locked == locked) {
+        return;
+    }
+    eda::core::Object updated = *current;
+    updated.locked = locked;
+    apply_object_update(updated, true);
+}
+
+void EditorController::show_all_objects()
+{
+    std::vector<eda::core::Object> updates;
+    for (const auto& [id, object] : m_document.objects()) {
+        (void)id;
+        if (!object.visible) {
+            eda::core::Object shown = object;
+            shown.visible = true;
+            updates.push_back(std::move(shown));
+        }
+    }
+    if (updates.empty()) {
+        return;
+    }
+    publish_change(m_history.update(m_document, updates));
+}
+
+void EditorController::apply_object_update(const eda::core::Object& object, bool allow_locked)
+{
     const auto* current = m_document.find(object.id);
-    if (!current || current->locked) {
+    if (!current || (current->locked && !allow_locked)) {
         return;
     }
 
@@ -396,27 +440,25 @@ void EditorController::update_object(const eda::core::Object& object)
     std::vector<eda::core::Object> objects;
     objects.push_back(updated);
 
-    // 引脚的可视/锁定状态必须跟随所属器件。
+    // 引脚的锁定状态必须跟随所属器件；可见性允许单独开关。
     if (const auto* pin = std::get_if<eda::core::Pin>(&updated.entity)) {
         if (const auto* parent = m_document.find(pin->parent_id)) {
-            updated.visible = parent->visible;
             updated.locked = parent->locked;
             objects.front() = updated;
         }
     }
 
-    // 器件可视/锁定变化时同步全部引脚，仍作为一步撤销。
+    // 器件锁定状态变化时同步全部引脚，仍作为一步撤销。
     if (std::holds_alternative<eda::core::Component>(updated.entity)) {
         for (const auto id : m_document.children_of(updated.id)) {
             const auto* child = m_document.find(id);
             if (!child || !std::holds_alternative<eda::core::Pin>(child->entity)) {
                 continue;
             }
-            if (child->visible == updated.visible && child->locked == updated.locked) {
+            if (child->locked == updated.locked) {
                 continue;
             }
             eda::core::Object pin = *child;
-            pin.visible = updated.visible;
             pin.locked = updated.locked;
             objects.push_back(std::move(pin));
         }
@@ -759,7 +801,7 @@ eda::core::ObjectId EditorController::hit_test(const eda::core::Point2& point) c
     });
     const auto matches = [&](eda::core::ObjectId id, bool want_pin) {
         const auto* object = m_document.find(id);
-        if (!object || !object->visible || object->locked || !type_allowed(*object)) {
+        if (!object || !object->visible || !type_allowed(*object)) {
             return false;
         }
         if ((eda::core::type_of(*object) == eda::core::ObjectType::Pin) != want_pin) {
@@ -797,7 +839,7 @@ void EditorController::select_only(eda::core::ObjectId id)
     const auto previous = m_selection.ids();
     m_selection.clear();
     const auto* object = m_document.find(id);
-    if (object && object->visible && !object->locked && type_allowed(*object)) {
+    if (object && object->visible && type_allowed(*object)) {
         m_selection.add(id);
     }
     if (previous != m_selection.ids()) {
@@ -812,7 +854,7 @@ void EditorController::toggle_selection(eda::core::ObjectId id)
         m_selection.remove(id);
     } else {
         const auto* object = m_document.find(id);
-        if (object && object->visible && !object->locked && type_allowed(*object)) {
+        if (object && object->visible && type_allowed(*object)) {
             m_selection.add(id);
         }
     }
@@ -832,7 +874,7 @@ void EditorController::select_rectangle(const eda::core::Point2& first,
     std::vector<eda::core::ObjectId> hits;
     for (const auto id : m_scene.query(rect)) {
         const auto* object = m_document.find(id);
-        if (object && object->visible && !object->locked && type_allowed(*object) &&
+        if (object && object->visible && type_allowed(*object) &&
             eda::core::intersects(*object, rect)) {
             hits.push_back(id);
         }
@@ -840,7 +882,7 @@ void EditorController::select_rectangle(const eda::core::Point2& first,
     // 框选命中器件时连同其 Pin 一起选中，避免半选状态。
     for (const auto id : m_document.expand_with_children(hits)) {
         const auto* object = m_document.find(id);
-        if (object && object->visible && !object->locked && type_allowed(*object)) {
+        if (object && object->visible && type_allowed(*object)) {
             m_selection.add(id);
         }
     }
@@ -861,7 +903,7 @@ void EditorController::select_all()
     }
     for (const auto id : m_document.expand_with_children(ids)) {
         const auto* object = m_document.find(id);
-        if (object && object->visible && !object->locked && type_allowed(*object)) {
+        if (object && object->visible && type_allowed(*object)) {
             m_selection.add(id);
         }
     }
@@ -902,7 +944,7 @@ void EditorController::publish_change(const eda::core::ChangeSet& change, bool m
     m_selection.prune(m_document);
     for (const auto id : std::vector<eda::core::ObjectId>(m_selection.ids())) {
         const auto* object = m_document.find(id);
-        if (!object || !object->visible || object->locked || !type_allowed(*object)) {
+        if (!object || !type_allowed(*object)) {
             m_selection.remove(id);
         }
     }

@@ -82,9 +82,17 @@ void RENDERER::render_scene(const eda::core::Document& document, const eda::core
             continue;
         }
         const auto* object = document.find(id);
-        if (object && object->visible) {
-            draw_shape(object->entity, object->style, selection.contains(id));
+        if (!object || !object->visible) {
+            continue;
         }
+        // 器件隐藏时其引脚一并隐藏，即使引脚自身的可见标志仍为真。
+        if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
+            const auto* parent = document.find(pin->parent_id);
+            if (parent != nullptr && !parent->visible) {
+                continue;
+            }
+        }
+        draw_shape(object->entity, object->style, selection.contains(id));
     }
 }
 

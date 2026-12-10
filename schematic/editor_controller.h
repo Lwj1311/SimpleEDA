@@ -77,6 +77,12 @@ public:
     // 镜像当前选中的器件：horizontal 为左右翻转，否则上下翻转（等价于水平镜像 + 旋转 180°）。
     void mirror_selected_component(bool horizontal);
     void update_object(const eda::core::Object& object);
+    // 切换对象可见性；隐藏对象仍保留选择，便于立即恢复显示。
+    void set_object_visible(eda::core::ObjectId id, bool visible);
+    // 切换对象锁定；锁定对象仍可选中，但不能移动、删除或编辑几何属性。
+    void set_object_locked(eda::core::ObjectId id, bool locked);
+    // 恢复所有隐藏对象为可见，一步撤销。
+    void show_all_objects();
     void delete_selection();
     void move_selected(const eda::core::Vector2& delta);
 
@@ -128,6 +134,8 @@ private:
     };
 
     void publish_change(const eda::core::ChangeSet& change, bool modifies_document = true);
+    // 统一的对象更新逻辑；allow_locked 用于放行可见/锁定属性自身的切换。
+    void apply_object_update(const eda::core::Object& object, bool allow_locked);
     void change_z_order(ZOrderOperation operation);
     void set_dirty(bool dirty);
     bool type_allowed(const eda::core::Object& object) const;

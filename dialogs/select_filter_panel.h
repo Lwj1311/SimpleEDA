@@ -2,7 +2,7 @@
 #define SELECT_FILTER_PANEL_H
 
 #include <QWidget>
-#include <QList>
+#include <vector>
 #include "selection_mask.h"
 
 class QCheckBox;
@@ -16,9 +16,15 @@ signals:
     void filter_changed(const SELECTION_MASK& mask);
 
 private:
+    // 复选框与掩码字段一一对应，避免按控件下标硬编码类型顺序。
+    struct FILTER_ENTRY {
+        QCheckBox* box = nullptr;
+        bool SELECTION_MASK::*member = nullptr;
+    };
+
     void update_mask();
 
-    QList<QCheckBox*> m_checkBoxes;
+    std::vector<FILTER_ENTRY> m_entries;
     QCheckBox* m_cbAll = nullptr;
 };
 

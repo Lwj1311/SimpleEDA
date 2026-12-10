@@ -932,22 +932,31 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
     case eda::core::ObjectType::Point:
         return m_filter.point;
     case eda::core::ObjectType::Circle:
+        return m_filter.circle;
     case eda::core::ObjectType::Arc:
+        return m_filter.arc;
     case eda::core::ObjectType::Polyline:
+        return m_filter.polyline;
     case eda::core::ObjectType::Spline:
-        return true;
+        return m_filter.spline;
     case eda::core::ObjectType::Component:
         return m_filter.component;
     case eda::core::ObjectType::Pin:
         return m_filter.pin;
     case eda::core::ObjectType::Wire:
+        return m_filter.wire;
     case eda::core::ObjectType::Junction:
+        return m_filter.junction;
     case eda::core::ObjectType::NetLabel:
+        return m_filter.net_label;
     case eda::core::ObjectType::Port:
+        return m_filter.port;
     case eda::core::ObjectType::Bus:
+        return m_filter.bus;
     case eda::core::ObjectType::BusEntry:
+        return m_filter.bus_entry;
     case eda::core::ObjectType::Text:
-        return true;
+        return m_filter.text;
     }
     return false;
 }

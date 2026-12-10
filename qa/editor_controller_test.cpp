@@ -76,6 +76,26 @@ TEST(EditorControllerTest, FilterPrunesSelectionAndControllersAreIndependent)
     EXPECT_TRUE(second.can_undo());
 }
 
+TEST(EditorControllerTest, FilterAppliesToWireAndTextTypes)
+{
+    EditorController editor;
+    const ObjectId wire = editor.add_wire(Point2(0, 0), Point2(5, 0));
+    const ObjectId text = editor.add_text("note", Point2(1, 1));
+    editor.select_all();
+    ASSERT_EQ(editor.selected_ids().size(), 2u);
+
+    // 关闭导线后，导线应被移出选择，但文档中的对象仍保留。
+    SELECTION_MASK filter;
+    filter.wire = false;
+    editor.set_filter(filter);
+    EXPECT_EQ(editor.selected_ids(), std::vector<ObjectId>({text}));
+    EXPECT_NE(editor.document().find(wire), nullptr);
+
+    filter.text = false;
+    editor.set_filter(filter);
+    EXPECT_TRUE(editor.selected_ids().empty());
+}
+
 TEST(EditorControllerTest, JsonRoundTripAndFailedOpenPreserveState)
 {
     const auto directory = std::filesystem::temp_directory_path();

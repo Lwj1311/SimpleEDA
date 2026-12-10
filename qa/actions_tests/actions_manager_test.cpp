@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 #include <QApplication>
 #include <QAction>
+#include <QKeySequence>
 
 class ActionsManagerTest : public ::testing::Test
 {
@@ -47,9 +48,11 @@ TEST_F(ActionsManagerTest, FileActions)
     // Test that file actions are created correctly
     QAction* action_new = manager->get_action_new();
     EXPECT_NE(action_new, nullptr);
-    
+    EXPECT_EQ(action_new->shortcut(), QKeySequence::New);
+
     QAction* action_open = manager->get_action_open();
     EXPECT_NE(action_open, nullptr);
+    EXPECT_EQ(action_open->shortcut(), QKeySequence::Open);
     
     QAction* action_save = manager->get_action_save();
     EXPECT_NE(action_save, nullptr);

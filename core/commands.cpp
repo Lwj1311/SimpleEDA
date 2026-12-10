@@ -63,12 +63,12 @@ bool point_on_segment_interior(const Point2& point, const Point2& start, const P
     return (point - (start + t * segment)).squaredNorm() <= tolerance * tolerance;
 }
 
-// 旧端点是否仍需要连接点：有引脚、其他导线端点，或两条以上其他导线在此交汇。
-bool wire_endpoint_supported(const Document& document, const Point2& point, ObjectId ignore,
-                             double tolerance) {
+// 指定位置是否仍被电气连接支撑：有引脚、其他导线端点，或两条以上导线交汇。
+bool point_supported(const Document& document, const Point2& point,
+                     const std::set<ObjectId>& ignored, double tolerance) {
     int crossings = 0;
     for (const auto& [id, object] : document.objects()) {
-        if (id == ignore) {
+        if (ignored.contains(id)) {
             continue;
         }
         if (const auto* pin = std::get_if<Pin>(&object.entity)) {
@@ -90,6 +90,48 @@ bool wire_endpoint_supported(const Document& document, const Point2& point, Obje
         }
     }
     return crossings >= 2;
+}
+
+// 旧端点是否仍需要连接点：忽略正在移动的导线本身。
+bool wire_endpoint_supported(const Document& document, const Point2& point, ObjectId ignore,
+                             double tolerance) {
+    return point_supported(document, point, {ignore}, tolerance);
+}
+
+// 删除导线后清理孤立的连接点：仅考虑原本落在被删导线上的 Junction；
+// 删除后若该点不再被引脚、其他导线端点或至少两条导线交汇支撑，则一并删除。
+std::vector<ObjectId> orphaned_junction_ids(const Document& document,
+                                            const std::vector<ObjectId>& removed_ids) {
+    constexpr double kEpsilon = 0.01;
+    const std::set<ObjectId> removed(removed_ids.begin(), removed_ids.end());
+
+    std::vector<const Wire*> removed_wires;
+    for (const auto& [id, object] : document.objects()) {
+        const auto* wire = std::get_if<Wire>(&object.entity);
+        if (wire != nullptr && removed.contains(id)) {
+            removed_wires.push_back(wire);
+        }
+    }
+    if (removed_wires.empty()) {
+        return {};
+    }
+
+    std::vector<ObjectId> result;
+    for (const auto& [id, object] : document.objects()) {
+        const auto* junction = std::get_if<Junction>(&object.entity);
+        if (junction == nullptr || removed.contains(id)) {
+            continue;
+        }
+        const bool on_removed_wire = std::any_of(
+            removed_wires.begin(), removed_wires.end(), [&junction, kEpsilon](const Wire* wire) {
+                return distance_squared(junction->position, wire->start, wire->end) <=
+                       kEpsilon * kEpsilon;
+            });
+        if (on_removed_wire && !point_supported(document, junction->position, removed, kEpsilon)) {
+            result.push_back(id);
+        }
+    }
+    return result;
 }
 
 } // namespace
@@ -369,8 +411,13 @@ ChangeSet CommandHistory::remove(Document& document, ObjectId id) {
 }
 
 ChangeSet CommandHistory::remove(Document& document, const std::vector<ObjectId>& ids) {
-    // 级联删除的子对象（Component 的 Pin）必须一并快照，否则撤销会丢失 Pin。
-    const std::vector<ObjectId> ordered_ids = document.expand_with_children(ids);
+    // 级联删除的子对象（Component 的 Pin）与因导线删除而孤立的 Junction
+    // 必须一并快照，否则撤销会丢失它们。
+    const std::vector<ObjectId> expanded_ids = document.expand_with_children(ids);
+    std::vector<ObjectId> ordered_ids = expanded_ids;
+    for (const ObjectId junction_id : orphaned_junction_ids(document, expanded_ids)) {
+        ordered_ids.push_back(junction_id);
+    }
     const std::vector<Object> before = snapshots(document, ordered_ids);
     ChangeSet changes = document.remove(ordered_ids);
     if (changes.empty()) {

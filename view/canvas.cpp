@@ -80,15 +80,85 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
         font.setPointSizeF(9.0);
         return font;
     };
+    // 以给定点为水平中心绘制文本（基线对齐），用于器件位号/值。
+    const auto draw_centered = [&painter](const QPointF& anchor, const QString& text) {
+        const QFontMetricsF metrics(painter.font());
+        painter.drawText(QPointF(anchor.x() - metrics.horizontalAdvance(text) * 0.5, anchor.y()),
+                         text);
+    };
 
     // 统一绘制一个实体的文字部分；selected 仅文档对象可能为真。
-    const auto draw_entity = [this, &painter, &anchor_of, &annotation_font, &selected_color](
-                                 const eda::core::Entity& entity,
-                                 const eda::core::Style& style, bool selected) {
+    const auto draw_entity = [this, &painter, &anchor_of, &annotation_font, &draw_centered,
+                              &selected_color](const eda::core::Entity& entity,
+                                               const eda::core::Style& style, bool selected) {
         std::visit(
             [&](const auto& value) {
                 using T = std::decay_t<decltype(value)>;
-                if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
+                if constexpr (std::is_same_v<T, eda::core::Component>) {
+                    // 位号画在本体上方、值画在下方；文字保持水平，不随器件旋转。
+                    eda::core::Rect2 bounds;
+                    bool has_bounds = false;
+                    for (const eda::core::Shape& shape : value.body) {
+                        const eda::core::Rect2 shape_bounds = eda::core::transformed_bounds(
+                            shape, value.position, value.rotation, value.mirrored);
+                        if (shape_bounds.isEmpty()) {
+                            continue;
+                        }
+                        if (!has_bounds) {
+                            bounds = shape_bounds;
+                            has_bounds = true;
+                        } else {
+                            bounds.extend(shape_bounds);
+                        }
+                    }
+                    if (!has_bounds) {
+                        bounds = eda::core::Rect2(value.position - eda::core::Vector2(2.0, 1.0),
+                                                  value.position + eda::core::Vector2(2.0, 1.0));
+                    }
+                    painter.setFont(annotation_font());
+                    if (!value.reference.empty()) {
+                        painter.setPen(selected ? selected_color : QColor(0x24, 0x36, 0x4B));
+                        const eda::core::Point2 anchor(bounds.center().x(),
+                                                       bounds.max().y() + 1.2);
+                        draw_centered(anchor_of(anchor) + QPointF(0.0, -2.0),
+                                      QString::fromStdString(value.reference));
+                    }
+                    if (!value.value.empty()) {
+                        painter.setPen(selected ? selected_color : QColor(0x4A, 0x4A, 0x4A));
+                        const eda::core::Point2 anchor(bounds.center().x(),
+                                                       bounds.min().y() - 1.2);
+                        draw_centered(anchor_of(anchor) + QPointF(0.0, 10.0),
+                                      QString::fromStdString(value.value));
+                    }
+                } else if constexpr (std::is_same_v<T, eda::core::Pin>) {
+                    // 引脚编号靠近连接端点，引脚名贴近本体一侧。
+                    painter.setFont(annotation_font());
+                    painter.setPen(selected ? selected_color : QColor(0x5A, 0x5A, 0x5A));
+                    const eda::core::Vector2 direction =
+                        eda::core::orientation_direction(value.orientation);
+                    const eda::core::Point2 body_end =
+                        value.position + direction * value.length;
+                    if (!value.number.empty()) {
+                        const eda::core::Point2 middle = (value.position + body_end) * 0.5;
+                        painter.drawText(anchor_of(middle) + QPointF(4.0, -4.0),
+                                         QString::fromStdString(value.number));
+                    }
+                    if (!value.name.empty()) {
+                        const QString name = QString::fromStdString(value.name);
+                        const QFontMetricsF metrics(painter.font());
+                        const double text_width = metrics.horizontalAdvance(name);
+                        const QPointF inside = anchor_of(body_end + direction * 0.8);
+                        if (direction.x() > 0.5) {
+                            painter.drawText(inside + QPointF(4.0, 3.0), name);
+                        } else if (direction.x() < -0.5) {
+                            painter.drawText(inside + QPointF(-4.0 - text_width, 3.0), name);
+                        } else if (direction.y() > 0.0) {
+                            painter.drawText(inside + QPointF(-text_width * 0.5, -4.0), name);
+                        } else {
+                            painter.drawText(inside + QPointF(-text_width * 0.5, 12.0), name);
+                        }
+                    }
+                } else if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
                     painter.setFont(annotation_font());
                     painter.setPen(selected ? selected_color : QColor(0x1E, 0x6F, 0x5C));
                     painter.save();

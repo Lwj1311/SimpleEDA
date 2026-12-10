@@ -26,9 +26,14 @@ QCheckBox* check_box(SELECTION_FILTER_PANEL& panel, const QString& text)
 
 const QStringList& type_names()
 {
-    static const QStringList names = {QStringLiteral("直线"), QStringLiteral("矩形"),
-                                      QStringLiteral("点"), QStringLiteral("器件"),
-                                      QStringLiteral("引脚")};
+    static const QStringList names = {
+        QStringLiteral("直线"),   QStringLiteral("矩形"),     QStringLiteral("点"),
+        QStringLiteral("圆"),     QStringLiteral("圆弧"),     QStringLiteral("折线"),
+        QStringLiteral("样条"),   QStringLiteral("器件"),     QStringLiteral("引脚"),
+        QStringLiteral("导线"),   QStringLiteral("连接点"),   QStringLiteral("网络标签"),
+        QStringLiteral("端口"),   QStringLiteral("总线"),     QStringLiteral("总线入口"),
+        QStringLiteral("文字"),
+    };
     return names;
 }
 
@@ -41,7 +46,7 @@ TEST(SelectFilterPanelTest, DefaultsToAllCheckedWithoutEmitting)
     QObject::connect(&panel, &SELECTION_FILTER_PANEL::filter_changed,
                      [&emissions](const SELECTION_MASK&) { ++emissions; });
 
-    // 默认全选：五个类型框与「所有项目」均勾选，构造期不发射信号。
+    // 默认全选：所有类型框与「所有项目」均勾选，构造期不发射信号。
     for (const QString& name : type_names()) {
         auto* box = check_box(panel, name);
         ASSERT_NE(box, nullptr) << name.toStdString();
@@ -99,7 +104,7 @@ TEST(SelectFilterPanelTest, AllFlagDrivesEveryTypeAndEmitsOnce)
     auto* all = check_box(panel, QStringLiteral("所有项目"));
     ASSERT_NE(all, nullptr);
 
-    // 取消「所有项目」：五类全部取消，仅发射一次。
+// 取消「所有项目」：所有类型全部取消，仅发射一次。
     all->setChecked(false);
     ASSERT_EQ(emissions, 1);
     EXPECT_FALSE(last.line);
@@ -150,4 +155,34 @@ TEST(SelectFilterPanelTest, FilterMaskPrunesControllerSelection)
     check_box(panel, QStringLiteral("所有项目"))->setChecked(true);
     editor.select_all();
     EXPECT_EQ(editor.selected_ids().size(), 3u);
+}
+
+TEST(SelectFilterPanelTest, NewTypeCheckBoxesMapToMaskFields)
+{
+    SELECTION_FILTER_PANEL panel;
+    SELECTION_MASK last;
+    int emissions = 0;
+    QObject::connect(&panel, &SELECTION_FILTER_PANEL::filter_changed,
+                     [&](const SELECTION_MASK& mask) {
+                         last = mask;
+                         ++emissions;
+                     });
+
+    // 新增的电气/文字类型复选框必须映射到对应字段，而不是被忽略。
+    auto* wire = check_box(panel, QStringLiteral("导线"));
+    ASSERT_NE(wire, nullptr);
+    wire->setChecked(false);
+    ASSERT_EQ(emissions, 1);
+    EXPECT_FALSE(last.wire);
+    EXPECT_TRUE(last.net_label);
+    EXPECT_TRUE(last.bus_entry);
+    EXPECT_TRUE(last.text);
+
+    auto* text = check_box(panel, QStringLiteral("文字"));
+    ASSERT_NE(text, nullptr);
+    text->setChecked(false);
+    ASSERT_EQ(emissions, 2);
+    EXPECT_FALSE(last.wire);
+    EXPECT_FALSE(last.text);
+    EXPECT_TRUE(last.port);
 }

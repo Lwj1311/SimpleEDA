@@ -36,10 +36,12 @@ ACTIONS_MANAGER::ACTIONS_MANAGER(QObject* parent)
     m_action_new = new QAction(this);
     m_action_new->setText(tr("New"));
     m_action_new->setObjectName("actionNew");
+    m_action_new->setShortcut(QKeySequence::New);
 
     m_action_open = new QAction(this);
     m_action_open->setText(tr("Open"));
     m_action_open->setObjectName("actionOpen");
+    m_action_open->setShortcut(QKeySequence::Open);
 
     m_action_save = new QAction(this);
     m_action_save->setText(tr("Save"));

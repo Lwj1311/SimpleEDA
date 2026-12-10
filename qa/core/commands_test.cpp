@@ -120,3 +120,65 @@ TEST(CommandHistoryTest, EmptyHistoryAndClearAreSafe) {
     EXPECT_FALSE(history.can_undo());
     EXPECT_NE(document.find(id), nullptr);
 }
+
+namespace {
+
+ObjectId first_junction(const Document& document) {
+    for (const auto& [id, object] : document.objects()) {
+        if (std::holds_alternative<Junction>(object.entity)) {
+            return id;
+        }
+    }
+    return ObjectId{};
+}
+
+} // namespace
+
+TEST(CommandHistoryTest, DeletingWireCleansJunctionNoLongerNeeded) {
+    Document document;
+    CommandHistory history;
+    const ObjectId horizontal =
+        history.add_wire(document, Wire{Point2(0, 0), Point2(10, 0)}, {}).added.front();
+    const ObjectId vertical =
+        history.add_wire(document, Wire{Point2(5, -5), Point2(5, 5)}, {Junction{Point2(5, 0)}})
+            .added.front();
+    const ObjectId junction = first_junction(document);
+    ASSERT_TRUE(junction);
+
+    // 删除无关导线不应影响该连接点。
+    const ObjectId unrelated =
+        history.add_wire(document, Wire{Point2(20, 0), Point2(30, 0)}, {}).added.front();
+    history.remove(document, unrelated);
+    EXPECT_NE(document.find(junction), nullptr);
+
+    // 删除水平导线后，剩余竖直导线只是穿过该点，连接点不再需要。
+    history.remove(document, horizontal);
+    EXPECT_EQ(document.find(horizontal), nullptr);
+    EXPECT_EQ(document.find(junction), nullptr);
+    EXPECT_NE(document.find(vertical), nullptr);
+}
+
+TEST(CommandHistoryTest, DeletingWiresUndoRestoresCleanedJunctions) {
+    Document document;
+    CommandHistory history;
+    const ObjectId horizontal =
+        history.add_wire(document, Wire{Point2(0, 0), Point2(10, 0)}, {}).added.front();
+    const ObjectId vertical =
+        history.add_wire(document, Wire{Point2(5, -5), Point2(5, 5)}, {Junction{Point2(5, 0)}})
+            .added.front();
+    const ObjectId junction = first_junction(document);
+    ASSERT_TRUE(junction);
+
+    // 两条导线一起删除时，连接点应随同删除，并作为同一步撤销恢复。
+    history.remove(document, {horizontal, vertical});
+    EXPECT_TRUE(document.empty());
+
+    history.undo(document);
+    EXPECT_EQ(document.size(), 3u);
+    EXPECT_NE(document.find(horizontal), nullptr);
+    EXPECT_NE(document.find(vertical), nullptr);
+    EXPECT_NE(document.find(junction), nullptr);
+
+    history.redo(document);
+    EXPECT_TRUE(document.empty());
+}

@@ -23,6 +23,8 @@ public:
     void zoom_in();
     void zoom_out();
     void reset_view();
+    // 保持缩放，把给定世界矩形中心移到视口中心（ERC/DRC 结果定位）。
+    void center_on(const eda::core::Rect2& rect);
     VIEWPORT_STATE_DATA viewport_state() const;
 
 signals:

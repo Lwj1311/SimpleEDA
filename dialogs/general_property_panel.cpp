@@ -359,6 +359,15 @@ void GENERAL_PROPERTY_PANEL::refresh()
                    [](eda::core::Object& value, double y) {
                        std::get<eda::core::BusEntry>(value.entity).end.y() = y;
                    });
+    } else if (const auto* no_connect = std::get_if<eda::core::NoConnect>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), no_connect->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::NoConnect>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), no_connect->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::NoConnect>(value.entity).position.y() = y;
+                   });
     }
 
     auto* style = group(tr("样式"));

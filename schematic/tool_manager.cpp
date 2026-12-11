@@ -6,6 +6,7 @@
 #include "interactions/circle_draw_action.h"
 #include "interactions/line_draw_action.h"
 #include "interactions/net_label_action.h"
+#include "interactions/no_connect_action.h"
 #include "interactions/place_component_action.h"
 #include "interactions/point_draw_action.h"
 #include "interactions/polyline_draw_action.h"
@@ -35,6 +36,8 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     m_draw_bus->setToolTip(tr("绘制总线（属性面板命名，如 A[7:0]）"));
     m_draw_bus_entry = new QAction(QIcon(":/icon/bus.svg"), tr("Bus Entry"), this);
     m_draw_bus_entry->setToolTip(tr("绘制总线入口：先选总线侧，再选导线侧"));
+    m_no_connect = new QAction(QIcon(":/icon/no_connect.svg"), tr("No Connect"), this);
+    m_no_connect->setToolTip(tr("放置空脚标记（X），声明引脚有意不连接"));
     m_orthogonal = new QAction(QIcon(":/icon/orthogonal.svg"), tr("正交"), this);
     m_orthogonal->setCheckable(true);
     m_orthogonal->setToolTip(tr("正交/自由走线切换（O）"));
@@ -51,7 +54,7 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
                                      m_draw_line,     m_draw_circle,   m_draw_arc,
                                      m_draw_polyline, m_draw_spline,   m_draw_rectangle,
                                      m_draw_point,    m_draw_text,     m_place_port,
-                                     m_draw_bus,      m_draw_bus_entry};
+                                     m_draw_bus,      m_draw_bus_entry, m_no_connect};
     auto* group = new QActionGroup(this);
     group->setExclusive(true);
     for (QAction* action : actions) {
@@ -94,6 +97,9 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     });
     connect(m_draw_bus_entry, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<BUS_ENTRY_DRAW_ACTION>(*this));
+    });
+    connect(m_no_connect, &QAction::triggered, this, [this] {
+        set_current_action(std::make_unique<NO_CONNECT_ACTION>(*this));
     });
 
     const auto& templates = component_templates();

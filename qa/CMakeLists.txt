@@ -10,6 +10,7 @@ add_executable(eda_core_tests
     core/connectivity_test.cpp
     core/bom_test.cpp
     core/erc_test.cpp
+    core/drc_test.cpp
     core/entity_extensions_test.cpp
     core/schematic_json_v2_test.cpp
     core/component_test.cpp
@@ -37,6 +38,7 @@ add_executable(eda_editor_tests
     ../schematic/interactions/text_draw_action.cpp
     ../schematic/interactions/port_place_action.cpp
     ../schematic/interactions/bus_draw_action.cpp
+    ../schematic/interactions/no_connect_action.cpp
 )
 target_include_directories(eda_editor_tests PRIVATE
     ${CMAKE_SOURCE_DIR}
@@ -83,6 +85,7 @@ add_executable(eda_view_tests
     ../schematic/interactions/text_draw_action.cpp
     ../schematic/interactions/port_place_action.cpp
     ../schematic/interactions/bus_draw_action.cpp
+    ../schematic/interactions/no_connect_action.cpp
 )
 target_include_directories(eda_view_tests PRIVATE
     ${CMAKE_SOURCE_DIR}

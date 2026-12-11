@@ -151,3 +151,73 @@ TEST(ErcTest, ReportsLabelConflictsAsErrors)
     EXPECT_EQ(violations[0].rule, "label_conflict");
     EXPECT_EQ(violations[0].severity, ErcSeverity::Error);
 }
+
+TEST(ErcTest, NoConnectSuppressesUnconnectedPin)
+{
+    Document document;
+    document.add_component(make_component("R1"), {make_pin(Point2(5, 5))});
+    NoConnect no_connect;
+    no_connect.position = Point2(5, 5);
+    document.add(Entity{no_connect});
+
+    EXPECT_TRUE(run_erc(document).empty());
+}
+
+TEST(ErcTest, DetectsInputPinWithoutDriver)
+{
+    Document document;
+    Pin input = make_pin(Point2(0, 0));
+    input.electrical_type = PinElectricalType::Input;
+    document.add_component(make_component("U1"), {input});
+    document.add_component(make_component("R1"), {make_pin(Point2(10, 0), "1")});
+    document.add_wire(Wire{Point2(0, 0), Point2(10, 0)}, {});
+
+    const auto violations = run_erc(document);
+    ASSERT_EQ(violations.size(), 1);
+    EXPECT_EQ(violations.front().rule, "input_not_driven");
+    EXPECT_EQ(violations.front().severity, ErcSeverity::Warning);
+    EXPECT_EQ(violations.front().objects.size(), 1);
+}
+
+TEST(ErcTest, InputPinDrivenByOutputHasNoViolation)
+{
+    Document document;
+    Pin input = make_pin(Point2(0, 0));
+    input.electrical_type = PinElectricalType::Input;
+    Pin output = make_pin(Point2(10, 0), "1");
+    output.electrical_type = PinElectricalType::Output;
+    document.add_component(make_component("U1"), {input});
+    document.add_component(make_component("U2"), {output});
+    document.add_wire(Wire{Point2(0, 0), Point2(10, 0)}, {});
+
+    EXPECT_TRUE(run_erc(document).empty());
+}
+
+TEST(ErcTest, DetectsPowerNetWithoutDriver)
+{
+    Document document;
+    Pin power = make_pin(Point2(0, 0));
+    power.electrical_type = PinElectricalType::Power;
+    document.add_component(make_component("U1"), {power});
+    document.add_component(make_component("R1"), {make_pin(Point2(10, 0), "1")});
+    document.add_wire(Wire{Point2(0, 0), Point2(10, 0)}, {});
+
+    const auto violations = run_erc(document);
+    ASSERT_EQ(violations.size(), 1);
+    EXPECT_EQ(violations.front().rule, "power_not_driven");
+    EXPECT_EQ(violations.front().severity, ErcSeverity::Warning);
+    EXPECT_EQ(violations.front().objects.size(), 1);
+}
+
+TEST(ErcTest, DetectsFloatingWires)
+{
+    Document document;
+    document.add(Wire{Point2(0, 0), Point2(10, 0)});
+
+    const auto violations = run_erc(document);
+    ASSERT_EQ(violations.size(), 2);
+    // 同一规则集内按规则名排序：dangling_wire 在 net_without_pin 之前。
+    EXPECT_EQ(violations[0].rule, "dangling_wire");
+    EXPECT_EQ(violations[1].rule, "net_without_pin");
+}
+

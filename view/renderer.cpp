@@ -214,6 +214,17 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             glVertex2d(value.start.x(), value.start.y());
             glVertex2d(value.end.x(), value.end.y());
             glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::NoConnect>) {
+            // 空脚标记：以引脚为中心的 X 形叉号。
+            constexpr double kSize = 0.6;
+            set_color(stroke);
+            glLineWidth(std::max(1.8f, static_cast<float>(style.line_width * m_scale)));
+            glBegin(GL_LINES);
+            glVertex2d(value.position.x() - kSize, value.position.y() - kSize);
+            glVertex2d(value.position.x() + kSize, value.position.y() + kSize);
+            glVertex2d(value.position.x() - kSize, value.position.y() + kSize);
+            glVertex2d(value.position.x() + kSize, value.position.y() - kSize);
+            glEnd();
         } else if constexpr (std::is_same_v<T, eda::core::Text>) {
             // 文字：仅绘制基线左端的小十字基准标记，文本由画布用 QPainter 叠加绘制。
             constexpr double kSize = 0.3;

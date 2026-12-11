@@ -51,6 +51,7 @@
         <file>icon/text.svg</file>
         <file>icon/port.svg</file>
         <file>icon/bus.svg</file>
+        <file>icon/no_connect.svg</file>
 
         <!-- Icons for component placement -->
         <file>icon/resistor.svg</file>

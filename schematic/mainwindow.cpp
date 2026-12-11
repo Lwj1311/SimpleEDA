@@ -197,6 +197,8 @@ void MainWindow::create_dock_panels()
     m_netlist_dock->setObjectName(QStringLiteral("NetlistDock"));
     m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
     m_netlist_dock->setWidget(m_netlist_panel);
+    connect(m_netlist_panel, &NETLIST_PANEL::objects_activated, this,
+            &MainWindow::activate_objects);
     m_dock_manager->addAutoHideDockWidget(ads::SideBarRight, m_netlist_dock)
         ->setSize(kAutoHidePanelWidth);
 
@@ -278,9 +280,10 @@ void MainWindow::create_menus()
     const QList<QAction*> drawActions = {
         m_tools.select_action(),     m_tools.wire_action(),      m_tools.net_label_action(),
         m_tools.port_action(),       m_tools.bus_action(),       m_tools.bus_entry_action(),
-        m_tools.text_action(),       m_tools.orthogonal_action(), m_tools.line_action(),
-        m_tools.circle_action(),     m_tools.arc_action(),       m_tools.polyline_action(),
-        m_tools.spline_action(),     m_tools.point_action(),     m_tools.rectangle_action()};
+        m_tools.no_connect_action(), m_tools.text_action(),      m_tools.orthogonal_action(),
+        m_tools.line_action(),       m_tools.circle_action(),    m_tools.arc_action(),
+        m_tools.polyline_action(),   m_tools.spline_action(),     m_tools.point_action(),
+        m_tools.rectangle_action()};
     for (auto* action : drawActions) {
         drawMenu->addAction(action);
     }
@@ -468,7 +471,8 @@ void MainWindow::create_tool_bars()
     for (auto* action : {m_tools.select_action(), m_tools.wire_action(),
                          m_tools.net_label_action(), m_tools.port_action(),
                          m_tools.bus_action(), m_tools.bus_entry_action(),
-                         m_tools.text_action(), m_tools.orthogonal_action()}) {
+                         m_tools.no_connect_action(), m_tools.text_action(),
+                         m_tools.orthogonal_action()}) {
         mainToolBar->addAction(action);
     }
     mainToolBar->addSeparator();
@@ -551,6 +555,37 @@ void MainWindow::update_modify_actions()
     }
     if (m_paste_action) {
         m_paste_action->setEnabled(m_editor.can_paste());
+    }
+}
+
+void MainWindow::activate_objects(const QList<qulonglong>& ids)
+{
+    if (ids.isEmpty()) {
+        return;
+    }
+    m_editor.clear_selection();
+    eda::core::Rect2 bounds;
+    bool has_bounds = false;
+    for (const qulonglong value : ids) {
+        const eda::core::ObjectId id{value};
+        const auto* object = m_editor.document().find(id);
+        if (object == nullptr) {
+            continue;
+        }
+        m_editor.toggle_selection(id);
+        const eda::core::Rect2 object_bounds = eda::core::bounds(*object);
+        if (object_bounds.isEmpty()) {
+            continue;
+        }
+        if (!has_bounds) {
+            bounds = object_bounds;
+            has_bounds = true;
+        } else {
+            bounds.extend(object_bounds);
+        }
+    }
+    if (has_bounds) {
+        m_canvas->center_on(bounds);
     }
 }
 

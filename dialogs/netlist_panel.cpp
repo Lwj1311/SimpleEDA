@@ -1,7 +1,10 @@
 #include "netlist_panel.h"
 
+#include "../common/config/general_property.h"
+#include "../common/settings/eda_json_settings.h"
 #include "core/bom.h"
 #include "core/connectivity.h"
+#include "core/drc.h"
 #include "core/erc.h"
 #include "editor_controller.h"
 #include <QDialog>
@@ -16,6 +19,98 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <functional>
+#include <map>
+
+namespace {
+
+struct RESULT_ROW {
+    bool error = false;
+    QString message;
+    QString rule;
+    QList<qulonglong> objects;
+};
+
+// 统一的 ERC/DRC 结果对话框：单击带对象的结果行时触发定位并关闭对话框。
+void show_result_dialog(QWidget* parent, const QString& title,
+                        const std::vector<RESULT_ROW>& rows,
+                        const std::function<void(const QList<qulonglong>&)>& activate)
+{
+    if (rows.empty()) {
+        QMessageBox::information(parent, title, QObject::tr("未发现问题。"));
+        return;
+    }
+
+    int errors = 0;
+    int warnings = 0;
+    for (const RESULT_ROW& row : rows) {
+        if (row.error) {
+            ++errors;
+        } else {
+            ++warnings;
+        }
+    }
+
+    QDialog dialog(parent);
+    dialog.setWindowTitle(title);
+    dialog.resize(640, 360);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* summary = new QLabel(
+        QObject::tr("共 %1 个错误、%2 个警告；单击结果行可定位到对应对象。")
+            .arg(errors)
+            .arg(warnings),
+        &dialog);
+    summary->setWordWrap(true);
+    layout->addWidget(summary);
+
+    auto* tree = new QTreeWidget(&dialog);
+    tree->setColumnCount(2);
+    tree->setHeaderLabels({QObject::tr("级别"), QObject::tr("描述")});
+    tree->setRootIsDecorated(false);
+    tree->setAlternatingRowColors(true);
+    std::map<QTreeWidgetItem*, QList<qulonglong>> objects_by_item;
+    for (const RESULT_ROW& row : rows) {
+        auto* item = new QTreeWidgetItem(tree);
+        item->setText(0, row.error ? QObject::tr("错误") : QObject::tr("警告"));
+        item->setText(1, row.message);
+        item->setToolTip(1, row.rule);
+        if (!row.objects.isEmpty()) {
+            item->setToolTip(0, QObject::tr("单击定位"));
+            objects_by_item.emplace(item, row.objects);
+        }
+    }
+    tree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    tree->header()->setSectionResizeMode(1, QHeaderView::Stretch);
+    layout->addWidget(tree, 1);
+
+    QObject::connect(tree, &QTreeWidget::itemClicked, &dialog,
+                     [&objects_by_item, &activate, &dialog](QTreeWidgetItem* item, int) {
+                         const auto iterator = objects_by_item.find(item);
+                         if (iterator == objects_by_item.end() ||
+                             iterator->second.isEmpty()) {
+                             return;
+                         }
+                         activate(iterator->second);
+                         dialog.accept();
+                     });
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.exec();
+}
+
+QList<qulonglong> object_ids(const std::vector<eda::core::ObjectId>& ids)
+{
+    QList<qulonglong> result;
+    result.reserve(static_cast<int>(ids.size()));
+    for (const auto id : ids) {
+        result.append(id.value);
+    }
+    return result;
+}
+
+} // namespace
 
 NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
     : QWidget(parent)
@@ -42,10 +137,12 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
     auto* export_button = new QPushButton(tr("导出 CSV…"), this);
     auto* bom_button = new QPushButton(tr("导出 BOM…"), this);
     auto* erc_button = new QPushButton(tr("ERC 检查…"), this);
+    auto* drc_button = new QPushButton(tr("DRC 检查…"), this);
     buttons->addWidget(refresh_button);
     buttons->addWidget(export_button);
     buttons->addWidget(bom_button);
     buttons->addWidget(erc_button);
+    buttons->addWidget(drc_button);
     buttons->addStretch(1);
     layout->addLayout(buttons);
 
@@ -53,6 +150,7 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
     connect(export_button, &QPushButton::clicked, this, &NETLIST_PANEL::export_csv);
     connect(bom_button, &QPushButton::clicked, this, &NETLIST_PANEL::export_bom);
     connect(erc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_erc);
+    connect(drc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_drc);
     connect(&m_editor, &EditorController::document_changed, this, &NETLIST_PANEL::refresh);
 
     refresh();
@@ -226,45 +324,39 @@ void NETLIST_PANEL::export_bom()
 void NETLIST_PANEL::show_erc()
 {
     const auto violations = eda::core::run_erc(m_editor.document());
-    if (violations.empty()) {
-        QMessageBox::information(this, tr("ERC 检查"), tr("未发现电气规则问题。"));
-        return;
-    }
-
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("ERC 检查结果"));
-    dialog.resize(640, 360);
-    auto* layout = new QVBoxLayout(&dialog);
-
-    int errors = 0;
-    int warnings = 0;
+    std::vector<RESULT_ROW> rows;
+    rows.reserve(violations.size());
     for (const auto& violation : violations) {
-        if (violation.severity == eda::core::ErcSeverity::Error) {
-            ++errors;
-        } else {
-            ++warnings;
-        }
+        rows.push_back(RESULT_ROW{violation.severity == eda::core::ErcSeverity::Error,
+                                  QString::fromStdString(violation.message),
+                                  QString::fromStdString(violation.rule),
+                                  object_ids(violation.objects)});
     }
-    layout->addWidget(new QLabel(tr("共 %1 个错误、%2 个警告").arg(errors).arg(warnings), &dialog));
+    show_result_dialog(this, tr("ERC 检查结果"), rows, [this](const QList<qulonglong>& ids) {
+        emit objects_activated(ids);
+    });
+}
 
-    auto* tree = new QTreeWidget(&dialog);
-    tree->setColumnCount(2);
-    tree->setHeaderLabels({tr("级别"), tr("描述")});
-    tree->setRootIsDecorated(false);
-    tree->setAlternatingRowColors(true);
+void NETLIST_PANEL::show_drc()
+{
+    eda::core::DrcConfig config;
+    if (const EDA_CONFIG* settings = EDA_JSON_SETTINGS::get_eda_config()) {
+        config.min_trace_width_mm =
+            settings->design_rules.min_trace_width_mil * eda::core::kMilToMillimeter;
+        config.min_clearance_mm =
+            settings->design_rules.min_clearance_mil * eda::core::kMilToMillimeter;
+    }
+
+    const auto violations = eda::core::run_drc(m_editor.document(), config);
+    std::vector<RESULT_ROW> rows;
+    rows.reserve(violations.size());
     for (const auto& violation : violations) {
-        auto* item = new QTreeWidgetItem(tree);
-        item->setText(0, violation.severity == eda::core::ErcSeverity::Error ? tr("错误")
-                                                                             : tr("警告"));
-        item->setText(1, QString::fromStdString(violation.message));
-        item->setToolTip(1, QString::fromStdString(violation.rule));
+        rows.push_back(RESULT_ROW{violation.severity == eda::core::DrcSeverity::Error,
+                                  QString::fromStdString(violation.message),
+                                  QString::fromStdString(violation.rule),
+                                  object_ids(violation.objects)});
     }
-    tree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    tree->header()->setSectionResizeMode(1, QHeaderView::Stretch);
-    layout->addWidget(tree, 1);
-
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
-    dialog.exec();
+    show_result_dialog(this, tr("DRC 检查结果"), rows, [this](const QList<qulonglong>& ids) {
+        emit objects_activated(ids);
+    });
 }

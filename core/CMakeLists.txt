@@ -7,6 +7,7 @@ add_library(eda_core STATIC
     connectivity.cpp
     bom.cpp
     erc.cpp
+    drc.cpp
     io/schematic_json.cpp
 )
 

@@ -236,9 +236,18 @@ eda::core::ObjectId EditorController::add_bus_entry(const eda::core::Point2& sta
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
-eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
+eda::core::ObjectId EditorController::add_no_connect(const eda::core::Point2& position)
 {
-    const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
+    eda::core::Style style;
+    style.stroke_color = 0xFFD32F2F;
+    style.line_width = 0.25;
+    const auto change = m_history.add(m_document, eda::core::NoConnect{position}, style);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
+eda::core::ObjectId EditorController::add_circle(const eda::core::Point2& center, double radius)
+{    const auto change = m_history.add(m_document, eda::core::Circle{center, radius});
     publish_change(change);
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
@@ -997,6 +1006,8 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
         return m_filter.bus;
     case eda::core::ObjectType::BusEntry:
         return m_filter.bus_entry;
+    case eda::core::ObjectType::NoConnect:
+        return m_filter.no_connect;
     case eda::core::ObjectType::Text:
         return m_filter.text;
     }

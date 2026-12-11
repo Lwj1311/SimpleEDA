@@ -47,6 +47,8 @@ private:
     void update_window_title();
     // 根据当前选择启用/禁用旋转、镜像与平移动作。
     void update_modify_actions();
+    // ERC/DRC 结果定位：选中相关对象并把画布中心移到其包围盒。
+    void activate_objects(const QList<qulonglong>& ids);
 
     void on_action_new_triggered();
     void on_action_open_triggered();

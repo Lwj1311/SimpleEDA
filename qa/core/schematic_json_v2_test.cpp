@@ -126,3 +126,20 @@ TEST(SchematicJsonV2Test, StrayPinInJsonIsRejected) {
          "orientation": "right", "length": 2.5}]})";
     EXPECT_THROW((void)from_json(text), SchematicJsonError);
 }
+
+TEST(SchematicJsonV2Test, RoundTripKeepsNoConnect)
+{
+    Document document;
+    NoConnect no_connect;
+    no_connect.position = Point2(3.5, 4.5);
+    document.add(no_connect);
+
+    const Document reparsed = from_json(to_json(document));
+    ASSERT_EQ(reparsed.size(), 1u);
+    const auto& objects = reparsed.objects();
+    const auto* restored = std::get_if<NoConnect>(&objects.begin()->second.entity);
+    ASSERT_NE(restored, nullptr);
+    EXPECT_EQ(restored->position.x(), 3.5);
+    EXPECT_EQ(restored->position.y(), 4.5);
+    EXPECT_EQ(type_name(type_of(objects.begin()->second)), "no_connect");
+}

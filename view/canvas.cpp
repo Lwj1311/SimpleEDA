@@ -427,6 +427,16 @@ void CANVAS_SHOW::reset_view()
     update();
 }
 
+void CANVAS_SHOW::center_on(const eda::core::Rect2& rect)
+{
+    if (rect.isEmpty()) {
+        return;
+    }
+    m_view.center_world(rect.center(), width(), height());
+    emit view_changed();
+    update();
+}
+
 eda::core::Point2 CANVAS_SHOW::screen_point(const QPoint& point) const
 {
     return {static_cast<double>(point.x()), static_cast<double>(height() - point.y())};

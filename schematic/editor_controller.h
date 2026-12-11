@@ -54,6 +54,8 @@ public:
     // 放置总线入口；start 为总线侧，end 为导线侧，start==end 时忽略。
     eda::core::ObjectId add_bus_entry(const eda::core::Point2& start,
                                       const eda::core::Point2& end);
+    // 放置空脚标记（No Connect），用于声明引脚有意不连接。
+    eda::core::ObjectId add_no_connect(const eda::core::Point2& position);
     eda::core::ObjectId add_circle(const eda::core::Point2& center, double radius);
     eda::core::ObjectId add_arc(const eda::core::Point2& center, double radius,
                                 double start_angle, double end_angle);

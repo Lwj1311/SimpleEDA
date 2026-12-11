@@ -50,4 +50,9 @@ void VIEW_MANAGER::reset_view(int width, int height)
     m_offset = core::Point2(width * 0.5, height * 0.5);
 }
 
+void VIEW_MANAGER::center_world(const core::Point2& world, int width, int height)
+{
+    m_offset = core::Point2(width * 0.5, height * 0.5) - world * m_scale;
+}
+
 } // namespace eda::graphics

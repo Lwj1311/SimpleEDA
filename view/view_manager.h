@@ -19,6 +19,8 @@ public:
     void zoom_in(const core::Point2& screen) { zoom_at(screen, 1.2); }
     void zoom_out(const core::Point2& screen) { zoom_at(screen, 1.0 / 1.2); }
     void reset_view(int width, int height);
+    // 保持当前缩放，把指定世界坐标移动到视口中心。
+    void center_world(const core::Point2& world, int width, int height);
 
     double scale() const { return m_scale; }
     const core::Point2& offset() const { return m_offset; }

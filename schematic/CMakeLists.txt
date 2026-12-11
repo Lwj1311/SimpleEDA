@@ -26,6 +26,7 @@ set(TOOL_MANAGER_SRC
     interactions/text_draw_action.cpp
     interactions/port_place_action.cpp
     interactions/bus_draw_action.cpp
+    interactions/no_connect_action.cpp
 )
 
 set(DLG_SRC

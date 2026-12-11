@@ -18,6 +18,7 @@ struct SELECTION_MASK {
     bool port = true;
     bool bus = true;
     bool bus_entry = true;
+    bool no_connect = true;
     bool text = true;
 };
 

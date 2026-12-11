@@ -259,6 +259,16 @@ struct BusEntry {
     }
 };
 
+// 空脚标记（No Connect）：画在引脚上的 X 形标记，声明该引脚有意不连接。
+// 它不参与连通推导，仅用于抑制 ERC 的未连接引脚告警。
+struct NoConnect {
+    Point2 position = Point2::Zero();
+
+    bool operator==(const NoConnect& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y();
+    }
+};
+
 enum class TextAlignment {
     Left,
     Center,
@@ -285,7 +295,7 @@ struct Text {
 
 // 顶层实体 variant：装饰图形 + 电气实体。
 using Entity = std::variant<Line, Rectangle, Point, Circle, Arc, Polyline, Spline, Component, Pin,
-                            Wire, Junction, NetLabel, Port, Bus, BusEntry, Text>;
+                            Wire, Junction, NetLabel, Port, Bus, BusEntry, NoConnect, Text>;
 
 struct Object {
     ObjectId id;
@@ -315,6 +325,7 @@ enum class ObjectType {
     Port,
     Bus,
     BusEntry,
+    NoConnect,
     Text,
 };
 

@@ -352,6 +352,10 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
             read_point(required(value, "end", context), context + ".end"),
         };
     }
+    if (type == "no_connect") {
+        return NoConnect{
+            read_point(required(value, "position", context), context + ".position")};
+    }
     if (type == "text") {
         Text text;
         text.position = read_point(required(value, "position", context), context + ".position");
@@ -516,6 +520,8 @@ Json object_json(const Object& object) {
         } else if constexpr (std::is_same_v<T, BusEntry>) {
             value["start"] = point_json(entity.start);
             value["end"] = point_json(entity.end);
+        } else if constexpr (std::is_same_v<T, NoConnect>) {
+            value["position"] = point_json(entity.position);
         } else if constexpr (std::is_same_v<T, Text>) {
             value["position"] = point_json(entity.position);
             value["text"] = entity.text;

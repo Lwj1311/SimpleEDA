@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QWheelEvent>
 #include <algorithm>
+#include <cmath>
 #include <type_traits>
 
 CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent)
@@ -75,11 +76,20 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
         // OpenGL 视口 y 向上，QPainter 的 y 向下，这里做一次翻转。
         return QPointF(screen.x(), static_cast<double>(height()) - screen.y());
     };
-    const auto annotation_font = [&painter]() {
+    // 注解文字的默认世界字高（mm），随视图缩放换算为像素字号。
+    constexpr double kComponentTextHeightMm = 1.8;
+    constexpr double kPinTextHeightMm = 1.2;
+    constexpr double kLabelTextHeightMm = 1.5;
+
+    const auto world_font = [this, &painter](double height_mm) {
         QFont font = painter.font();
-        font.setPointSizeF(9.0);
+        font.setPixelSize(
+            std::max(1, static_cast<int>(std::lround(height_mm * m_view.scale()))));
         return font;
     };
+    // 旧版固定像素偏移按默认缩放 5 px/mm 定义，这里统一换算到当前缩放。
+    const double pixel_scale = m_view.scale() / 5.0;
+    const auto px = [pixel_scale](double value) { return value * pixel_scale; };
     // 以给定点为水平中心绘制文本（基线对齐），用于器件位号/值。
     const auto draw_centered = [&painter](const QPointF& anchor, const QString& text) {
         const QFontMetricsF metrics(painter.font());
@@ -88,7 +98,7 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
     };
 
     // 统一绘制一个实体的文字部分；selected 仅文档对象可能为真。
-    const auto draw_entity = [this, &painter, &anchor_of, &annotation_font, &draw_centered,
+    const auto draw_entity = [this, &painter, &anchor_of, &world_font, &px, &draw_centered,
                               &selected_color](const eda::core::Entity& entity,
                                                const eda::core::Style& style, bool selected) {
         std::visit(
@@ -115,24 +125,26 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                         bounds = eda::core::Rect2(value.position - eda::core::Vector2(2.0, 1.0),
                                                   value.position + eda::core::Vector2(2.0, 1.0));
                     }
-                    painter.setFont(annotation_font());
+                    painter.setFont(world_font(kComponentTextHeightMm));
                     if (!value.reference.empty()) {
                         painter.setPen(selected ? selected_color : QColor(0x24, 0x36, 0x4B));
-                        const eda::core::Point2 anchor(bounds.center().x(),
-                                                       bounds.max().y() + 1.2);
-                        draw_centered(anchor_of(anchor) + QPointF(0.0, -2.0),
-                                      QString::fromStdString(value.reference));
+                        QPointF anchor = anchor_of(
+                            eda::core::Point2(bounds.center().x(), bounds.max().y()));
+                        anchor.ry() -= 1.2 * m_view.scale();
+                        draw_centered(anchor, QString::fromStdString(value.reference));
                     }
                     if (!value.value.empty()) {
                         painter.setPen(selected ? selected_color : QColor(0x4A, 0x4A, 0x4A));
-                        const eda::core::Point2 anchor(bounds.center().x(),
-                                                       bounds.min().y() - 1.2);
-                        draw_centered(anchor_of(anchor) + QPointF(0.0, 10.0),
-                                      QString::fromStdString(value.value));
+                        QPointF anchor = anchor_of(
+                            eda::core::Point2(bounds.center().x(), bounds.min().y()));
+                        // 值画在本体下方：基线预留字高，避免与本体相贴。
+                        const QFontMetricsF metrics(painter.font());
+                        anchor.ry() += 1.2 * m_view.scale() + metrics.ascent();
+                        draw_centered(anchor, QString::fromStdString(value.value));
                     }
                 } else if constexpr (std::is_same_v<T, eda::core::Pin>) {
                     // 引脚编号靠近连接端点，引脚名贴近本体一侧。
-                    painter.setFont(annotation_font());
+                    painter.setFont(world_font(kPinTextHeightMm));
                     painter.setPen(selected ? selected_color : QColor(0x5A, 0x5A, 0x5A));
                     const eda::core::Vector2 direction =
                         eda::core::orientation_direction(value.orientation);
@@ -140,7 +152,7 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                         value.position + direction * value.length;
                     if (!value.number.empty()) {
                         const eda::core::Point2 middle = (value.position + body_end) * 0.5;
-                        painter.drawText(anchor_of(middle) + QPointF(4.0, -4.0),
+                        painter.drawText(anchor_of(middle) + QPointF(px(4.0), -px(4.0)),
                                          QString::fromStdString(value.number));
                     }
                     if (!value.name.empty()) {
@@ -149,45 +161,48 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                         const double text_width = metrics.horizontalAdvance(name);
                         const QPointF inside = anchor_of(body_end + direction * 0.8);
                         if (direction.x() > 0.5) {
-                            painter.drawText(inside + QPointF(4.0, 3.0), name);
+                            painter.drawText(inside + QPointF(px(4.0), px(3.0)), name);
                         } else if (direction.x() < -0.5) {
-                            painter.drawText(inside + QPointF(-4.0 - text_width, 3.0), name);
+                            painter.drawText(inside + QPointF(-px(4.0) - text_width, px(3.0)),
+                                             name);
                         } else if (direction.y() > 0.0) {
-                            painter.drawText(inside + QPointF(-text_width * 0.5, -4.0), name);
+                            painter.drawText(inside + QPointF(-text_width * 0.5, -px(4.0)),
+                                             name);
                         } else {
-                            painter.drawText(inside + QPointF(-text_width * 0.5, 12.0), name);
+                            painter.drawText(inside + QPointF(-text_width * 0.5, px(12.0)),
+                                             name);
                         }
                     }
                 } else if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
-                    painter.setFont(annotation_font());
+                    painter.setFont(world_font(kLabelTextHeightMm));
                     painter.setPen(selected ? selected_color : QColor(0x1E, 0x6F, 0x5C));
                     painter.save();
                     painter.translate(anchor_of(value.position));
                     painter.rotate(-value.rotation);
-                    painter.drawText(QPointF(8.0, -4.0), QString::fromStdString(value.text));
+                    painter.drawText(QPointF(px(8.0), -px(4.0)),
+                                     QString::fromStdString(value.text));
                     painter.restore();
                 } else if constexpr (std::is_same_v<T, eda::core::Port>) {
-                    painter.setFont(annotation_font());
+                    painter.setFont(world_font(kLabelTextHeightMm));
                     painter.setPen(selected ? selected_color : QColor(0xB3, 0x5C, 0x00));
                     painter.save();
                     painter.translate(anchor_of(value.position));
                     painter.rotate(-value.rotation);
-                    painter.drawText(QPointF(12.0, -6.0), QString::fromStdString(value.name));
+                    painter.drawText(QPointF(px(12.0), -px(6.0)),
+                                     QString::fromStdString(value.name));
                     painter.restore();
                 } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
                     if (value.name.empty()) {
                         return;
                     }
-                    painter.setFont(annotation_font());
+                    painter.setFont(world_font(kLabelTextHeightMm));
                     painter.setPen(selected ? selected_color : QColor(0x8E, 0x44, 0xAD));
                     const eda::core::Point2 middle = (value.start + value.end) * 0.5;
-                    painter.drawText(anchor_of(middle) + QPointF(6.0, -6.0),
+                    painter.drawText(anchor_of(middle) + QPointF(px(6.0), -px(6.0)),
                                      QString::fromStdString(value.name));
                 } else if constexpr (std::is_same_v<T, eda::core::Text>) {
                     // 字号按字高（mm）与视图缩放换算为像素；position 是首行基线锚点。
-                    QFont font = painter.font();
-                    font.setPixelSize(
-                        std::max(6, static_cast<int>(value.height * m_view.scale())));
+                    QFont font = world_font(value.height);
                     font.setBold(value.bold);
                     font.setItalic(value.italic);
                     painter.setFont(font);

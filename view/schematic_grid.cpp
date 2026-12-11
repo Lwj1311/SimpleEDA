@@ -33,7 +33,8 @@ void SCHEMATIC_GRID::draw(const eda::core::Rect2& viewport, double scale, double
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     glPointSize(2.0f);
-    glColor4f(0.55f, 0.58f, 0.62f, 0.65f);
+    // 中性灰且不透明：避免半透明色与浅灰背景混合后显得发白。
+    glColor4f(0.55f, 0.55f, 0.55f, 1.0f);
     glBegin(GL_POINTS);
     for (double x = left; x <= right; x += step) {
         for (double y = bottom; y <= top; y += step) {

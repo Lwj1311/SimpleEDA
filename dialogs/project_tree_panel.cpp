@@ -218,6 +218,11 @@ void PROJECT_TREE_PANEL::build_node_menu(const QModelIndex& index, const QPoint&
 {
     const PROJECT_TREE_MODEL::NODE_FLAGS flags = m_model->node_flags(index);
     const std::uint64_t node_id = index.data(PROJECT_TREE_MODEL::NodeIdRole).toULongLong();
+    // 原理图节点上的“新建原理图”落在其父节点；顶层图纸的父节点为项目根（id 为 0）。
+    const QModelIndex parent_index = index.parent();
+    const std::uint64_t parent_id =
+        parent_index.isValid() ? parent_index.data(PROJECT_TREE_MODEL::NodeIdRole).toULongLong()
+                               : 0;
     const bool missing = index.data(PROJECT_TREE_MODEL::MissingFileRole).toBool();
     const QString need_project_save = tr("项目尚未保存，请先保存项目");
     const QIcon schematic_icon(QStringLiteral(":/icon/schematic.svg"));
@@ -243,6 +248,8 @@ void PROJECT_TREE_PANEL::build_node_menu(const QModelIndex& index, const QPoint&
         add_command(&menu, tr("重新定位文件…"), PROJECT_TREE_COMMAND::Relocate, node_id, true);
         add_command(&menu, tr("创建空白图纸"), PROJECT_TREE_COMMAND::CreateBlank, node_id, true);
         menu.addSeparator();
+        add_command(&menu, tr("新建原理图"), PROJECT_TREE_COMMAND::NewSchematic, parent_id,
+                    flags.project_saved, need_project_save, schematic_icon);
         add_command(&menu, tr("从项目移除"), PROJECT_TREE_COMMAND::RemoveFromProject, node_id,
                     true);
         menu.addSeparator();
@@ -255,6 +262,8 @@ void PROJECT_TREE_PANEL::build_node_menu(const QModelIndex& index, const QPoint&
         add_command(&menu, tr("保存"), PROJECT_TREE_COMMAND::Save, node_id, true);
         add_command(&menu, tr("另存为…"), PROJECT_TREE_COMMAND::SaveAs, node_id, true);
         menu.addSeparator();
+        add_command(&menu, tr("新建原理图"), PROJECT_TREE_COMMAND::NewSchematic, parent_id,
+                    flags.project_saved, need_project_save, schematic_icon);
         add_command(&menu, tr("重命名"), PROJECT_TREE_COMMAND::Rename, node_id, true);
         add_command(&menu, tr("从项目移除"), PROJECT_TREE_COMMAND::RemoveFromProject, node_id,
                     true);
@@ -269,6 +278,8 @@ void PROJECT_TREE_PANEL::build_node_menu(const QModelIndex& index, const QPoint&
         add_command(&menu, tr("打开"), PROJECT_TREE_COMMAND::Open, node_id, true, {},
                     schematic_icon);
         menu.addSeparator();
+        add_command(&menu, tr("新建原理图"), PROJECT_TREE_COMMAND::NewSchematic, parent_id,
+                    flags.project_saved, need_project_save, schematic_icon);
         add_command(&menu, tr("重命名"), PROJECT_TREE_COMMAND::Rename, node_id, true);
         add_command(&menu, tr("从项目移除"), PROJECT_TREE_COMMAND::RemoveFromProject, node_id,
                     true);

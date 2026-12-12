@@ -4,6 +4,7 @@
 #include "core/project.h"
 #include "tool_manager.h"
 
+#include "core/hierarchical_netlist.h"
 #include <QList>
 #include <QMainWindow>
 #include <cstdint>
@@ -106,6 +107,11 @@ private:
     void place_sheet_symbol();
     void go_back_to_parent_sheet();
     void open_child_sheet(std::uint64_t sheet_id);
+    // 层次图：入口同步与层次校验。
+    void sync_sheet_symbol_entries();
+    void validate_hierarchy();
+    // 项目层次网表：以未被引用的图纸为顶层递归展开。
+    [[nodiscard]] eda::core::HierarchicalNetlist build_hierarchical_netlist();
     void refresh_project_tree();
     void select_project_node(std::uint64_t node_id);
     bool save_schematic(DOCUMENT_CONTEXT* context, bool save_as);

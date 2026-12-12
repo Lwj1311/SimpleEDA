@@ -16,6 +16,8 @@ add_executable(eda_core_tests
     core/component_test.cpp
     core/project_json_test.cpp
     core/sheet_symbol_test.cpp
+    core/hierarchy_test.cpp
+    core/hierarchical_netlist_test.cpp
 )
 target_link_libraries(eda_core_tests PRIVATE eda_core GTest::gtest_main)
 gtest_discover_tests(eda_core_tests DISCOVERY_TIMEOUT 60)

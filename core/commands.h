@@ -23,6 +23,10 @@ public:
     // 原子写入图纸符号与其入口，一次撤销步。
     ChangeSet add_sheet_symbol(Document& document, SheetSymbol symbol,
                                std::vector<SheetEntry> entries);
+    // 同步图纸符号入口：新增/移除入口合并为一步撤销。
+    ChangeSet sync_sheet_entries(Document& document, ObjectId symbol_id,
+                                 std::vector<SheetEntry> entries,
+                                 std::vector<ObjectId> remove_ids);
     // 原子写入导线与自动连接点，一次撤销步。
     ChangeSet add_wire(Document& document, Wire wire, std::vector<Junction> junctions,
                        Style style = {});

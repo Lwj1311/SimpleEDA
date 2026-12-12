@@ -126,6 +126,7 @@ Netlist derive_netlist(const Document& document, double epsilon) {
     std::vector<std::size_t> junction_terminals;
     std::vector<std::size_t> label_terminals;
     std::vector<std::size_t> port_terminals;
+    std::vector<std::size_t> sheet_entry_terminals;
     std::vector<std::size_t> pin_terminals;
     std::vector<std::size_t> bus_entry_terminals;
 
@@ -150,6 +151,10 @@ Netlist derive_netlist(const Document& document, double epsilon) {
             // 端口与网络标签一样作为命名终端参与连通分量；Bus 不短接网络，不参与。
             port_terminals.push_back(terminals.size());
             terminals.push_back(Terminal{port->position, id});
+        } else if (const SheetEntry* entry = std::get_if<SheetEntry>(&object.entity)) {
+            // 图纸入口是父图纸中的电气连接点，导线可接在其上。
+            sheet_entry_terminals.push_back(terminals.size());
+            terminals.push_back(Terminal{entry->position, id});
         } else if (const BusEntry* entry = std::get_if<BusEntry>(&object.entity)) {
             // 仅导线侧终点参与连通；总线侧 start 只是几何附着点。
             bus_entry_terminals.push_back(terminals.size());
@@ -261,6 +266,18 @@ Netlist derive_netlist(const Document& document, double epsilon) {
             }
         }
         note_id(accumulator, port_id);
+    }
+
+    for (const std::size_t index : sheet_entry_terminals) {
+        Accumulator& accumulator = accumulator_for(root_of[index]);
+        const ObjectId entry_id = terminals[index].object;
+        accumulator.net.sheet_entries.push_back(entry_id);
+        if (const Object* object = document.find(entry_id)) {
+            if (const SheetEntry* entry = std::get_if<SheetEntry>(&object->entity)) {
+                accumulator.net.sheet_entry_texts.push_back(entry->name);
+            }
+        }
+        note_id(accumulator, entry_id);
     }
 
     for (const std::size_t index : bus_entry_terminals) {

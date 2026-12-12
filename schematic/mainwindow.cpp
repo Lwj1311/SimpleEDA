@@ -12,6 +12,7 @@
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/viewport_property_panel.h"
 #include "document_manager.h"
+#include "core/hierarchy.h"
 #include "interactions/sheet_symbol_place_action.h"
 #include "status_bar_manager.h"
 #include "view/canvas.h"
@@ -59,6 +60,7 @@
 #include <cmath>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <set>
 
 namespace {
@@ -427,6 +429,10 @@ void MainWindow::create_dock_panels()
     m_netlist_panel = new NETLIST_PANEL(nullptr, m_netlist_dock);
     m_netlist_dock->setWidget(m_netlist_panel);
     connect(m_netlist_panel, &NETLIST_PANEL::objects_activated, this, &MainWindow::activate_objects);
+    // 项目层次网表数据源：每次刷新时按当前项目与已打开文档重新展开。
+    m_netlist_panel->set_hierarchy_source([this] {
+        return build_hierarchical_netlist();
+    });
     m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, right_area);
 
     m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
@@ -466,6 +472,12 @@ void MainWindow::create_menus()
     auto* placeSymbolAction = projectMenu->addAction(tr("放置图纸符号…"));
     placeSymbolAction->setToolTip(tr("在当前图纸放置层次符号，引用项目中的另一张图纸"));
     connect(placeSymbolAction, &QAction::triggered, this, &MainWindow::place_sheet_symbol);
+    auto* syncSymbolAction = projectMenu->addAction(tr("同步图纸符号入口"));
+    syncSymbolAction->setToolTip(tr("按子图纸端口补齐或清理选中图纸符号的入口"));
+    connect(syncSymbolAction, &QAction::triggered, this, &MainWindow::sync_sheet_symbol_entries);
+    auto* validateAction = projectMenu->addAction(tr("校验层次结构"));
+    validateAction->setToolTip(tr("检查入口与端口匹配、方向冲突、重复实例名与循环引用"));
+    connect(validateAction, &QAction::triggered, this, &MainWindow::validate_hierarchy);
     auto* backAction = projectMenu->addAction(tr("返回上层图纸"));
     backAction->setShortcut(QKeySequence(QStringLiteral("Alt+Up")));
     connect(backAction, &QAction::triggered, this, &MainWindow::go_back_to_parent_sheet);
@@ -1633,6 +1645,231 @@ void MainWindow::open_child_sheet(std::uint64_t sheet_id)
         m_sheet_nav_stack.push_back(m_active_sheet_id);
     }
     open_sheet_node(sheet_id);
+}
+
+namespace {
+
+// 层次校验用的图纸提供者：已打开文档优先，未打开的按项目路径只读加载并缓存。
+class PROJECT_SHEET_PROVIDER : public eda::core::SHEET_PROVIDER {
+public:
+    PROJECT_SHEET_PROVIDER(eda::core::Project& project, DOCUMENT_MANAGER& documents,
+                           const QString& base_dir)
+        : m_project(project)
+        , m_documents(documents)
+        , m_base_dir(base_dir)
+    {
+        collect_ids(m_project.roots);
+    }
+
+    const eda::core::Document* sheet_document(std::uint64_t sheet_id) override
+    {
+        if (DOCUMENT_CONTEXT* context = m_documents.find_by_sheet(sheet_id)) {
+            return &context->editor().document();
+        }
+        const auto cached = m_cache.find(sheet_id);
+        if (cached != m_cache.end()) {
+            return &cached->second;
+        }
+        const eda::core::ProjectNode* node = find_node(m_project, sheet_id);
+        if (node == nullptr || node->type != eda::core::ProjectNodeType::Schematic ||
+            node->path.empty() || m_base_dir.isEmpty()) {
+            return nullptr;
+        }
+        const QString absolute = m_base_dir + QStringLiteral("/") +
+                                 QString::fromStdString(node->path);
+        try {
+            eda::core::Document document = eda::core::load_json(to_path(absolute));
+            return &m_cache.emplace(sheet_id, std::move(document)).first->second;
+        } catch (const std::exception&) {
+            return nullptr;
+        }
+    }
+
+    const eda::core::ProjectNode* sheet_node(std::uint64_t sheet_id) const override
+    {
+        const eda::core::ProjectNode* node = find_node(m_project, sheet_id);
+        if (node == nullptr || node->type != eda::core::ProjectNodeType::Schematic) {
+            return nullptr;
+        }
+        return node;
+    }
+
+    std::vector<std::uint64_t> sheet_ids() const override { return m_sheet_ids; }
+
+private:
+    void collect_ids(const std::vector<eda::core::ProjectNode>& nodes)
+    {
+        for (const auto& node : nodes) {
+            if (node.type == eda::core::ProjectNodeType::Schematic) {
+                m_sheet_ids.push_back(node.id);
+            } else {
+                collect_ids(node.children);
+            }
+        }
+    }
+
+    eda::core::Project& m_project;
+    DOCUMENT_MANAGER& m_documents;
+    QString m_base_dir;
+    std::vector<std::uint64_t> m_sheet_ids;
+    std::map<std::uint64_t, eda::core::Document> m_cache;
+};
+
+} // namespace
+
+void MainWindow::sync_sheet_symbol_entries()
+{
+    EditorController* editor = active_editor();
+    if (!m_project || editor == nullptr) {
+        QMessageBox::information(this, tr("同步图纸符号入口"), tr("请先打开项目中的图纸。"));
+        return;
+    }
+
+    // 目标：选中项中的图纸符号；未选中时对当前图纸全部符号执行。
+    const eda::core::Document& document = editor->document();
+    std::vector<eda::core::ObjectId> targets;
+    for (const eda::core::ObjectId id : editor->selected_top_level_ids()) {
+        const eda::core::Object* object = document.find(id);
+        if (object != nullptr &&
+            std::get_if<eda::core::SheetSymbol>(&object->entity) != nullptr) {
+            targets.push_back(id);
+        }
+    }
+    if (targets.empty()) {
+        for (const auto& [id, object] : document.objects()) {
+            if (std::get_if<eda::core::SheetSymbol>(&object.entity) != nullptr) {
+                targets.push_back(id);
+            }
+        }
+    }
+    if (targets.empty()) {
+        m_status_bar->update_status_message(tr("当前图纸没有可同步的图纸符号"));
+        return;
+    }
+
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    std::size_t added = 0;
+    std::size_t removed = 0;
+    std::size_t skipped = 0;
+    for (const eda::core::ObjectId id : targets) {
+        const eda::core::Object* object = editor->document().find(id);
+        if (object == nullptr) {
+            continue;
+        }
+        const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object->entity);
+        if (symbol == nullptr) {
+            continue;
+        }
+        const eda::core::Document* child = provider.sheet_document(symbol->sheet_id);
+        if (child == nullptr) {
+            ++skipped;
+            continue;
+        }
+        const eda::core::ENTRY_SYNC_PLAN plan =
+            eda::core::plan_entry_sync(*symbol, id, editor->document(), *child);
+        if (plan.empty()) {
+            continue;
+        }
+        added += plan.add.size();
+        removed += plan.remove.size();
+        editor->sync_sheet_entries(id, plan.add, plan.remove);
+    }
+
+    QString message = tr("入口同步完成：新增 %1，移除 %2").arg(added).arg(removed);
+    if (skipped != 0) {
+        message += tr("；%1 个符号的子图纸无法读取").arg(skipped);
+    }
+    m_status_bar->update_status_message(message);
+}
+
+void MainWindow::validate_hierarchy()
+{
+    if (!m_project) {
+        QMessageBox::information(this, tr("校验层次结构"), tr("请先打开一个项目。"));
+        return;
+    }
+
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    const std::vector<eda::core::HIERARCHY_ISSUE> issues =
+        eda::core::validate_hierarchy(provider);
+    if (issues.empty()) {
+        QMessageBox::information(this, tr("校验层次结构"), tr("层次结构检查通过，未发现问题。"));
+        m_status_bar->update_status_message(tr("层次结构检查通过"));
+        return;
+    }
+
+    std::size_t errors = 0;
+    QStringList lines;
+    constexpr std::size_t kMaxLines = 20;
+    for (const auto& issue : issues) {
+        if (issue.severity == eda::core::HIERARCHY_SEVERITY::Error) {
+            ++errors;
+        }
+        if (lines.size() >= kMaxLines) {
+            continue;
+        }
+        const eda::core::ProjectNode* node = provider.sheet_node(issue.sheet_id);
+        const QString sheet_name =
+            node != nullptr ? QString::fromStdString(node->name) : QString::number(issue.sheet_id);
+        lines << tr("[%1] %2：%3")
+                     .arg(issue.severity == eda::core::HIERARCHY_SEVERITY::Error ? tr("错误")
+                                                                                 : tr("警告"))
+                     .arg(sheet_name)
+                     .arg(QString::fromStdString(issue.message));
+    }
+    if (issues.size() > kMaxLines) {
+        lines << tr("……另有 %1 条问题未显示").arg(issues.size() - kMaxLines);
+    }
+
+    QMessageBox box(this);
+    box.setWindowTitle(tr("层次结构校验"));
+    box.setIcon(errors != 0 ? QMessageBox::Warning : QMessageBox::Information);
+    box.setText(tr("共发现 %1 个错误、%2 个警告").arg(errors).arg(issues.size() - errors));
+    box.setDetailedText(lines.join(QLatin1Char('\n')));
+    box.exec();
+    m_status_bar->update_status_message(
+        tr("层次结构校验：%1 个错误、%2 个警告").arg(errors).arg(issues.size() - errors));
+}
+
+eda::core::HierarchicalNetlist MainWindow::build_hierarchical_netlist()
+{
+    eda::core::HierarchicalNetlist result;
+    if (!m_project || m_documents == nullptr) {
+        result.errors.push_back("未打开项目，无法生成层次网表");
+        return result;
+    }
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    const std::vector<std::uint64_t> all_sheets = provider.sheet_ids();
+    if (all_sheets.empty()) {
+        result.errors.push_back("项目中没有图纸");
+        return result;
+    }
+
+    // 顶层图纸 = 未被任何图纸符号引用的图纸。
+    std::set<std::uint64_t> referenced;
+    for (const std::uint64_t sheet_id : all_sheets) {
+        const eda::core::Document* document = provider.sheet_document(sheet_id);
+        if (document == nullptr) {
+            continue;
+        }
+        for (const auto& [object_id, object] : document->objects()) {
+            (void)object_id;
+            if (const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object.entity)) {
+                referenced.insert(symbol->sheet_id);
+            }
+        }
+    }
+    std::vector<std::uint64_t> roots;
+    for (const std::uint64_t sheet_id : all_sheets) {
+        if (referenced.count(sheet_id) == 0) {
+            roots.push_back(sheet_id);
+        }
+    }
+    if (roots.empty()) {
+        // 所有图纸都被引用（存在环）：以活动图纸为根，环由展开过程报告。
+        roots.push_back(m_active_sheet_id != 0 ? m_active_sheet_id : all_sheets.front());
+    }
+    return eda::core::derive_hierarchical_netlist(provider, roots);
 }
 
 void MainWindow::open_external_schematic(const QString& path)

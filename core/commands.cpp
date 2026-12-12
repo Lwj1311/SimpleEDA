@@ -312,6 +312,51 @@ ChangeSet CommandHistory::add_sheet_symbol(Document& document, SheetSymbol symbo
     return changes;
 }
 
+ChangeSet CommandHistory::sync_sheet_entries(Document& document, ObjectId symbol_id,
+                                             std::vector<SheetEntry> entries,
+                                             std::vector<ObjectId> remove_ids)
+{
+    std::vector<ChangeSet> steps;
+    std::vector<Object> removed;
+    for (const ObjectId id : remove_ids) {
+        if (const Object* object = document.find(id)) {
+            if (std::get_if<SheetEntry>(&object->entity) != nullptr) {
+                removed.push_back(*object);
+            }
+        }
+    }
+    if (!removed.empty()) {
+        steps.push_back(document.remove(object_ids(removed)));
+    }
+
+    std::vector<Object> added;
+    for (SheetEntry& entry : entries) {
+        // parent_id 统一绑定到目标符号，避免调用方遗漏。
+        entry.parent_id = symbol_id;
+        if (!is_valid(entry)) {
+            throw std::invalid_argument("Cannot sync an invalid sheet entry");
+        }
+        const ChangeSet change = document.add(Entity{std::move(entry)});
+        if (!change.added.empty()) {
+            if (const Object* created = document.find(change.added.front())) {
+                added.push_back(*created);
+            }
+        }
+        steps.push_back(change);
+    }
+
+    if (steps.empty()) {
+        return no_change(document);
+    }
+
+    auto command = std::make_unique<Command>();
+    command->kind = Command::Kind::Composite;
+    command->removed = std::move(removed);
+    command->added = std::move(added);
+    push(std::move(command));
+    return merge_changes(document, steps);
+}
+
 ChangeSet CommandHistory::add_wire(Document& document, Wire wire, std::vector<Junction> junctions,
                                    Style style) {
     ChangeSet changes = document.add_wire(std::move(wire), std::move(junctions), style);

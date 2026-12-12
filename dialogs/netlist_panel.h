@@ -1,11 +1,14 @@
 #ifndef NETLIST_PANEL_H
 #define NETLIST_PANEL_H
 
+#include "core/hierarchical_netlist.h"
 #include "core/object.h"
 #include <QList>
 #include <QMetaObject>
 #include <QWidget>
+#include <functional>
 
+class QComboBox;
 class QLabel;
 class QTreeWidget;
 class EditorController;
@@ -18,6 +21,9 @@ public:
     explicit NETLIST_PANEL(EditorController* editor, QWidget* parent = nullptr);
     // 切换活动文档：断开旧信号、连接新信号并刷新网表。
     void bind_editor(EditorController* editor);
+    // 项目层次网表数据源：由主窗口提供（需要项目上下文）；为空表示不可用。
+    using HIERARCHY_SOURCE = std::function<eda::core::HierarchicalNetlist()>;
+    void set_hierarchy_source(HIERARCHY_SOURCE source);
 
 public slots:
     void refresh();
@@ -27,14 +33,18 @@ signals:
     void objects_activated(const QList<qulonglong>& ids);
 
 private:
+    void refresh_hierarchy();
     void export_csv();
     void export_bom();
     void show_erc();
     void show_drc();
     QString pin_label(eda::core::ObjectId id) const;
+    [[nodiscard]] bool project_scope() const;
 
     EditorController* m_editor = nullptr;
     QMetaObject::Connection m_document_connection;
+    QComboBox* m_scope = nullptr;
+    HIERARCHY_SOURCE m_hierarchy_source;
     QLabel* m_summary = nullptr;
     QTreeWidget* m_tree = nullptr;
 };

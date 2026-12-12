@@ -50,6 +50,10 @@ public:
     // 放置图纸符号及其入口（一次事务）；sheet_id 为 0 或入口名为空时忽略。
     eda::core::ObjectId add_sheet_symbol(const eda::core::SheetSymbol& symbol,
                                           const std::vector<eda::core::SheetEntry>& entries);
+    // 同步某图纸符号的入口（新增 + 移除），整体一步撤销。
+    void sync_sheet_entries(eda::core::ObjectId symbol_id,
+                            const std::vector<eda::core::SheetEntry>& entries,
+                            const std::vector<eda::core::ObjectId>& remove_ids);
     // 放置装饰文字；text 为空时忽略，height 为字高 mm。
     eda::core::ObjectId add_text(const std::string& text, const eda::core::Point2& position,
                                  double height = 2.5);

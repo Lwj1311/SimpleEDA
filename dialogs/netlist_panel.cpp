@@ -7,6 +7,7 @@
 #include "core/drc.h"
 #include "core/erc.h"
 #include "editor_controller.h"
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFile>
@@ -128,6 +129,15 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController* editor, QWidget* parent)
     m_summary->setWordWrap(true);
     layout->addWidget(m_summary);
 
+    // 范围切换：当前图纸 / 整个项目（层次打平）。
+    auto* scope_row = new QHBoxLayout;
+    scope_row->addWidget(new QLabel(tr("范围："), this));
+    m_scope = new QComboBox(this);
+    m_scope->addItem(tr("当前图纸"));
+    m_scope->addItem(tr("整个项目（层次）"));
+    scope_row->addWidget(m_scope, 1);
+    layout->addLayout(scope_row);
+
     m_tree = new QTreeWidget(this);
     m_tree->setColumnCount(2);
     m_tree->setHeaderLabels({tr("网络"), tr("连接")});
@@ -155,8 +165,24 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController* editor, QWidget* parent)
     connect(bom_button, &QPushButton::clicked, this, &NETLIST_PANEL::export_bom);
     connect(erc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_erc);
     connect(drc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_drc);
+    connect(m_scope, &QComboBox::currentIndexChanged, this, &NETLIST_PANEL::refresh);
 
     bind_editor(editor);
+}
+
+void NETLIST_PANEL::set_hierarchy_source(HIERARCHY_SOURCE source)
+{
+    m_hierarchy_source = std::move(source);
+    // 项目打开/关闭后入口可用性可能变化，默认回到单图纸范围。
+    if (m_scope != nullptr) {
+        m_scope->setCurrentIndex(0);
+    }
+    refresh();
+}
+
+bool NETLIST_PANEL::project_scope() const
+{
+    return m_scope != nullptr && m_scope->currentIndex() == 1;
 }
 
 void NETLIST_PANEL::bind_editor(EditorController* editor)
@@ -207,6 +233,10 @@ QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
 void NETLIST_PANEL::refresh()
 {
     m_tree->clear();
+    if (project_scope()) {
+        refresh_hierarchy();
+        return;
+    }
     if (m_editor == nullptr) {
         m_summary->clear();
         return;
@@ -275,6 +305,56 @@ void NETLIST_PANEL::refresh()
                                     : tr("；%1 处总线入口错误").arg(netlist.bus_errors.size())));
 }
 
+void NETLIST_PANEL::refresh_hierarchy()
+{
+    if (!m_hierarchy_source) {
+        m_summary->setText(tr("项目层次网表不可用：请先打开一个项目。"));
+        return;
+    }
+    const eda::core::HierarchicalNetlist netlist = m_hierarchy_source();
+    if (!netlist.errors.empty() && netlist.nets.empty()) {
+        m_summary->setText(tr("层次网表生成失败：%1")
+                               .arg(QString::fromStdString(netlist.errors.front())));
+        return;
+    }
+
+    std::size_t pin_count = 0;
+    for (const eda::core::HIER_NET& net : netlist.nets) {
+        pin_count += net.pins.size();
+        auto* item = new QTreeWidgetItem(m_tree);
+        item->setText(0, QString::fromStdString(net.name));
+        item->setText(1, tr("%1 引脚 · %2 导线 · %3 连接点")
+                             .arg(static_cast<int>(net.pins.size()))
+                             .arg(static_cast<int>(net.wires))
+                             .arg(static_cast<int>(net.junctions)));
+        for (const eda::core::HIER_PIN& pin : net.pins) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(pin.label()));
+            child->setText(1, tr("引脚"));
+        }
+        for (const std::string& port : net.ports) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(port));
+            child->setText(1, tr("端口"));
+        }
+        for (const std::string& alias : net.aliases) {
+            auto* child = new QTreeWidgetItem(item);
+            child->setText(0, QString::fromStdString(alias));
+            child->setText(1, tr("别名"));
+        }
+    }
+    m_tree->expandAll();
+
+    m_summary->setText(tr("项目层次网表：%1 个图纸实例、%2 个网络、%3 个引脚%4")
+                           .arg(static_cast<int>(netlist.instances))
+                           .arg(static_cast<int>(netlist.nets.size()))
+                           .arg(static_cast<int>(pin_count))
+                           .arg(netlist.errors.empty()
+                                    ? QString()
+                                    : tr("；%1 处层次问题")
+                                          .arg(static_cast<int>(netlist.errors.size()))));
+}
+
 void NETLIST_PANEL::export_csv()
 {
     const QString path = QFileDialog::getSaveFileName(this, tr("导出网表"), QString(),
@@ -289,6 +369,46 @@ void NETLIST_PANEL::export_csv()
     }
     QString csv = QString(QChar(0xFEFF)) +
                   QStringLiteral("Network,Pins,Wires,Junctions,Labels\n");
+    if (project_scope()) {
+        // 项目范围导出打平网表：引脚带实例路径，附端口与别名。
+        if (!m_hierarchy_source) {
+            m_summary->setText(tr("导出失败：项目层次网表不可用"));
+            return;
+        }
+        const eda::core::HierarchicalNetlist netlist = m_hierarchy_source();
+        csv = QString(QChar(0xFEFF)) +
+              QStringLiteral("Network,Pins,Ports,Aliases,Wires,Junctions\n");
+        for (const eda::core::HIER_NET& net : netlist.nets) {
+            QStringList pins;
+            for (const eda::core::HIER_PIN& pin : net.pins) {
+                pins << QString::fromStdString(pin.label());
+            }
+            QStringList ports;
+            for (const std::string& port : net.ports) {
+                ports << QString::fromStdString(port);
+            }
+            QStringList aliases;
+            for (const std::string& alias : net.aliases) {
+                aliases << QString::fromStdString(alias);
+            }
+            csv += QStringLiteral("\"%1\",\"%2\",\"%3\",\"%4\",%5,%6\n")
+                       .arg(QString::fromStdString(net.name), pins.join(QStringLiteral("; ")),
+                            ports.join(QStringLiteral("; ")),
+                            aliases.join(QStringLiteral("; ")))
+                       .arg(static_cast<int>(net.wires))
+                       .arg(static_cast<int>(net.junctions));
+        }
+        const QByteArray bytes = csv.toUtf8();
+        if (file.write(bytes) != bytes.size()) {
+            m_summary->setText(tr("导出失败：写入不完整"));
+            return;
+        }
+        file.close();
+        m_summary->setText(tr("已导出项目层次网表 %1 个网络到 %2")
+                               .arg(static_cast<int>(netlist.nets.size()))
+                               .arg(path));
+        return;
+    }
     const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor->document());
     for (const auto& net : netlist.nets) {
         QStringList pins;

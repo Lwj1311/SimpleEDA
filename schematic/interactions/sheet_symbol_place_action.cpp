@@ -1,5 +1,6 @@
 #include "sheet_symbol_place_action.h"
 
+#include "core/hierarchy.h"
 #include "editor_controller.h"
 #include "snap.h"
 #include "tool_manager.h"
@@ -19,17 +20,14 @@ eda::core::Style preview_style()
     return style;
 }
 
-// 符号最小尺寸与入口间距（mm）：入口沿左边框自上而下等距排列。
+// 符号最小尺寸与入口间距（mm）：入口布局常量与层次校验/同步共用。
 constexpr double kMinWidth = 40.0;
 constexpr double kMinHeight = 15.0;
-constexpr double kEntrySpacing = 4.0;
-constexpr double kTopMargin = 4.0;
-constexpr double kBottomMargin = 2.0;
 
 double symbol_height(std::size_t entry_count)
 {
-    const double needed =
-        kTopMargin + kBottomMargin + kEntrySpacing * static_cast<double>(entry_count);
+    const double needed = eda::core::kSheetEntryTopMargin + 2.0 +
+                          eda::core::kSheetEntrySpacing * static_cast<double>(entry_count);
     return std::max(kMinHeight, needed);
 }
 
@@ -77,11 +75,7 @@ std::vector<eda::core::SheetEntry> SHEET_SYMBOL_PLACE_ACTION::make_entries(
         entry.name = m_spec.entries[index].first.toStdString();
         entry.direction = m_spec.entries[index].second;
         // 左边框连接点：自顶部向下等距；orientation 指向符号内部（右）。
-        entry.position =
-            eda::core::Point2(symbol.position.x(),
-                              symbol.position.y() +
-                                  (symbol.size.y() - kTopMargin) -
-                                  kEntrySpacing * static_cast<double>(index));
+        entry.position = eda::core::sheet_entry_position(symbol, index);
         entry.orientation = eda::core::PinOrientation::Right;
         entries.push_back(std::move(entry));
     }

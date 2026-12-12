@@ -213,6 +213,17 @@ eda::core::ObjectId EditorController::add_sheet_symbol(
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+void EditorController::sync_sheet_entries(eda::core::ObjectId symbol_id,
+                                          const std::vector<eda::core::SheetEntry>& entries,
+                                          const std::vector<eda::core::ObjectId>& remove_ids)
+{
+    if (!symbol_id) {
+        return;
+    }
+    const auto change = m_history.sync_sheet_entries(m_document, symbol_id, entries, remove_ids);
+    publish_change(change);
+}
+
 eda::core::ObjectId EditorController::add_text(const std::string& text,
                                                const eda::core::Point2& position, double height)
 {

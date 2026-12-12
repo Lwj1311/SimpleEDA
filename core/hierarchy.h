@@ -62,6 +62,23 @@ struct ENTRY_SYNC_PLAN {
 ENTRY_SYNC_PLAN plan_entry_sync(const SheetSymbol& symbol, ObjectId symbol_id,
                                 const Document& parent, const Document& child);
 
+// 一层图纸实例：同一子图纸被多次引用时按实例路径区分。
+struct SHEET_INSTANCE {
+    std::uint64_t sheet_id = 0;
+    std::string instance;              // 实例路径（顶层为空，子图纸形如 "PWR/"）
+    std::size_t depth = 0;
+    const Document* document = nullptr; // 缺失时为空
+};
+
+struct SHEET_INSTANCE_TREE {
+    std::vector<SHEET_INSTANCE> instances;
+    std::vector<std::string> errors;
+};
+
+// 从顶层图纸递归展开实例清单（同一图纸在祖先链上重复即报环并停止）。
+[[nodiscard]] SHEET_INSTANCE_TREE collect_sheet_instances(
+    SHEET_PROVIDER& provider, const std::vector<std::uint64_t>& root_sheet_ids);
+
 // 全项目层次校验：入口与端口不匹配、端口未引出、方向冲突、实例名重复、
 // 引用的图纸缺失、图纸循环引用。返回按图纸 id 排序的问题列表。
 [[nodiscard]] std::vector<HIERARCHY_ISSUE> validate_hierarchy(SHEET_PROVIDER& provider);

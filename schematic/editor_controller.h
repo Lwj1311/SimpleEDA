@@ -106,6 +106,8 @@ public:
     void duplicate_selection();
     // 对齐选中的顶层对象（至少两个），器件引脚随本体平移，一步撤销。
     void align_selected(AlignMode mode);
+    // 自动编号当前图纸的器件位号（按前缀分组、自上而下自左向右），一步撤销。
+    void annotate_references();
     // 选中项归一化为可操作的顶层对象：跳过锁定对象，Pin 重定向为父器件，去重排序。
     std::vector<eda::core::ObjectId> selected_top_level_ids() const;
     // 调整选中对象层级；多对象与器件引脚共用一次事务，一步撤销。

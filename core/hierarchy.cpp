@@ -124,6 +124,51 @@ ENTRY_SYNC_PLAN plan_entry_sync(const SheetSymbol& symbol, ObjectId symbol_id,
     return plan;
 }
 
+SHEET_INSTANCE_TREE collect_sheet_instances(SHEET_PROVIDER& provider,
+                                            const std::vector<std::uint64_t>& root_sheet_ids)
+{
+    SHEET_INSTANCE_TREE tree;
+
+    std::function<void(std::uint64_t, const std::string&, std::size_t,
+                       std::vector<std::uint64_t>&)>
+        walk = [&](std::uint64_t sheet_id, const std::string& instance, std::size_t depth,
+                   std::vector<std::uint64_t>& ancestors) {
+            const Document* document = provider.sheet_document(sheet_id);
+            tree.instances.push_back(SHEET_INSTANCE{sheet_id, instance, depth, document});
+            if (document == nullptr) {
+                tree.errors.push_back("图纸（id " + std::to_string(sheet_id) +
+                                      "）缺失或无法读取，已跳过");
+                return;
+            }
+            for (const auto& [object_id, object] : document->objects()) {
+                (void)object_id;
+                const auto* symbol = std::get_if<SheetSymbol>(&object.entity);
+                if (symbol == nullptr) {
+                    continue;
+                }
+                const std::string child_instance =
+                    instance + (symbol->name.empty() ? "Sheet" + std::to_string(symbol->sheet_id)
+                                                     : symbol->name) +
+                    "/";
+                if (std::find(ancestors.begin(), ancestors.end(), symbol->sheet_id) !=
+                    ancestors.end()) {
+                    tree.errors.push_back("检测到图纸循环引用：" + child_instance +
+                                          "，已停止展开");
+                    continue;
+                }
+                ancestors.push_back(symbol->sheet_id);
+                walk(symbol->sheet_id, child_instance, depth + 1, ancestors);
+                ancestors.pop_back();
+            }
+        };
+
+    for (const std::uint64_t root : root_sheet_ids) {
+        std::vector<std::uint64_t> ancestors{root};
+        walk(root, std::string{}, 0, ancestors);
+    }
+    return tree;
+}
+
 std::vector<HIERARCHY_ISSUE> validate_hierarchy(SHEET_PROVIDER& provider)
 {
     std::vector<HIERARCHY_ISSUE> issues;

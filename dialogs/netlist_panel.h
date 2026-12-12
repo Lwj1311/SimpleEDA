@@ -1,6 +1,8 @@
 #ifndef NETLIST_PANEL_H
 #define NETLIST_PANEL_H
 
+#include "core/hierarchical_bom.h"
+#include "core/hierarchical_erc.h"
 #include "core/hierarchical_netlist.h"
 #include "core/object.h"
 #include <QList>
@@ -21,9 +23,13 @@ public:
     explicit NETLIST_PANEL(EditorController* editor, QWidget* parent = nullptr);
     // 切换活动文档：断开旧信号、连接新信号并刷新网表。
     void bind_editor(EditorController* editor);
-    // 项目层次网表数据源：由主窗口提供（需要项目上下文）；为空表示不可用。
-    using HIERARCHY_SOURCE = std::function<eda::core::HierarchicalNetlist()>;
-    void set_hierarchy_source(HIERARCHY_SOURCE source);
+    // 项目层次数据源：由主窗口提供（需要项目上下文）；为空表示不可用。
+    struct PROJECT_SOURCE {
+        std::function<eda::core::HierarchicalNetlist()> netlist;
+        std::function<std::vector<eda::core::HIER_BOM_ROW>()> bom;
+        std::function<std::vector<eda::core::HIER_ERC_VIOLATION>()> erc;
+    };
+    void set_project_source(PROJECT_SOURCE source);
 
 public slots:
     void refresh();
@@ -44,7 +50,7 @@ private:
     EditorController* m_editor = nullptr;
     QMetaObject::Connection m_document_connection;
     QComboBox* m_scope = nullptr;
-    HIERARCHY_SOURCE m_hierarchy_source;
+    PROJECT_SOURCE m_project_source;
     QLabel* m_summary = nullptr;
     QTreeWidget* m_tree = nullptr;
 };

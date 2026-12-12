@@ -170,9 +170,9 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController* editor, QWidget* parent)
     bind_editor(editor);
 }
 
-void NETLIST_PANEL::set_hierarchy_source(HIERARCHY_SOURCE source)
+void NETLIST_PANEL::set_project_source(PROJECT_SOURCE source)
 {
-    m_hierarchy_source = std::move(source);
+    m_project_source = std::move(source);
     // 项目打开/关闭后入口可用性可能变化，默认回到单图纸范围。
     if (m_scope != nullptr) {
         m_scope->setCurrentIndex(0);
@@ -307,11 +307,11 @@ void NETLIST_PANEL::refresh()
 
 void NETLIST_PANEL::refresh_hierarchy()
 {
-    if (!m_hierarchy_source) {
+    if (!m_project_source.netlist) {
         m_summary->setText(tr("项目层次网表不可用：请先打开一个项目。"));
         return;
     }
-    const eda::core::HierarchicalNetlist netlist = m_hierarchy_source();
+    const eda::core::HierarchicalNetlist netlist = m_project_source.netlist();
     if (!netlist.errors.empty() && netlist.nets.empty()) {
         m_summary->setText(tr("层次网表生成失败：%1")
                                .arg(QString::fromStdString(netlist.errors.front())));
@@ -371,11 +371,11 @@ void NETLIST_PANEL::export_csv()
                   QStringLiteral("Network,Pins,Wires,Junctions,Labels\n");
     if (project_scope()) {
         // 项目范围导出打平网表：引脚带实例路径，附端口与别名。
-        if (!m_hierarchy_source) {
+        if (!m_project_source.netlist) {
             m_summary->setText(tr("导出失败：项目层次网表不可用"));
             return;
         }
-        const eda::core::HierarchicalNetlist netlist = m_hierarchy_source();
+        const eda::core::HierarchicalNetlist netlist = m_project_source.netlist();
         csv = QString(QChar(0xFEFF)) +
               QStringLiteral("Network,Pins,Ports,Aliases,Wires,Junctions\n");
         for (const eda::core::HIER_NET& net : netlist.nets) {
@@ -448,6 +448,31 @@ void NETLIST_PANEL::export_bom()
         m_summary->setText(tr("导出失败：无法写入 %1").arg(path));
         return;
     }
+    if (project_scope()) {
+        // 项目范围：汇总全部图纸实例的器件，位号带实例路径前缀。
+        if (!m_project_source.bom) {
+            m_summary->setText(tr("导出失败：项目层次 BOM 不可用"));
+            return;
+        }
+        const auto rows = m_project_source.bom();
+        const QString csv = QString(QChar(0xFEFF)) +
+                            QString::fromStdString(eda::core::hierarchical_bom_to_csv(rows));
+        const QByteArray bytes = csv.toUtf8();
+        if (file.write(bytes) != bytes.size()) {
+            m_summary->setText(tr("导出失败：写入不完整"));
+            return;
+        }
+        file.close();
+        std::size_t quantity = 0;
+        for (const auto& row : rows) {
+            quantity += row.quantity();
+        }
+        m_summary->setText(tr("已导出项目层次 BOM %1 个物料项（共 %2 件）到 %3")
+                               .arg(rows.size())
+                               .arg(quantity)
+                               .arg(path));
+        return;
+    }
     const auto rows = eda::core::derive_bom(m_editor->document());
     const QString csv = QString(QChar(0xFEFF)) +
                         QString::fromStdString(eda::core::bom_to_csv(rows));
@@ -469,6 +494,26 @@ void NETLIST_PANEL::export_bom()
 
 void NETLIST_PANEL::show_erc()
 {
+    if (project_scope()) {
+        // 项目范围：跨图纸 ERC，结果附带实例路径，无法直接定位到单一对象。
+        if (!m_project_source.erc) {
+            m_summary->setText(tr("ERC 不可用：请先打开一个项目。"));
+            return;
+        }
+        const auto violations = m_project_source.erc();
+        std::vector<RESULT_ROW> rows;
+        rows.reserve(violations.size());
+        for (const auto& violation : violations) {
+            QString message = QString::fromStdString(violation.message);
+            if (!violation.instance.empty()) {
+                message = tr("[%1] %2").arg(QString::fromStdString(violation.instance), message);
+            }
+            rows.push_back(RESULT_ROW{violation.severity == eda::core::ErcSeverity::Error, message,
+                                      QString::fromStdString(violation.rule), {}});
+        }
+        show_result_dialog(this, tr("层次 ERC 检查结果"), rows, [](const QList<qulonglong>&) {});
+        return;
+    }
     const auto violations = eda::core::run_erc(m_editor->document());
     std::vector<RESULT_ROW> rows;
     rows.reserve(violations.size());

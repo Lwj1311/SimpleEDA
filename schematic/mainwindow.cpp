@@ -404,6 +404,19 @@ void MainWindow::create_dock_panels()
     m_viewport_dock->setWidget(m_view_port_panel);
     m_dock_manager->addDockWidgetTabToArea(m_viewport_dock, left_area);
 
+    // 层次结构：按实例展示图纸引用关系，双击打开对应图纸。
+    m_hierarchy_dock = new ads::CDockWidget(tr("层次结构"), m_dock_manager);
+    m_hierarchy_dock->setObjectName(QStringLiteral("HierarchyDock"));
+    m_hierarchy_dock->setMinimumWidth(220);
+    m_hierarchy_panel = new HIERARCHY_TREE_PANEL(m_hierarchy_dock);
+    m_hierarchy_dock->setWidget(m_hierarchy_panel);
+    m_dock_manager->addDockWidgetTabToArea(m_hierarchy_dock, left_area);
+    m_hierarchy_panel->set_source([this] { return build_hierarchy_tree_entries(); });
+    connect(m_hierarchy_panel, &HIERARCHY_TREE_PANEL::sheet_activated, this,
+            [this](qulonglong sheet_id) {
+                open_child_sheet(static_cast<std::uint64_t>(sheet_id));
+            });
+
     m_project_dock->setAsCurrentTab();
 
     // 右侧：常规属性 / 选择筛选器 / 网表 固定在同一个右侧停靠区，
@@ -429,10 +442,12 @@ void MainWindow::create_dock_panels()
     m_netlist_panel = new NETLIST_PANEL(nullptr, m_netlist_dock);
     m_netlist_dock->setWidget(m_netlist_panel);
     connect(m_netlist_panel, &NETLIST_PANEL::objects_activated, this, &MainWindow::activate_objects);
-    // 项目层次网表数据源：每次刷新时按当前项目与已打开文档重新展开。
-    m_netlist_panel->set_hierarchy_source([this] {
-        return build_hierarchical_netlist();
-    });
+    // 项目层次数据源：网表 / BOM / ERC 均按当前项目与已打开文档重新展开。
+    NETLIST_PANEL::PROJECT_SOURCE source;
+    source.netlist = [this] { return build_hierarchical_netlist(); };
+    source.bom = [this] { return build_hierarchical_bom(); };
+    source.erc = [this] { return build_hierarchical_erc(); };
+    m_netlist_panel->set_project_source(std::move(source));
     m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, right_area);
 
     m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
@@ -478,6 +493,16 @@ void MainWindow::create_menus()
     auto* validateAction = projectMenu->addAction(tr("校验层次结构"));
     validateAction->setToolTip(tr("检查入口与端口匹配、方向冲突、重复实例名与循环引用"));
     connect(validateAction, &QAction::triggered, this, &MainWindow::validate_hierarchy);
+    auto* annotateAction = projectMenu->addAction(tr("自动编号位号（当前图纸）"));
+    annotateAction->setToolTip(tr("按位号前缀分组，自上而下、自左向右重新编号"));
+    connect(annotateAction, &QAction::triggered, this, [this] {
+        EditorController* editor = active_editor();
+        if (editor == nullptr) {
+            return;
+        }
+        editor->annotate_references();
+        m_status_bar->update_status_message(tr("已按位置自动编号当前图纸的器件位号"));
+    });
     auto* backAction = projectMenu->addAction(tr("返回上层图纸"));
     backAction->setShortcut(QKeySequence(QStringLiteral("Alt+Up")));
     connect(backAction, &QAction::triggered, this, &MainWindow::go_back_to_parent_sheet);
@@ -986,6 +1011,10 @@ void MainWindow::activate_context(DOCUMENT_CONTEXT* context)
     update_window_title();
     refresh_undo_redo_actions();
     update_modify_actions();
+    // 9. 层次结构随活动图纸高亮刷新。
+    if (m_hierarchy_panel != nullptr) {
+        m_hierarchy_panel->refresh();
+    }
 }
 
 void MainWindow::sync_tree_state(DOCUMENT_CONTEXT* context)
@@ -1300,6 +1329,9 @@ void MainWindow::open_project()
     m_project_dirty = false;
     m_project_tree_panel->set_project(&*m_project, project_dir());
     m_sheet_nav_stack.clear();
+    if (m_hierarchy_panel != nullptr) {
+        m_hierarchy_panel->refresh();
+    }
     update_window_title();
 
     std::uint64_t active_id = m_project->active_sheet_id;
@@ -1386,6 +1418,9 @@ bool MainWindow::close_project()
     m_active_sheet_id = 0;
     m_sheet_nav_stack.clear();
     m_project_tree_panel->clear_project();
+    if (m_hierarchy_panel != nullptr) {
+        m_hierarchy_panel->refresh();
+    }
     update_window_title();
     return true;
 }
@@ -1715,6 +1750,36 @@ private:
     std::map<std::uint64_t, eda::core::Document> m_cache;
 };
 
+// 顶层图纸 = 未被任何图纸符号引用的图纸；全被引用（存在环）时退回活动图纸。
+std::vector<std::uint64_t> hierarchy_roots(PROJECT_SHEET_PROVIDER& provider,
+                                           std::uint64_t active_sheet_id)
+{
+    const std::vector<std::uint64_t> all_sheets = provider.sheet_ids();
+    std::set<std::uint64_t> referenced;
+    for (const std::uint64_t sheet_id : all_sheets) {
+        const eda::core::Document* document = provider.sheet_document(sheet_id);
+        if (document == nullptr) {
+            continue;
+        }
+        for (const auto& [object_id, object] : document->objects()) {
+            (void)object_id;
+            if (const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object.entity)) {
+                referenced.insert(symbol->sheet_id);
+            }
+        }
+    }
+    std::vector<std::uint64_t> roots;
+    for (const std::uint64_t sheet_id : all_sheets) {
+        if (referenced.count(sheet_id) == 0) {
+            roots.push_back(sheet_id);
+        }
+    }
+    if (roots.empty() && !all_sheets.empty()) {
+        roots.push_back(active_sheet_id != 0 ? active_sheet_id : all_sheets.front());
+    }
+    return roots;
+}
+
 } // namespace
 
 void MainWindow::sync_sheet_symbol_entries()
@@ -1839,37 +1904,83 @@ eda::core::HierarchicalNetlist MainWindow::build_hierarchical_netlist()
         return result;
     }
     PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
-    const std::vector<std::uint64_t> all_sheets = provider.sheet_ids();
-    if (all_sheets.empty()) {
+    if (provider.sheet_ids().empty()) {
         result.errors.push_back("项目中没有图纸");
         return result;
     }
+    return eda::core::derive_hierarchical_netlist(provider,
+                                                  hierarchy_roots(provider, m_active_sheet_id));
+}
 
-    // 顶层图纸 = 未被任何图纸符号引用的图纸。
-    std::set<std::uint64_t> referenced;
-    for (const std::uint64_t sheet_id : all_sheets) {
-        const eda::core::Document* document = provider.sheet_document(sheet_id);
-        if (document == nullptr) {
-            continue;
+std::vector<eda::core::HIER_BOM_ROW> MainWindow::build_hierarchical_bom()
+{
+    if (!m_project || m_documents == nullptr) {
+        return {};
+    }
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    if (provider.sheet_ids().empty()) {
+        return {};
+    }
+    return eda::core::derive_hierarchical_bom(provider,
+                                              hierarchy_roots(provider, m_active_sheet_id));
+}
+
+std::vector<eda::core::HIER_ERC_VIOLATION> MainWindow::build_hierarchical_erc()
+{
+    if (!m_project || m_documents == nullptr) {
+        return {};
+    }
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    if (provider.sheet_ids().empty()) {
+        return {};
+    }
+    return eda::core::run_hierarchical_erc(provider,
+                                           hierarchy_roots(provider, m_active_sheet_id));
+}
+
+std::vector<HIERARCHY_TREE_ENTRY> MainWindow::build_hierarchy_tree_entries()
+{
+    std::vector<HIERARCHY_TREE_ENTRY> entries;
+    if (!m_project || m_documents == nullptr) {
+        return entries;
+    }
+    PROJECT_SHEET_PROVIDER provider(*m_project, *m_documents, project_dir());
+    if (provider.sheet_ids().empty()) {
+        return entries;
+    }
+
+    const eda::core::SHEET_INSTANCE_TREE tree = eda::core::collect_sheet_instances(
+        provider, hierarchy_roots(provider, m_active_sheet_id));
+    bool active_marked = false;
+    for (const eda::core::SHEET_INSTANCE& instance : tree.instances) {
+        HIERARCHY_TREE_ENTRY entry;
+        entry.sheet_id = instance.sheet_id;
+        entry.instance = QString::fromStdString(instance.instance);
+        entry.depth = static_cast<int>(instance.depth);
+        entry.missing = instance.document == nullptr;
+
+        const eda::core::ProjectNode* node = provider.sheet_node(instance.sheet_id);
+        if (node != nullptr) {
+            entry.name = QString::fromStdString(node->name);
+            entry.sheet_path = QString::fromStdString(node->path);
         }
-        for (const auto& [object_id, object] : document->objects()) {
-            (void)object_id;
-            if (const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object.entity)) {
-                referenced.insert(symbol->sheet_id);
+        // 子层显示实例名（实例路径最后一段），顶层显示图纸名。
+        if (instance.depth > 0) {
+            QString path = entry.instance;
+            while (path.endsWith(QLatin1Char('/'))) {
+                path.chop(1);
             }
+            const int slash = path.lastIndexOf(QLatin1Char('/'));
+            entry.name = slash >= 0 ? path.mid(slash + 1) : path;
         }
-    }
-    std::vector<std::uint64_t> roots;
-    for (const std::uint64_t sheet_id : all_sheets) {
-        if (referenced.count(sheet_id) == 0) {
-            roots.push_back(sheet_id);
+        // 只加粗第一个与活动图纸匹配的实例，避免多实例同名时全部高亮。
+        if (!active_marked && instance.sheet_id == m_active_sheet_id) {
+            entry.active = true;
+            active_marked = true;
         }
+        entries.push_back(std::move(entry));
     }
-    if (roots.empty()) {
-        // 所有图纸都被引用（存在环）：以活动图纸为根，环由展开过程报告。
-        roots.push_back(m_active_sheet_id != 0 ? m_active_sheet_id : all_sheets.front());
-    }
-    return eda::core::derive_hierarchical_netlist(provider, roots);
+    return entries;
 }
 
 void MainWindow::open_external_schematic(const QString& path)

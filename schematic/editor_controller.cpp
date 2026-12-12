@@ -1,5 +1,6 @@
 #include "editor_controller.h"
 
+#include "core/annotation.h"
 #include "core/connectivity.h"
 #include "core/io/schematic_json.h"
 #include <algorithm>
@@ -782,6 +783,16 @@ void EditorController::raise_selected()
 void EditorController::lower_selected()
 {
     change_z_order(ZOrderOperation::Lower);
+}
+
+void EditorController::annotate_references()
+{
+    const std::vector<eda::core::Object> updated = eda::core::plan_reference_annotation(m_document);
+    if (updated.empty()) {
+        return;
+    }
+    const auto change = m_history.update(m_document, updated);
+    publish_change(change);
 }
 
 void EditorController::change_z_order(ZOrderOperation operation)

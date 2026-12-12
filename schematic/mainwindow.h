@@ -4,7 +4,10 @@
 #include "core/project.h"
 #include "tool_manager.h"
 
+#include "core/hierarchical_bom.h"
+#include "core/hierarchical_erc.h"
 #include "core/hierarchical_netlist.h"
+#include "dialogs/hierarchy_tree_panel.h"
 #include <QList>
 #include <QMainWindow>
 #include <cstdint>
@@ -20,6 +23,7 @@ class CANVAS_SHOW;
 class DOCUMENT_CONTEXT;
 class DOCUMENT_MANAGER;
 class PROJECT_TREE_PANEL;
+class HIERARCHY_TREE_PANEL;
 class SELECTION_FILTER_PANEL;
 class GENERAL_PROPERTY_PANEL;
 class VIEWPORT_PROPERTY_PANEL;
@@ -112,6 +116,10 @@ private:
     void validate_hierarchy();
     // 项目层次网表：以未被引用的图纸为顶层递归展开。
     [[nodiscard]] eda::core::HierarchicalNetlist build_hierarchical_netlist();
+    [[nodiscard]] std::vector<eda::core::HIER_BOM_ROW> build_hierarchical_bom();
+    [[nodiscard]] std::vector<eda::core::HIER_ERC_VIOLATION> build_hierarchical_erc();
+    // 层次结构 Dock 的数据：按实例展开的图纸清单（深度优先前序）。
+    [[nodiscard]] std::vector<HIERARCHY_TREE_ENTRY> build_hierarchy_tree_entries();
     void refresh_project_tree();
     void select_project_node(std::uint64_t node_id);
     bool save_schematic(DOCUMENT_CONTEXT* context, bool save_as);
@@ -161,8 +169,10 @@ private:
     ads::CDockWidget* m_viewport_dock = nullptr;
     ads::CDockWidget* m_library_dock = nullptr;
     ads::CDockWidget* m_netlist_dock = nullptr;
+    ads::CDockWidget* m_hierarchy_dock = nullptr;
 
     PROJECT_TREE_PANEL* m_project_tree_panel = nullptr;
+    HIERARCHY_TREE_PANEL* m_hierarchy_panel = nullptr;
     SELECTION_FILTER_PANEL* m_selection_filter_panel = nullptr;
     GENERAL_PROPERTY_PANEL* m_general_property_panel = nullptr;
     VIEWPORT_PROPERTY_PANEL* m_view_port_panel = nullptr;

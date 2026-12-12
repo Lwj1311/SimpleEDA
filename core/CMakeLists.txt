@@ -11,6 +11,9 @@ add_library(eda_core STATIC
     project.cpp
     hierarchy.cpp
     hierarchical_netlist.cpp
+    hierarchical_bom.cpp
+    hierarchical_erc.cpp
+    annotation.cpp
     io/schematic_json.cpp
     io/project_json.cpp
 )

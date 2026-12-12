@@ -38,6 +38,7 @@ set(DLG_SRC
     ../dialogs/netlist_panel.cpp
     ../dialogs/project_tree_model.cpp
     ../dialogs/project_tree_panel.cpp
+    ../dialogs/hierarchy_tree_panel.cpp
     document_context.cpp
     document_manager.cpp
 )

@@ -3,6 +3,7 @@
 
 #include "core/object.h"
 #include <QList>
+#include <QMetaObject>
 #include <QWidget>
 
 class QLabel;
@@ -14,6 +15,9 @@ class NETLIST_PANEL : public QWidget {
     Q_OBJECT
 public:
     explicit NETLIST_PANEL(EditorController& editor, QWidget* parent = nullptr);
+    explicit NETLIST_PANEL(EditorController* editor, QWidget* parent = nullptr);
+    // 切换活动文档：断开旧信号、连接新信号并刷新网表。
+    void bind_editor(EditorController* editor);
 
 public slots:
     void refresh();
@@ -29,7 +33,8 @@ private:
     void show_drc();
     QString pin_label(eda::core::ObjectId id) const;
 
-    EditorController& m_editor;
+    EditorController* m_editor = nullptr;
+    QMetaObject::Connection m_document_connection;
     QLabel* m_summary = nullptr;
     QTreeWidget* m_tree = nullptr;
 };

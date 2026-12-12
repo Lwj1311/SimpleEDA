@@ -15,10 +15,15 @@ class EditorController;
 class ToolController : public QObject {
     Q_OBJECT
 public:
+    // 工具动作始终作用于“当前活动文档”，因此编辑器可重定向。
+    explicit ToolController(EditorController* editor = nullptr, QObject* parent = nullptr);
+    // 兼容单文档调用方：等价于绑定该编辑器的指针。
     explicit ToolController(EditorController& editor, QObject* parent = nullptr);
     ~ToolController() override;
 
-    EditorController& editor() { return m_editor; }
+    EditorController& editor() { return *m_editor; }
+    EditorController* editor_ptr() const { return m_editor; }
+    void set_editor(EditorController* editor);
     BASE_ACTION* current_action() const { return m_current_action.get(); }
 
     QAction* select_action() const { return m_select; }
@@ -63,7 +68,7 @@ signals:
 private:
     void set_current_action(std::unique_ptr<BASE_ACTION> action);
 
-    EditorController& m_editor;
+    EditorController* m_editor = nullptr;
     std::unique_ptr<BASE_ACTION> m_current_action;
     QAction* m_select = nullptr;
     QAction* m_draw_wire = nullptr;

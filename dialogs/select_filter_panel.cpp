@@ -70,6 +70,18 @@ SELECTION_FILTER_PANEL::SELECTION_FILTER_PANEL(QWidget* parent)
     mainLayout->addStretch(1);
 }
 
+void SELECTION_FILTER_PANEL::set_filter(const SELECTION_MASK& mask)
+{
+    for (const FILTER_ENTRY& entry : m_entries) {
+        const QSignalBlocker blocker(entry.box);
+        entry.box->setChecked(mask.*entry.member);
+    }
+    const bool all = std::all_of(m_entries.cbegin(), m_entries.cend(),
+                                 [](const FILTER_ENTRY& entry) { return entry.box->isChecked(); });
+    const QSignalBlocker blocker(m_cbAll);
+    m_cbAll->setChecked(all);
+}
+
 void SELECTION_FILTER_PANEL::update_mask()
 {
     SELECTION_MASK mask;

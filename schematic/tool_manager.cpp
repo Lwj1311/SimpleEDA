@@ -20,7 +20,7 @@
 #include <QActionGroup>
 #include <QIcon>
 
-ToolController::ToolController(EditorController& editor, QObject* parent)
+ToolController::ToolController(EditorController* editor, QObject* parent)
     : QObject(parent)
     , m_editor(editor)
 {
@@ -119,6 +119,29 @@ ToolController::ToolController(EditorController& editor, QObject* parent)
     });
 
     activate_select();
+}
+
+ToolController::ToolController(EditorController& editor, QObject* parent)
+    : ToolController(&editor, parent)
+{
+}
+
+void ToolController::set_editor(EditorController* editor)
+{
+    if (m_editor == editor) {
+        return;
+    }
+    // 切换文档前取消当前动作，避免上一文档的半成品预览落到新文档。
+    if (m_current_action) {
+        m_current_action->on_deactivate();
+        m_current_action.reset();
+    }
+    m_editor = editor;
+    if (m_editor != nullptr) {
+        activate_select();
+    } else {
+        refresh();
+    }
 }
 
 ToolController::~ToolController()

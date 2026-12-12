@@ -82,8 +82,12 @@ protected:
 } // namespace
 
 GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget* parent)
+    : GENERAL_PROPERTY_PANEL(&editor, parent)
+{
+}
+
+GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(EditorController* editor, QWidget* parent)
     : QWidget(parent)
-    , m_editor(editor)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -94,12 +98,38 @@ GENERAL_PROPERTY_PANEL::GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget
     m_tree->setColumnWidth(0, 110);
     m_tree->setAlternatingRowColors(true);
     layout->addWidget(m_tree);
+    bind_editor(editor);
+}
+
+void GENERAL_PROPERTY_PANEL::bind_editor(EditorController* editor)
+{
+    if (m_editor == editor) {
+        refresh();
+        return;
+    }
+    for (auto& connection : m_connections) {
+        disconnect(connection);
+    }
+    m_connections.clear();
+    m_editor = editor;
+    if (m_editor != nullptr) {
+        m_connections.push_back(connect(m_editor, &EditorController::document_changed, this,
+                                        &GENERAL_PROPERTY_PANEL::refresh,
+                                        Qt::QueuedConnection));
+        m_connections.push_back(connect(m_editor, &EditorController::selection_changed, this,
+                                        &GENERAL_PROPERTY_PANEL::refresh,
+                                        Qt::QueuedConnection));
+    }
+    refresh();
 }
 
 void GENERAL_PROPERTY_PANEL::refresh()
 {
     m_tree->clear();
-    const auto selected = m_editor.selected_ids();
+    if (m_editor == nullptr) {
+        return;
+    }
+    const auto selected = m_editor->selected_ids();
     if (selected.size() != 1) {
         if (!selected.empty()) {
             auto* item = new QTreeWidgetItem(m_tree);
@@ -110,7 +140,7 @@ void GENERAL_PROPERTY_PANEL::refresh()
     }
 
     const auto id = selected.front();
-    const auto* object = m_editor.document().find(id);
+    const auto* object = m_editor->document().find(id);
     if (!object) {
         return;
     }
@@ -121,14 +151,14 @@ void GENERAL_PROPERTY_PANEL::refresh()
 
     const bool is_pin = std::holds_alternative<eda::core::Pin>(object->entity);
     add_bool(basic, tr("可见"), object->visible, [this, id](bool checked) {
-        m_editor.set_object_visible(id, checked);
+        m_editor->set_object_visible(id, checked);
     });
     if (is_pin) {
         // 引脚的锁定状态跟随所属器件，只读展示。
         add_read_only(basic, tr("锁定"), object->locked ? tr("跟随器件（已锁定）") : tr("跟随器件"));
     } else {
         add_bool(basic, tr("锁定"), object->locked, [this, id](bool checked) {
-            m_editor.set_object_locked(id, checked);
+            m_editor->set_object_locked(id, checked);
         });
     }
     if (object->locked) {
@@ -211,7 +241,7 @@ void GENERAL_PROPERTY_PANEL::refresh()
             connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, move_start, x_axis] {
                 bool ok = false;
                 const double number = edit->text().toDouble(&ok);
-                const auto* current = m_editor.document().find(id);
+                const auto* current = m_editor->document().find(id);
                 const auto* current_wire =
                     current ? std::get_if<eda::core::Wire>(&current->entity) : nullptr;
                 if (!ok || !current_wire) {
@@ -223,7 +253,7 @@ void GENERAL_PROPERTY_PANEL::refresh()
                 } else {
                     target.y() = number;
                 }
-                m_editor.move_wire_endpoint(id, move_start, target);
+                m_editor->move_wire_endpoint(id, move_start, target);
             });
         };
         add_wire_number(tr("起点 X"), wire->start.x(), true, true);
@@ -282,13 +312,13 @@ void GENERAL_PROPERTY_PANEL::refresh()
                      }
                  });
         add_bool(geometry, tr("闭合"), polyline->closed, [this, id](bool checked) {
-            const auto* current = m_editor.document().find(id);
+            const auto* current = m_editor->document().find(id);
             if (!current) {
                 return;
             }
             auto updated = *current;
             std::get<eda::core::Polyline>(updated.entity).closed = checked;
-            m_editor.update_object(updated);
+            m_editor->update_object(updated);
         });
     } else if (const auto* spline = std::get_if<eda::core::Spline>(&object->entity)) {
         add_text(geometry, tr("控制点 (x,y; ...)"), points_to_text(spline->points), id,
@@ -413,13 +443,13 @@ void GENERAL_PROPERTY_PANEL::add_number(QTreeWidgetItem* group, const QString& n
     connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, setter] {
         bool ok = false;
         const double value = edit->text().toDouble(&ok);
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!ok || !current) {
             return;
         }
         auto updated = *current;
         setter(updated, value);
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     });
 }
 
@@ -439,13 +469,13 @@ void GENERAL_PROPERTY_PANEL::add_color(QTreeWidgetItem* group, const QString& na
         if (!color.isValid()) {
             return;
         }
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current) {
             return;
         }
         auto updated = *current;
         setter(updated, color.rgba());
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     });
 }
 
@@ -458,13 +488,13 @@ void GENERAL_PROPERTY_PANEL::add_text(QTreeWidgetItem* group, const QString& nam
     auto* edit = new QLineEdit(value, m_tree);
     m_tree->setItemWidget(item, 1, edit);
     connect(edit, &QLineEdit::editingFinished, this, [this, edit, id, setter] {
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current) {
             return;
         }
         auto updated = *current;
         setter(updated, edit->text());
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     });
 }
 
@@ -502,7 +532,7 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
                  if (trimmed.isEmpty()) {
                      return;
                  }
-                 for (const auto& [other_id, other] : m_editor.document().objects()) {
+                 for (const auto& [other_id, other] : m_editor->document().objects()) {
                      if (other_id == id) {
                          continue;
                      }
@@ -528,7 +558,7 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
     quarter = ((quarter % 4) + 4) % 4;
     add_choice(component_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")},
                quarter, [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
@@ -536,10 +566,10 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
                    if (!value) {
                        return;
                    }
-                   m_editor.transform_component(id, index * 90.0, value->mirrored);
+                   m_editor->transform_component(id, index * 90.0, value->mirrored);
                });
     add_bool(component_group, tr("镜像"), component.mirrored, [this, id](bool checked) {
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current) {
             return;
         }
@@ -547,10 +577,10 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
         if (!value) {
             return;
         }
-        m_editor.transform_component(id, value->rotation, checked);
+        m_editor->transform_component(id, value->rotation, checked);
     });
     add_read_only(component_group, tr("引脚数"),
-                  QString::number(m_editor.document().children_of(id).size()));
+                  QString::number(m_editor->document().children_of(id).size()));
     add_read_only(component_group, tr("符号"),
                   component.symbol.empty() ? QStringLiteral("-")
                                            : QString::fromStdString(component.symbol));
@@ -567,7 +597,7 @@ void GENERAL_PROPERTY_PANEL::add_pin_group(const eda::core::Pin& pin, eda::core:
     auto* pin_group = group(tr("引脚"));
 
     QString parent_reference = QStringLiteral("-");
-    if (const auto* parent = m_editor.document().find(pin.parent_id)) {
+    if (const auto* parent = m_editor->document().find(pin.parent_id)) {
         if (const auto* component = std::get_if<eda::core::Component>(&parent->entity)) {
             parent_reference = QString::fromStdString(component->reference);
         }
@@ -583,25 +613,25 @@ void GENERAL_PROPERTY_PANEL::add_pin_group(const eda::core::Pin& pin, eda::core:
              });
     add_choice(pin_group, tr("电气类型"), pin_type_names(),
                static_cast<int>(pin.electrical_type), [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Pin>(updated.entity).electrical_type =
                        static_cast<eda::core::PinElectricalType>(index);
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
     add_choice(pin_group, tr("方向"), pin_orientation_names(),
                static_cast<int>(pin.orientation), [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Pin>(updated.entity).orientation =
                        static_cast<eda::core::PinOrientation>(index);
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
     add_number(pin_group, tr("长度 (mm)"), pin.length, id,
                [](eda::core::Object& value, double length) {
@@ -626,13 +656,13 @@ void GENERAL_PROPERTY_PANEL::add_net_label_group(const eda::core::NetLabel& labe
     quarter = ((quarter % 4) + 4) % 4;
     add_choice(label_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
                [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::NetLabel>(updated.entity).rotation = index * 90.0;
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
 }
 
@@ -650,27 +680,27 @@ void GENERAL_PROPERTY_PANEL::add_port_group(const eda::core::Port& port, eda::co
 
     add_choice(port_group, tr("电气方向"), {tr("输入"), tr("输出"), tr("双向"), tr("无源")},
                static_cast<int>(port.direction), [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Port>(updated.entity).direction =
                        static_cast<eda::core::PortDirection>(index);
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
 
     int quarter = static_cast<int>(std::lround(port.rotation / 90.0));
     quarter = ((quarter % 4) + 4) % 4;
     add_choice(port_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
                [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Port>(updated.entity).rotation = index * 90.0;
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
 }
 
@@ -687,7 +717,7 @@ void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
     content->setToolTip(tr("支持多行文字；离开编辑框后应用"));
     m_tree->setItemWidget(content_item, 1, content);
     content->on_editing_finished = [this, content, id] {
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current || !std::holds_alternative<eda::core::Text>(current->entity)) {
             return;
         }
@@ -697,36 +727,36 @@ void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
         }
         auto updated = *current;
         std::get<eda::core::Text>(updated.entity).text = value.toStdString();
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     };
     add_choice(text_group, tr("对齐"), {tr("左"), tr("居中"), tr("右")},
                static_cast<int>(text.alignment), [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Text>(updated.entity).alignment =
                        static_cast<eda::core::TextAlignment>(index);
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
     add_bool(text_group, tr("粗体"), text.bold, [this, id](bool checked) {
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current) {
             return;
         }
         auto updated = *current;
         std::get<eda::core::Text>(updated.entity).bold = checked;
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     });
     add_bool(text_group, tr("斜体"), text.italic, [this, id](bool checked) {
-        const auto* current = m_editor.document().find(id);
+        const auto* current = m_editor->document().find(id);
         if (!current) {
             return;
         }
         auto updated = *current;
         std::get<eda::core::Text>(updated.entity).italic = checked;
-        m_editor.update_object(updated);
+        m_editor->update_object(updated);
     });
     add_number(text_group, tr("字高 (mm)"), text.height, id,
                [](eda::core::Object& value, double height) {
@@ -737,13 +767,13 @@ void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
     quarter = ((quarter % 4) + 4) % 4;
     add_choice(text_group, tr("旋转"), {tr("0°"), tr("90°"), tr("180°"), tr("270°")}, quarter,
                [this, id](int index) {
-                   const auto* current = m_editor.document().find(id);
+                   const auto* current = m_editor->document().find(id);
                    if (!current) {
                        return;
                    }
                    auto updated = *current;
                    std::get<eda::core::Text>(updated.entity).rotation = index * 90.0;
-                   m_editor.update_object(updated);
+                   m_editor->update_object(updated);
                });
 }
 

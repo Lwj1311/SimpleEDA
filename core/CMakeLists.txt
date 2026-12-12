@@ -8,7 +8,9 @@ add_library(eda_core STATIC
     bom.cpp
     erc.cpp
     drc.cpp
+    project.cpp
     io/schematic_json.cpp
+    io/project_json.cpp
 )
 
 add_library(SimpleEDA::core ALIAS eda_core)

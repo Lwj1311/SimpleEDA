@@ -35,6 +35,10 @@ set(DLG_SRC
     ../dialogs/general_property_panel.cpp
     ../dialogs/viewport_property_panel.cpp
     ../dialogs/netlist_panel.cpp
+    ../dialogs/project_tree_model.cpp
+    ../dialogs/project_tree_panel.cpp
+    document_context.cpp
+    document_manager.cpp
 )
 
 add_executable(SimpleEDA

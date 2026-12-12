@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Folder -->
+  <path d="M4 9a2 2 0 0 1 2-2h7l2.5 3H26a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9z" stroke="#2C3E50" stroke-width="1.5" fill="none"/>
+  <path d="M4 13h24" stroke="#2C3E50" stroke-width="1.2"/>
+</svg>

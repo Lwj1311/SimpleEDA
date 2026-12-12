@@ -3,34 +3,62 @@
 #include "actions/actions_manager.h"
 #include "../common/config/general_property.h"
 #include "../common/settings/eda_json_settings.h"
+#include "core/io/project_json.h"
+#include "core/io/schematic_json.h"
 #include "dialogs/component_library_panel.h"
-#include "dialogs/netlist_panel.h"
 #include "dialogs/general_property_panel.h"
+#include "dialogs/netlist_panel.h"
+#include "dialogs/project_tree_panel.h"
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/viewport_property_panel.h"
+#include "document_manager.h"
 #include "status_bar_manager.h"
 #include "view/canvas.h"
 #include "AutoHideDockContainer.h"
 #include "DockAreaWidget.h"
 #include "DockManager.h"
 #include "DockWidget.h"
+
 #include <QAction>
+#include <QAbstractButton>
+#include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QInputDialog>
 #include <QKeySequence>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProcess>
+#include <QPushButton>
 #include <QShortcut>
 #include <QSignalBlocker>
+#include <QStackedWidget>
+#include <QStringList>
+#include <QTabWidget>
 #include <QToolBar>
+#include <QUrl>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <QList>
+#include <filesystem>
+#include <functional>
+#include <set>
 
 namespace {
 
@@ -46,13 +74,84 @@ bool is_grid_preset(double value)
                        [value](double preset) { return std::abs(preset - value) < 1e-9; });
 }
 
+std::filesystem::path to_path(const QString& path)
+{
+#ifdef _WIN32
+    return std::filesystem::path(path.toStdWString());
+#else
+    return std::filesystem::path(path.toUtf8().constData());
+#endif
+}
+
+QString from_path(const std::filesystem::path& path)
+{
+#ifdef _WIN32
+    return QString::fromStdWString(path.wstring());
+#else
+    return QString::fromStdString(path.string());
+#endif
+}
+
+// 父节点为 0 时返回项目根列表；找不到父节点时同样退回项目根。
+std::vector<eda::core::ProjectNode>& siblings_of(eda::core::Project& project,
+                                                 std::uint64_t parent_id)
+{
+    if (parent_id != 0) {
+        if (auto* parent = eda::core::find_node(project, parent_id)) {
+            return parent->children;
+        }
+    }
+    return project.roots;
+}
+
+const eda::core::ProjectNode* first_schematic(const std::vector<eda::core::ProjectNode>& nodes)
+{
+    for (const auto& node : nodes) {
+        if (node.type == eda::core::ProjectNodeType::Schematic) {
+            return &node;
+        }
+        if (const auto* nested = first_schematic(node.children)) {
+            return nested;
+        }
+    }
+    return nullptr;
+}
+
+void reveal_in_file_manager(QWidget* parent, const QString& path, bool select_file)
+{
+    if (path.isEmpty()) {
+        return;
+    }
+    const QFileInfo info(path);
+#ifdef Q_OS_WIN
+    if (select_file && info.exists()) {
+        QProcess::startDetached(QStringLiteral("explorer.exe"),
+                                {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+        return;
+    }
+#endif
+    const QString dir = select_file ? info.absolutePath() : path;
+    if (dir.isEmpty() || !QDir(dir).exists()) {
+        QMessageBox::warning(parent, QObject::tr("路径不存在"), dir);
+        return;
+    }
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+}
+
 } // namespace
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
-    , m_tools(m_editor)
 {
     init_ui();
+}
+
+MainWindow::~MainWindow()
+{
+    // 显式先销毁多文档管理器：上下文析构会删除各自画布，
+    // 必须发生在 QTabWidget 被父对象销毁之前，避免重复释放。
+    delete m_documents;
+    m_documents = nullptr;
 }
 
 void MainWindow::init_ui()
@@ -67,9 +166,7 @@ void MainWindow::init_ui()
         m_tools.set_snap_settings(settings);
     }
 
-    update_window_title();
     m_status_bar = new STATUS_BAR_MANAGER(this);
-    m_canvas = new CANVAS_SHOW(m_editor, m_tools, this);
     create_dock_panels();
     create_menus();
     create_tool_bars();
@@ -102,59 +199,167 @@ void MainWindow::init_ui()
     });
     m_status_bar->update_snap_status(m_tools.snap_settings().snap_enabled,
                                      m_tools.snap_settings().grid_size_mm);
+    connect(&m_tools, &ToolController::status_message, m_status_bar,
+            &STATUS_BAR_MANAGER::update_status_message);
 
-    // W 快捷键限定在画布上下文，避免在属性面板输入框内误触发。
-    auto* wireShortcut = new QShortcut(QKeySequence(Qt::Key_W), m_canvas);
-    wireShortcut->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(wireShortcut, &QShortcut::activated, this, [this] { m_tools.activate_wire(); });
-
-    // 旋转 / 镜像快捷键同样限定在画布上下文。
+    // 画布快捷键统一挂到文档标签页：焦点在任一画布内时生效，
+    // 焦点在属性面板等标签页外控件时不会误触发。
     const auto add_canvas_shortcut = [this](Qt::Key key, auto handler) {
-        auto* shortcut = new QShortcut(QKeySequence(key), m_canvas);
+        auto* shortcut = new QShortcut(QKeySequence(key), m_document_tabs);
         shortcut->setContext(Qt::WidgetWithChildrenShortcut);
         connect(shortcut, &QShortcut::activated, this, handler);
     };
-    add_canvas_shortcut(Qt::Key_Q, [this] { m_editor.rotate_selected_component(1); });
-    add_canvas_shortcut(Qt::Key_E, [this] { m_editor.rotate_selected_component(-1); });
-    add_canvas_shortcut(Qt::Key_H, [this] { m_editor.mirror_selected_component(true); });
-    add_canvas_shortcut(Qt::Key_V, [this] { m_editor.mirror_selected_component(false); });
+    add_canvas_shortcut(Qt::Key_W, [this] { m_tools.activate_wire(); });
+    add_canvas_shortcut(Qt::Key_Q, [this] {
+        if (auto* editor = active_editor()) {
+            editor->rotate_selected_component(1);
+        }
+    });
+    add_canvas_shortcut(Qt::Key_E, [this] {
+        if (auto* editor = active_editor()) {
+            editor->rotate_selected_component(-1);
+        }
+    });
+    add_canvas_shortcut(Qt::Key_H, [this] {
+        if (auto* editor = active_editor()) {
+            editor->mirror_selected_component(true);
+        }
+    });
+    add_canvas_shortcut(Qt::Key_V, [this] {
+        if (auto* editor = active_editor()) {
+            editor->mirror_selected_component(false);
+        }
+    });
     add_canvas_shortcut(Qt::Key_O, [this] {
         auto* action = m_tools.orthogonal_action();
         action->setChecked(!action->isChecked());
     });
 
-    // 剪贴板快捷键限定画布上下文，避免抢占属性面板输入框的文本复制/粘贴。
     const auto add_canvas_sequence = [this](const QKeySequence& sequence, auto handler) {
-        auto* shortcut = new QShortcut(sequence, m_canvas);
+        auto* shortcut = new QShortcut(sequence, m_document_tabs);
         shortcut->setContext(Qt::WidgetWithChildrenShortcut);
         connect(shortcut, &QShortcut::activated, this, handler);
     };
-    add_canvas_sequence(QKeySequence::Copy, [this] { m_editor.copy_selection(); });
-    add_canvas_sequence(QKeySequence::Cut, [this] { m_editor.cut_selection(); });
-    add_canvas_sequence(QKeySequence::Paste, [this] { m_editor.paste_clipboard(); });
-    add_canvas_sequence(QKeySequence(QStringLiteral("Ctrl+D")),
-                        [this] { m_editor.duplicate_selection(); });
-
-    connect(&m_tools, &ToolController::status_message, m_status_bar,
-            &STATUS_BAR_MANAGER::update_status_message);
-    connect(m_canvas, &CANVAS_SHOW::coordinates_changed, this, [this](double x, double y) {
-        m_status_bar->update_coordinates({x, y});
-    });
-    connect(m_canvas, &CANVAS_SHOW::view_changed, this, [this] {
-        if (m_view_port_panel) {
-            m_view_port_panel->setData(m_canvas->viewport_state());
+    add_canvas_sequence(QKeySequence::Copy, [this] {
+        if (auto* editor = active_editor()) {
+            editor->copy_selection();
         }
     });
-    connect(&m_editor, &EditorController::file_changed, this, &MainWindow::update_window_title);
-    connect(&m_editor, &EditorController::dirty_changed, this, &MainWindow::update_window_title);
-    connect(&m_editor, &EditorController::history_changed, this, [this] {
-        auto* actions = ACTIONS_MANAGER::instance();
-        actions->get_action_undo()->setEnabled(m_editor.can_undo());
-        actions->get_action_redo()->setEnabled(m_editor.can_redo());
+    add_canvas_sequence(QKeySequence::Cut, [this] {
+        if (auto* editor = active_editor()) {
+            editor->cut_selection();
+        }
     });
-    ACTIONS_MANAGER::instance()->get_action_undo()->setEnabled(false);
-    ACTIONS_MANAGER::instance()->get_action_redo()->setEnabled(false);
+    add_canvas_sequence(QKeySequence::Paste, [this] {
+        if (auto* editor = active_editor()) {
+            editor->paste_clipboard();
+        }
+    });
+    add_canvas_sequence(QKeySequence(QStringLiteral("Ctrl+D")), [this] {
+        if (auto* editor = active_editor()) {
+            editor->duplicate_selection();
+        }
+    });
+
+    update_window_title();
+    start_untitled_project();
     showMaximized();
+}
+
+void MainWindow::create_document_area()
+{
+    // 中央区用 QStackedWidget 承载“文档标签页”与“空白占位页”：
+    // 没有打开图纸时切换到占位页，避免中央区一片空白。
+    m_document_stack = new QStackedWidget(this);
+    m_document_stack->setObjectName(QStringLiteral("DocumentStack"));
+
+    m_document_tabs = new QTabWidget(m_document_stack);
+    m_document_tabs->setObjectName(QStringLiteral("DocumentTabs"));
+    m_document_tabs->setDocumentMode(true);
+    m_document_tabs->setTabsClosable(true);
+    m_document_tabs->setMovable(true);
+
+    // 空白占位页：居中显示图标、提示文案与两个快捷按钮。
+    m_placeholder_page = new QWidget(m_document_stack);
+    m_placeholder_page->setObjectName(QStringLiteral("PlaceholderPage"));
+    auto* outer_layout = new QVBoxLayout(m_placeholder_page);
+    outer_layout->setContentsMargins(48, 48, 48, 48);
+    outer_layout->addStretch(1);
+
+    auto* center = new QWidget(m_placeholder_page);
+    auto* center_layout = new QVBoxLayout(center);
+    center_layout->setAlignment(Qt::AlignCenter);
+    center_layout->setSpacing(12);
+
+    auto* icon_label = new QLabel(center);
+    icon_label->setPixmap(QIcon(QStringLiteral(":/icon/project.svg")).pixmap(64, 64));
+    icon_label->setAlignment(Qt::AlignCenter);
+
+    auto* title_label = new QLabel(tr("没有打开的图纸"), center);
+    title_label->setAlignment(Qt::AlignCenter);
+    QFont title_font = title_label->font();
+    title_font.setPointSize(title_font.pointSize() + 4);
+    title_font.setBold(true);
+    title_label->setFont(title_font);
+
+    auto* hint_label =
+        new QLabel(tr("双击左侧项目树中的图纸节点，或点击下方按钮开始绘制原理图。"), center);
+    hint_label->setAlignment(Qt::AlignCenter);
+    hint_label->setStyleSheet(QStringLiteral("color: palette(mid);"));
+
+    auto* buttons_layout = new QHBoxLayout();
+    buttons_layout->setAlignment(Qt::AlignCenter);
+    buttons_layout->setSpacing(8);
+    auto* new_button =
+        new QPushButton(QIcon(QStringLiteral(":/icon/new.svg")), tr("新建原理图"), center);
+    auto* open_button =
+        new QPushButton(QIcon(QStringLiteral(":/icon/open.svg")), tr("打开项目…"), center);
+    buttons_layout->addWidget(new_button);
+    buttons_layout->addWidget(open_button);
+
+    center_layout->addWidget(icon_label);
+    center_layout->addWidget(title_label);
+    center_layout->addWidget(hint_label);
+    center_layout->addLayout(buttons_layout);
+
+    outer_layout->addWidget(center, 0, Qt::AlignCenter);
+    outer_layout->addStretch(1);
+
+    connect(new_button, &QPushButton::clicked, this, &MainWindow::on_action_new_triggered);
+    connect(open_button, &QPushButton::clicked, this, [this] { open_project(); });
+
+    m_document_stack->addWidget(m_document_tabs);
+    m_document_stack->addWidget(m_placeholder_page);
+
+    // 画布固定在中央停靠区：QOpenGLWidget 浮动/重建会导致渲染上下文丢失。
+    // 关键：setWidget 默认会把内容包进 QScrollArea，QOpenGLWidget 嵌在其 viewport 内
+    // 会破坏 FBO 到屏幕的合成（表现为黑屏）；ForceNoScrollArea 使其直接作为 dock 内容。
+    m_canvas_dock = new ads::CDockWidget(m_dock_manager, tr("画布"));
+    m_canvas_dock->setObjectName(QStringLiteral("CanvasDock"));
+    m_canvas_dock->setWidget(m_document_stack, ads::CDockWidget::ForceNoScrollArea);
+    m_dock_manager->setCentralWidget(m_canvas_dock);
+
+    m_documents = new DOCUMENT_MANAGER(m_tools, m_document_tabs, this);
+    connect(m_documents, &DOCUMENT_MANAGER::context_opened, this,
+            &MainWindow::on_context_opened);
+    connect(m_documents, &DOCUMENT_MANAGER::context_activated, this,
+            &MainWindow::on_context_activated);
+    connect(m_documents, &DOCUMENT_MANAGER::context_closed, this, &MainWindow::on_context_closed);
+    connect(m_documents, &DOCUMENT_MANAGER::context_dirty_changed, this,
+            &MainWindow::on_context_dirty_changed);
+    connect(m_documents, &DOCUMENT_MANAGER::context_saved, this, &MainWindow::on_context_saved);
+
+    update_document_placeholder();
+}
+
+void MainWindow::update_document_placeholder()
+{
+    if (m_document_stack == nullptr) {
+        return;
+    }
+    // 没有打开的上下文时显示空白占位页，否则显示文档标签页。
+    const bool empty = m_documents == nullptr || m_documents->contexts().empty();
+    m_document_stack->setCurrentWidget(empty ? m_placeholder_page : m_document_tabs);
 }
 
 void MainWindow::create_dock_panels()
@@ -165,20 +370,45 @@ void MainWindow::create_dock_panels()
     m_dock_manager->setObjectName(QStringLiteral("DockManager"));
     setCentralWidget(m_dock_manager);
 
-    // 画布固定在中央停靠区：QOpenGLWidget 浮动/重建会导致渲染上下文丢失。
-    // 关键：setWidget 默认会把内容包进 QScrollArea，QOpenGLWidget 嵌在其 viewport 内
-    // 会破坏 FBO 到屏幕的合成（表现为黑屏）；ForceNoScrollArea 使其直接作为 dock 内容。
-    m_canvas_dock = new ads::CDockWidget(m_dock_manager, tr("画布"));
-    m_canvas_dock->setObjectName(QStringLiteral("CanvasDock"));
-    m_canvas_dock->setWidget(m_canvas, ads::CDockWidget::ForceNoScrollArea);
-    m_dock_manager->setCentralWidget(m_canvas_dock);
+    create_document_area();
+
+    // 左侧：项目 / 元器件库 / 视图属性 固定在同一个左侧停靠区，以标签页切换。
+    m_project_dock = new ads::CDockWidget(m_dock_manager, tr("项目"));
+    m_project_dock->setObjectName(QStringLiteral("ProjectDock"));
+    m_project_dock->setMinimumWidth(220);
+    m_project_tree_panel = new PROJECT_TREE_PANEL(m_project_dock);
+    m_project_dock->setWidget(m_project_tree_panel);
+    ads::CDockAreaWidget* left_area =
+        m_dock_manager->addDockWidget(ads::LeftDockWidgetArea, m_project_dock);
+    connect(m_project_tree_panel, &PROJECT_TREE_PANEL::command_requested, this,
+            &MainWindow::on_project_command);
+    connect(m_project_tree_panel, &PROJECT_TREE_PANEL::new_project_requested, this,
+            &MainWindow::new_project);
+    connect(m_project_tree_panel, &PROJECT_TREE_PANEL::open_project_requested, this,
+            &MainWindow::open_project);
+
+    m_library_dock = new ads::CDockWidget(tr("元器件库"), m_dock_manager);
+    m_library_dock->setObjectName(QStringLiteral("ComponentLibraryDock"));
+    m_library_dock->setMinimumWidth(220);
+    m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, m_library_dock);
+    m_library_dock->setWidget(m_component_library_panel);
+    m_dock_manager->addDockWidgetTabToArea(m_library_dock, left_area);
+
+    m_viewport_dock = new ads::CDockWidget(tr("视图属性"), m_dock_manager);
+    m_viewport_dock->setObjectName(QStringLiteral("ViewPortPanel"));
+    m_viewport_dock->setMinimumWidth(kPanelMinimumWidth);
+    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(m_viewport_dock);
+    m_viewport_dock->setWidget(m_view_port_panel);
+    m_dock_manager->addDockWidgetTabToArea(m_viewport_dock, left_area);
+
+    m_project_dock->setAsCurrentTab();
 
     // 右侧：常规属性 / 选择筛选器 / 网表 固定在同一个右侧停靠区，
     // 以标签页切换，不再使用点击外部就收起的 Auto-Hide 侧栏。
     m_property_dock = new ads::CDockWidget(m_dock_manager, tr("常规属性"));
     m_property_dock->setObjectName(QStringLiteral("GeneralPropertyDock"));
     m_property_dock->setMinimumWidth(kPanelMinimumWidth);
-    m_general_property_panel = new GENERAL_PROPERTY_PANEL(m_editor, m_property_dock);
+    m_general_property_panel = new GENERAL_PROPERTY_PANEL(nullptr, m_property_dock);
     m_property_dock->setWidget(m_general_property_panel);
     ads::CDockAreaWidget* right_area =
         m_dock_manager->addDockWidget(ads::RightDockWidgetArea, m_property_dock);
@@ -193,10 +423,9 @@ void MainWindow::create_dock_panels()
     m_netlist_dock = new ads::CDockWidget(tr("网表"), m_dock_manager);
     m_netlist_dock->setObjectName(QStringLiteral("NetlistDock"));
     m_netlist_dock->setMinimumWidth(kPanelMinimumWidth);
-    m_netlist_panel = new NETLIST_PANEL(m_editor, m_netlist_dock);
+    m_netlist_panel = new NETLIST_PANEL(nullptr, m_netlist_dock);
     m_netlist_dock->setWidget(m_netlist_panel);
-    connect(m_netlist_panel, &NETLIST_PANEL::objects_activated, this,
-            &MainWindow::activate_objects);
+    connect(m_netlist_panel, &NETLIST_PANEL::objects_activated, this, &MainWindow::activate_objects);
     m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, right_area);
 
     m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
@@ -208,33 +437,49 @@ void MainWindow::create_dock_panels()
         m_netlist_action->setChecked(visible);
     });
 
-    // 左侧：元器件库 / 视图属性 固定在同一个左侧停靠区，以标签页切换。
-    m_library_dock = new ads::CDockWidget(tr("元器件库"), m_dock_manager);
-    m_library_dock->setObjectName(QStringLiteral("ComponentLibraryDock"));
-    m_library_dock->setMinimumWidth(220);
-    m_component_library_panel = new COMPONENT_LIBRARY_PANEL(m_tools, m_library_dock);
-    m_library_dock->setWidget(m_component_library_panel);
-    ads::CDockAreaWidget* left_area =
-        m_dock_manager->addDockWidget(ads::LeftDockWidgetArea, m_library_dock);
-
-    m_viewport_dock = new ads::CDockWidget(tr("视图属性"), m_dock_manager);
-    m_viewport_dock->setObjectName(QStringLiteral("ViewPortPanel"));
-    m_viewport_dock->setMinimumWidth(kPanelMinimumWidth);
-    m_view_port_panel = new VIEWPORT_PROPERTY_PANEL(m_viewport_dock);
-    m_viewport_dock->setWidget(m_view_port_panel);
-    m_dock_manager->addDockWidgetTabToArea(m_viewport_dock, left_area);
-
-    connect(&m_editor, &EditorController::document_changed, m_general_property_panel,
-            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
-    connect(&m_editor, &EditorController::selection_changed, m_general_property_panel,
-            &GENERAL_PROPERTY_PANEL::refresh, Qt::QueuedConnection);
-    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed,
-            &m_editor, &EditorController::set_filter);
+    // 筛选器面板始终把掩码转发给当前活动文档。
+    connect(m_selection_filter_panel, &SELECTION_FILTER_PANEL::filter_changed, this,
+            [this](const SELECTION_MASK& mask) {
+                if (auto* editor = active_editor()) {
+                    editor->set_filter(mask);
+                }
+            });
 }
 
 void MainWindow::create_menus()
 {
     auto* actions = ACTIONS_MANAGER::instance();
+
+    auto* projectMenu = menuBar()->addMenu(tr("&项目"));
+    auto* newProjectAction = projectMenu->addAction(tr("新建项目…"));
+    connect(newProjectAction, &QAction::triggered, this, &MainWindow::new_project);
+    auto* openProjectAction = projectMenu->addAction(tr("打开项目…"));
+    connect(openProjectAction, &QAction::triggered, this, &MainWindow::open_project);
+    projectMenu->addSeparator();
+    auto* newSheetAction = projectMenu->addAction(tr("新建原理图…"));
+    connect(newSheetAction, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
+    auto* newFolderAction = projectMenu->addAction(tr("新建文件夹…"));
+    connect(newFolderAction, &QAction::triggered, this, [this] { new_folder(0); });
+    projectMenu->addSeparator();
+    auto* saveProjectAction = projectMenu->addAction(tr("保存项目"));
+    connect(saveProjectAction, &QAction::triggered, this, [this] { save_project(); });
+    auto* saveAllAction = projectMenu->addAction(tr("全部保存"));
+    saveAllAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+S")));
+    connect(saveAllAction, &QAction::triggered, this, [this] {
+        if (!m_documents->save_all(this)) {
+            return;
+        }
+        if (m_project_dirty) {
+            save_project();
+        }
+    });
+    addAction(saveAllAction);
+    projectMenu->addSeparator();
+    auto* propertiesAction = projectMenu->addAction(tr("项目属性…"));
+    connect(propertiesAction, &QAction::triggered, this, &MainWindow::show_project_properties);
+    projectMenu->addSeparator();
+    auto* closeProjectAction = projectMenu->addAction(tr("关闭项目"));
+    connect(closeProjectAction, &QAction::triggered, this, [this] { close_project(); });
 
     auto* fileMenu = menuBar()->addMenu(tr("&File"));
     auto* newAction = actions->get_action_new();
@@ -295,6 +540,8 @@ void MainWindow::create_menus()
                          actions->get_action_zoom_out()}) {
         addAction(action);
     }
+
+    refresh_undo_redo_actions();
 }
 
 void MainWindow::create_edit_actions(QMenu* edit_menu)
@@ -324,14 +571,26 @@ void MainWindow::create_edit_actions(QMenu* edit_menu)
         modifyMenu->addAction(action);
         m_transform_actions.append(action);
     }
-    connect(rotate_left, &QAction::triggered, this,
-            [this] { m_editor.rotate_selected_component(1); });
-    connect(rotate_right, &QAction::triggered, this,
-            [this] { m_editor.rotate_selected_component(-1); });
-    connect(mirror_horizontal, &QAction::triggered, this,
-            [this] { m_editor.mirror_selected_component(true); });
-    connect(mirror_vertical, &QAction::triggered, this,
-            [this] { m_editor.mirror_selected_component(false); });
+    connect(rotate_left, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->rotate_selected_component(1);
+        }
+    });
+    connect(rotate_right, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->rotate_selected_component(-1);
+        }
+    });
+    connect(mirror_horizontal, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->mirror_selected_component(true);
+        }
+    });
+    connect(mirror_vertical, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->mirror_selected_component(false);
+        }
+    });
 
     // 平移：方向键的小步移动。
     auto* moveMenu = edit_menu->addMenu(tr("平移"));
@@ -348,7 +607,9 @@ void MainWindow::create_edit_actions(QMenu* edit_menu)
         m_move_actions.append(action);
     }
     const auto move_by = [this](double dx, double dy) {
-        m_editor.move_selected(eda::core::Vector2(dx, dy));
+        if (auto* editor = active_editor()) {
+            editor->move_selected(eda::core::Vector2(dx, dy));
+        }
     };
     connect(move_left, &QAction::triggered, this, [move_by] { move_by(-1.27, 0.0); });
     connect(move_right, &QAction::triggered, this, [move_by] { move_by(1.27, 0.0); });
@@ -367,11 +628,26 @@ void MainWindow::create_edit_actions(QMenu* edit_menu)
     }
     m_clipboard_actions = {copy_action, cut_action, duplicate_action};
     m_paste_action = paste_action;
-    connect(copy_action, &QAction::triggered, this, [this] { m_editor.copy_selection(); });
-    connect(cut_action, &QAction::triggered, this, [this] { m_editor.cut_selection(); });
-    connect(paste_action, &QAction::triggered, this, [this] { m_editor.paste_clipboard(); });
-    connect(duplicate_action, &QAction::triggered, this,
-            [this] { m_editor.duplicate_selection(); });
+    connect(copy_action, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->copy_selection();
+        }
+    });
+    connect(cut_action, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->cut_selection();
+        }
+    });
+    connect(paste_action, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->paste_clipboard();
+        }
+    });
+    connect(duplicate_action, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->duplicate_selection();
+        }
+    });
 
     // 对齐。
     auto* alignMenu = edit_menu->addMenu(tr("对齐"));
@@ -387,8 +663,11 @@ void MainWindow::create_edit_actions(QMenu* edit_menu)
         auto* action = make_action(QString(), text, tr("将选中对象按包围盒%1").arg(text));
         alignMenu->addAction(action);
         m_align_actions.append(action);
-        connect(action, &QAction::triggered, this,
-                [this, mode] { m_editor.align_selected(mode); });
+        connect(action, &QAction::triggered, this, [this, mode] {
+            if (auto* editor = active_editor()) {
+                editor->align_selected(mode);
+            }
+        });
     }
 
     // 层级。
@@ -401,18 +680,27 @@ void MainWindow::create_edit_actions(QMenu* edit_menu)
         z_order_menu->addAction(action);
         m_z_order_actions.append(action);
     }
-    connect(bring_front, &QAction::triggered, this,
-            [this] { m_editor.bring_selected_to_front(); });
-    connect(send_back, &QAction::triggered, this, [this] { m_editor.send_selected_to_back(); });
-    connect(raise, &QAction::triggered, this, [this] { m_editor.raise_selected(); });
-    connect(lower, &QAction::triggered, this, [this] { m_editor.lower_selected(); });
+    connect(bring_front, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->bring_selected_to_front();
+        }
+    });
+    connect(send_back, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->send_selected_to_back();
+        }
+    });
+    connect(raise, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->raise_selected();
+        }
+    });
+    connect(lower, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->lower_selected();
+        }
+    });
 
-    connect(&m_editor, &EditorController::clipboard_changed, this,
-            &MainWindow::update_modify_actions);
-    connect(&m_editor, &EditorController::selection_changed, this,
-            &MainWindow::update_modify_actions);
-    connect(&m_editor, &EditorController::document_changed, this,
-            &MainWindow::update_modify_actions);
     update_modify_actions();
 }
 
@@ -435,12 +723,17 @@ void MainWindow::populate_view_menu(QMenu* view_menu)
     view_menu->addSeparator();
     auto* showAll = view_menu->addAction(tr("显示全部隐藏对象"));
     showAll->setStatusTip(tr("将所有隐藏对象恢复为可见"));
-    connect(showAll, &QAction::triggered, this, [this] { m_editor.show_all_objects(); });
+    connect(showAll, &QAction::triggered, this, [this] {
+        if (auto* editor = active_editor()) {
+            editor->show_all_objects();
+        }
+    });
     view_menu->addAction(m_netlist_action);
     view_menu->addSeparator();
 
     // 各停靠面板的显隐由 ADS 提供的 toggleViewAction 统一管理。
-    for (auto* dock : {m_library_dock, m_viewport_dock, m_property_dock, m_filter_dock}) {
+    for (auto* dock :
+         {m_project_dock, m_library_dock, m_viewport_dock, m_property_dock, m_filter_dock}) {
         view_menu->addAction(dock->toggleViewAction());
     }
 }
@@ -519,12 +812,197 @@ void MainWindow::create_tool_bars()
     });
 }
 
+EditorController* MainWindow::active_editor() const
+{
+    DOCUMENT_CONTEXT* context = active_context();
+    return context != nullptr ? &context->editor() : nullptr;
+}
+
+DOCUMENT_CONTEXT* MainWindow::active_context() const
+{
+    return m_documents != nullptr ? m_documents->active() : nullptr;
+}
+
+CANVAS_SHOW* MainWindow::active_canvas() const
+{
+    DOCUMENT_CONTEXT* context = active_context();
+    return context != nullptr ? context->canvas() : nullptr;
+}
+
+void MainWindow::on_context_opened(DOCUMENT_CONTEXT* context)
+{
+    if (context == nullptr) {
+        return;
+    }
+    CANVAS_SHOW* canvas = context->canvas();
+    if (canvas != nullptr) {
+        connect(canvas, &CANVAS_SHOW::coordinates_changed, this,
+                [this, context](double x, double y) {
+                    if (m_documents->active() != context) {
+                        return;
+                    }
+                    m_status_bar->update_coordinates({x, y});
+                });
+        connect(canvas, &CANVAS_SHOW::view_changed, this, [this, context] {
+            if (m_documents->active() != context || context->canvas() == nullptr) {
+                return;
+            }
+            if (m_view_port_panel) {
+                m_view_port_panel->setData(context->canvas()->viewport_state());
+            }
+        });
+    }
+
+    EditorController& editor = context->editor();
+    connect(&editor, &EditorController::file_changed, this, [this, context] {
+        if (m_documents->active() == context) {
+            update_window_title();
+        }
+    });
+    connect(&editor, &EditorController::dirty_changed, this, [this, context] {
+        sync_tree_state(context);
+        if (m_documents->active() == context) {
+            update_window_title();
+        }
+    });
+    connect(&editor, &EditorController::history_changed, this, [this, context] {
+        if (m_documents->active() == context) {
+            refresh_undo_redo_actions();
+        }
+    });
+    connect(&editor, &EditorController::selection_changed, this, [this, context] {
+        if (m_documents->active() == context) {
+            update_modify_actions();
+        }
+    });
+    connect(&editor, &EditorController::document_changed, this, [this, context] {
+        if (m_documents->active() == context) {
+            update_modify_actions();
+        }
+    });
+    connect(&editor, &EditorController::clipboard_changed, this, [this, context] {
+        if (m_documents->active() == context) {
+            update_modify_actions();
+        }
+    });
+
+    sync_tree_state(context);
+    // 首张图纸打开后，中央区从空白占位页切回文档标签页。
+    update_document_placeholder();
+}
+
+void MainWindow::on_context_activated(DOCUMENT_CONTEXT* context)
+{
+    activate_context(context);
+}
+
+void MainWindow::on_context_closed(DOCUMENT_CONTEXT* context)
+{
+    if (context == nullptr) {
+        return;
+    }
+    m_project_tree_panel->set_node_state(context->sheet_id(), false, false);
+    if (m_documents->active() == nullptr) {
+        m_active_sheet_id = 0;
+        m_tools.set_editor(nullptr);
+        m_general_property_panel->bind_editor(nullptr);
+        m_netlist_panel->bind_editor(nullptr);
+        update_window_title();
+        refresh_undo_redo_actions();
+        update_modify_actions();
+    }
+    // 最后一张图纸关闭后，中央区切到空白占位页。
+    update_document_placeholder();
+}
+
+void MainWindow::on_context_dirty_changed(DOCUMENT_CONTEXT* context)
+{
+    sync_tree_state(context);
+    if (m_documents->active() == context) {
+        update_window_title();
+    }
+}
+
+void MainWindow::on_context_saved(DOCUMENT_CONTEXT* context)
+{
+    sync_node_path(context);
+    m_project_tree_panel->model()->reload();
+    sync_tree_state(context);
+}
+
+void MainWindow::activate_context(DOCUMENT_CONTEXT* context)
+{
+    if (context == nullptr) {
+        return;
+    }
+    // 1. 先取消进行中的工具动作并切回选择工具。
+    m_tools.activate_select();
+    // 2. 工具重定向到活动文档。
+    m_tools.set_editor(&context->editor());
+    m_active_sheet_id = context->sheet_id();
+    if (m_project && context->sheet_id() != 0) {
+        m_project->active_sheet_id = context->sheet_id();
+    }
+    // 3-5. 属性/网表/筛选器面板重绑定。
+    m_general_property_panel->bind_editor(&context->editor());
+    m_netlist_panel->bind_editor(&context->editor());
+    m_selection_filter_panel->set_filter(context->editor().filter());
+    // 6. 视图属性跟随活动画布。
+    if (context->canvas() != nullptr) {
+        m_view_port_panel->setData(context->canvas()->viewport_state());
+        context->canvas()->setFocus();
+        context->canvas()->update();
+    }
+    // 7-8. 窗口标题、撤销状态。
+    update_window_title();
+    refresh_undo_redo_actions();
+    update_modify_actions();
+}
+
+void MainWindow::sync_tree_state(DOCUMENT_CONTEXT* context)
+{
+    if (context == nullptr) {
+        return;
+    }
+    m_project_tree_panel->set_node_state(context->sheet_id(), true, context->is_dirty());
+}
+
+void MainWindow::sync_all_tree_states()
+{
+    for (DOCUMENT_CONTEXT* context : m_documents->contexts()) {
+        sync_tree_state(context);
+    }
+}
+
 void MainWindow::update_modify_actions()
 {
+    EditorController* editor = active_editor();
+    if (editor == nullptr) {
+        for (auto* action : m_transform_actions) {
+            action->setEnabled(false);
+        }
+        for (auto* action : m_move_actions) {
+            action->setEnabled(false);
+        }
+        for (auto* action : m_clipboard_actions) {
+            action->setEnabled(false);
+        }
+        for (auto* action : m_align_actions) {
+            action->setEnabled(false);
+        }
+        for (auto* action : m_z_order_actions) {
+            action->setEnabled(false);
+        }
+        if (m_paste_action) {
+            m_paste_action->setEnabled(false);
+        }
+        return;
+    }
+
     bool has_selection = false;
     bool has_component = false;
-    for (const auto id : m_editor.selection().ids()) {
-        const auto* object = m_editor.document().find(id);
+    for (const auto id : editor->selection().ids()) {
+        const auto* object = editor->document().find(id);
         if (!object || object->locked) {
             continue;
         }
@@ -540,7 +1018,7 @@ void MainWindow::update_modify_actions()
     for (auto* action : m_move_actions) {
         action->setEnabled(has_selection);
     }
-    const auto targets = m_editor.selected_top_level_ids();
+    const auto targets = editor->selected_top_level_ids();
     for (auto* action : m_clipboard_actions) {
         action->setEnabled(!targets.empty());
     }
@@ -551,25 +1029,35 @@ void MainWindow::update_modify_actions()
         action->setEnabled(!targets.empty());
     }
     if (m_paste_action) {
-        m_paste_action->setEnabled(m_editor.can_paste());
+        m_paste_action->setEnabled(editor->can_paste());
     }
+}
+
+void MainWindow::refresh_undo_redo_actions()
+{
+    auto* actions = ACTIONS_MANAGER::instance();
+    EditorController* editor = active_editor();
+    actions->get_action_undo()->setEnabled(editor != nullptr && editor->can_undo());
+    actions->get_action_redo()->setEnabled(editor != nullptr && editor->can_redo());
 }
 
 void MainWindow::activate_objects(const QList<qulonglong>& ids)
 {
-    if (ids.isEmpty()) {
+    EditorController* editor = active_editor();
+    CANVAS_SHOW* canvas = active_canvas();
+    if (editor == nullptr || canvas == nullptr || ids.isEmpty()) {
         return;
     }
-    m_editor.clear_selection();
+    editor->clear_selection();
     eda::core::Rect2 bounds;
     bool has_bounds = false;
     for (const qulonglong value : ids) {
         const eda::core::ObjectId id{value};
-        const auto* object = m_editor.document().find(id);
+        const auto* object = editor->document().find(id);
         if (object == nullptr) {
             continue;
         }
-        m_editor.toggle_selection(id);
+        editor->toggle_selection(id);
         const eda::core::Rect2 object_bounds = eda::core::bounds(*object);
         if (object_bounds.isEmpty()) {
             continue;
@@ -582,138 +1070,1110 @@ void MainWindow::activate_objects(const QList<qulonglong>& ids)
         }
     }
     if (has_bounds) {
-        m_canvas->center_on(bounds);
+        canvas->center_on(bounds);
     }
 }
 
 void MainWindow::on_action_new_triggered()
 {
-    if (!confirm_discard_changes()) {
-        return;
+    if (!m_project) {
+        start_untitled_project();
     }
-    m_editor.new_file();
-    m_tools.activate_select();
-    m_canvas->reset_view();
+    std::uint64_t parent_id = 0;
+    const QModelIndex index = m_project_tree_panel->current_index();
+    if (index.isValid() && m_project) {
+        const auto* node = m_project_tree_panel->model()->node_for_index(index);
+        if (node != nullptr) {
+            if (node->type == eda::core::ProjectNodeType::Folder) {
+                parent_id = node->id;
+            } else if (const auto* parent = eda::core::find_parent(*m_project, node->id)) {
+                parent_id = parent->id;
+            }
+        }
+    }
+    new_schematic(parent_id);
 }
 
 void MainWindow::on_action_open_triggered()
 {
-    if (!confirm_discard_changes()) {
-        return;
-    }
     const QString path = QFileDialog::getOpenFileName(this, tr("Open Schematic"), QString(),
                                                       tr("SimpleEDA (*.json);;All Files (*)"));
     if (path.isEmpty()) {
         return;
     }
-    QString error;
-    if (!m_editor.open_file(path, &error)) {
-        QMessageBox::critical(this, tr("Open Failed"), error);
-        return;
-    }
-    m_tools.activate_select();
-    m_canvas->reset_view();
+    open_external_schematic(path);
 }
 
 void MainWindow::on_action_save_triggered()
 {
-    if (m_editor.file_path().isEmpty()) {
-        save_as();
-        return;
-    }
-    QString error;
-    if (!m_editor.save_file(&error)) {
-        QMessageBox::critical(this, tr("Save Failed"), error);
+    if (DOCUMENT_CONTEXT* context = active_context()) {
+        save_schematic(context, false);
     }
 }
 
 void MainWindow::on_action_save_as_triggered()
 {
-    save_as();
-}
-
-bool MainWindow::save_as()
-{
-    QString path = QFileDialog::getSaveFileName(this, tr("Save Schematic"), m_editor.file_path(),
-                                                tr("SimpleEDA (*.json);;All Files (*)"));
-    if (path.isEmpty()) {
-        return false;
+    if (DOCUMENT_CONTEXT* context = active_context()) {
+        save_schematic(context, true);
     }
-    if (QFileInfo(path).suffix().isEmpty()) {
-        path += ".json";
-    }
-    QString error;
-    if (!m_editor.save_file_as(path, &error)) {
-        QMessageBox::critical(this, tr("Save Failed"), error);
-        return false;
-    }
-    return true;
 }
 
 void MainWindow::on_action_undo_triggered()
 {
-    m_editor.undo();
+    if (auto* editor = active_editor()) {
+        editor->undo();
+    }
 }
 
 void MainWindow::on_action_redo_triggered()
 {
-    m_editor.redo();
+    if (auto* editor = active_editor()) {
+        editor->redo();
+    }
 }
 
 void MainWindow::on_action_zoom_in_triggered()
 {
-    m_canvas->zoom_in();
+    if (auto* canvas = active_canvas()) {
+        canvas->zoom_in();
+    }
 }
 
 void MainWindow::on_action_zoom_out_triggered()
 {
-    m_canvas->zoom_out();
+    if (auto* canvas = active_canvas()) {
+        canvas->zoom_out();
+    }
 }
 
 void MainWindow::on_action_center_view_triggered()
 {
-    m_canvas->reset_view();
-}
-
-bool MainWindow::confirm_discard_changes()
-{
-    if (!m_editor.is_dirty()) {
-        return true;
+    if (auto* canvas = active_canvas()) {
+        canvas->reset_view();
     }
-    const auto choice = QMessageBox::warning(
-        this, tr("Unsaved Changes"), tr("Save changes to the current schematic?"),
-        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
-    if (choice == QMessageBox::Cancel) {
-        return false;
-    }
-    if (choice == QMessageBox::Discard) {
-        return true;
-    }
-    if (m_editor.file_path().isEmpty()) {
-        return save_as();
-    }
-    QString error;
-    if (!m_editor.save_file(&error)) {
-        QMessageBox::critical(this, tr("Save Failed"), error);
-        return false;
-    }
-    return true;
 }
 
 void MainWindow::update_window_title()
 {
-    const QString name = m_editor.file_path().isEmpty()
-                             ? tr("Untitled")
-                             : QFileInfo(m_editor.file_path()).fileName();
-    setWindowTitle(name + "[*] - SimpleEDA");
-    setWindowModified(m_editor.is_dirty());
+    if (!m_project) {
+        setWindowTitle(QStringLiteral("SimpleEDA"));
+        setWindowModified(false);
+        return;
+    }
+    QString project_name = QString::fromStdString(m_project->name);
+    if (project_name.isEmpty()) {
+        project_name = tr("未命名项目");
+    }
+    DOCUMENT_CONTEXT* context = active_context();
+    if (context == nullptr) {
+        setWindowTitle(tr("%1 - SimpleEDA").arg(project_name));
+        setWindowModified(false);
+        return;
+    }
+    setWindowTitle(
+        tr("%1 - %2[*] - SimpleEDA").arg(project_name, context->display_name()));
+    setWindowModified(context->is_dirty());
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
-    if (confirm_discard_changes()) {
-        event->accept();
-    } else {
-        event->ignore();
+    if (m_project && m_project_dirty) {
+        const auto choice = QMessageBox::warning(
+            this, tr("保存项目"), tr("项目结构已修改，是否保存项目？"),
+            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+        if (choice == QMessageBox::Cancel) {
+            event->ignore();
+            return;
+        }
+        if (choice == QMessageBox::Save && !save_project()) {
+            event->ignore();
+            return;
+        }
     }
+    if (!m_documents->close_all(this)) {
+        event->ignore();
+        return;
+    }
+    event->accept();
+}
+
+void MainWindow::start_untitled_project()
+{
+    m_project.emplace();
+    m_project->name = tr("未命名项目").toStdString();
+
+    eda::core::ProjectNode sheet;
+    sheet.id = eda::core::allocate_node_id(*m_project);
+    sheet.type = eda::core::ProjectNodeType::Schematic;
+    sheet.name = tr("未命名图纸").toStdString();
+    sheet.path = "sheets/sheet1.json";
+    m_project->roots.push_back(sheet);
+    m_project->active_sheet_id = sheet.id;
+    m_project_dirty = true;
+
+    m_project_tree_panel->set_project(&*m_project, QString());
+    m_documents->create_sheet(sheet.id, QString::fromStdString(sheet.name), QString());
+    select_project_node(sheet.id);
+}
+
+void MainWindow::new_project()
+{
+    if (!m_documents->close_all(this)) {
+        return;
+    }
+    if (m_project && m_project_dirty) {
+        const auto choice = QMessageBox::warning(
+            this, tr("保存项目"), tr("当前项目结构已修改，是否保存？"),
+            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+        if (choice == QMessageBox::Cancel) {
+            return;
+        }
+        if (choice == QMessageBox::Save && !save_project()) {
+            return;
+        }
+    }
+    m_project.reset();
+    m_project_dirty = false;
+    m_project_tree_panel->clear_project();
+    start_untitled_project();
+}
+
+void MainWindow::open_project()
+{
+    if (!m_documents->close_all(this)) {
+        return;
+    }
+    if (m_project && m_project_dirty) {
+        const auto choice = QMessageBox::warning(
+            this, tr("保存项目"), tr("当前项目结构已修改，是否保存？"),
+            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+        if (choice == QMessageBox::Cancel) {
+            return;
+        }
+        if (choice == QMessageBox::Save && !save_project()) {
+            return;
+        }
+    }
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("打开项目"), QString(), tr("SimpleEDA Project (*.sedaproj);;All Files (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    eda::core::Project loaded;
+    try {
+        loaded = eda::core::load_project_json(to_path(path));
+    } catch (const std::exception& exception) {
+        QMessageBox::critical(this, tr("打开项目失败"), QString::fromUtf8(exception.what()));
+        return;
+    }
+    m_project = std::move(loaded);
+    m_project_dirty = false;
+    m_project_tree_panel->set_project(&*m_project, project_dir());
+    update_window_title();
+
+    std::uint64_t active_id = m_project->active_sheet_id;
+    if (active_id == 0) {
+        if (const auto* first = first_schematic(m_project->roots)) {
+            active_id = first->id;
+        }
+    }
+    if (active_id != 0) {
+        open_sheet_node(active_id);
+        select_project_node(active_id);
+    }
+    m_status_bar->update_status_message(tr("已打开项目：%1").arg(from_path(m_project->file_path)));
+}
+
+bool MainWindow::save_project()
+{
+    if (!m_project) {
+        return false;
+    }
+    if (m_project->file_path.empty()) {
+        return save_project_as();
+    }
+    try {
+        eda::core::save_project_json(*m_project, m_project->file_path);
+    } catch (const std::exception& exception) {
+        QMessageBox::critical(this, tr("保存项目失败"), QString::fromUtf8(exception.what()));
+        return false;
+    }
+    m_project_dirty = false;
+    m_project_tree_panel->refresh_project_header();
+    update_window_title();
+    m_status_bar->update_status_message(
+        tr("项目已保存：%1").arg(from_path(m_project->file_path)));
+    return true;
+}
+
+bool MainWindow::save_project_as()
+{
+    if (!m_project) {
+        return false;
+    }
+    QString path = QFileDialog::getSaveFileName(
+        this, tr("保存项目"), QString(), tr("SimpleEDA Project (*.sedaproj);;All Files (*)"));
+    if (path.isEmpty()) {
+        return false;
+    }
+    if (QFileInfo(path).suffix().compare(QStringLiteral("sedaproj"), Qt::CaseInsensitive) != 0) {
+        path += QStringLiteral(".sedaproj");
+    }
+    const QFileInfo info(path);
+    QDir dir = info.absoluteDir();
+    if (!dir.exists() && !dir.mkpath(QStringLiteral("."))) {
+        QMessageBox::critical(this, tr("保存项目失败"), tr("无法创建目录：%1").arg(dir.path()));
+        return false;
+    }
+    m_project->file_path = to_path(path);
+    m_project_tree_panel->model()->set_project_dir(project_dir());
+    m_project_tree_panel->refresh_project_header();
+    return save_project();
+}
+
+bool MainWindow::close_project()
+{
+    if (!m_project) {
+        return true;
+    }
+    if (!m_documents->close_all(this)) {
+        return false;
+    }
+    if (m_project_dirty) {
+        const auto choice = QMessageBox::warning(
+            this, tr("保存项目"), tr("项目结构已修改，是否保存？"),
+            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+        if (choice == QMessageBox::Cancel) {
+            return false;
+        }
+        if (choice == QMessageBox::Save && !save_project()) {
+            return false;
+        }
+    }
+    m_project.reset();
+    m_project_dirty = false;
+    m_active_sheet_id = 0;
+    m_project_tree_panel->clear_project();
+    update_window_title();
+    return true;
+}
+
+bool MainWindow::ensure_project_saved()
+{
+    if (!m_project) {
+        return false;
+    }
+    return m_project->file_path.empty() ? save_project_as() : true;
+}
+
+void MainWindow::mark_project_dirty()
+{
+    if (!m_project) {
+        return;
+    }
+    m_project_dirty = true;
+    m_project_tree_panel->refresh_project_header();
+}
+
+void MainWindow::on_project_command(PROJECT_TREE_COMMAND command, std::uint64_t node_id)
+{
+    switch (command) {
+    case PROJECT_TREE_COMMAND::Open:
+        open_sheet_node(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::Activate:
+        if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(node_id)) {
+            m_documents->activate(context);
+        }
+        break;
+    case PROJECT_TREE_COMMAND::Close:
+        if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(node_id)) {
+            m_documents->close(context, this);
+        }
+        break;
+    case PROJECT_TREE_COMMAND::Save:
+        if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(node_id)) {
+            save_schematic(context, false);
+        }
+        break;
+    case PROJECT_TREE_COMMAND::SaveAs:
+        if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(node_id)) {
+            save_schematic(context, true);
+        }
+        break;
+    case PROJECT_TREE_COMMAND::NewSchematic:
+        new_schematic(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::NewFolder:
+        new_folder(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::Rename:
+        rename_node(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::RemoveFromProject:
+        remove_from_project(node_id, false);
+        break;
+    case PROJECT_TREE_COMMAND::DeleteFile:
+        remove_from_project(node_id, true);
+        break;
+    case PROJECT_TREE_COMMAND::RevealInExplorer:
+        reveal_node(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::CopyPath:
+        copy_node_path(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::Relocate:
+        relocate_sheet(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::CreateBlank:
+        create_blank_sheet(node_id);
+        break;
+    case PROJECT_TREE_COMMAND::ProjectProperties:
+        show_project_properties();
+        break;
+    case PROJECT_TREE_COMMAND::SaveProject:
+        save_project();
+        break;
+    case PROJECT_TREE_COMMAND::SaveAll:
+        if (m_documents->save_all(this) && m_project_dirty) {
+            save_project();
+        }
+        break;
+    case PROJECT_TREE_COMMAND::CloseProject:
+        close_project();
+        break;
+    case PROJECT_TREE_COMMAND::Refresh:
+        refresh_project_tree();
+        break;
+    case PROJECT_TREE_COMMAND::ExpandAll:
+        m_project_tree_panel->expand_all();
+        break;
+    case PROJECT_TREE_COMMAND::CollapseAll:
+        m_project_tree_panel->collapse_all();
+        break;
+    }
+}
+
+void MainWindow::open_sheet_node(std::uint64_t node_id)
+{
+    if (!m_project) {
+        return;
+    }
+    eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr || node->type != eda::core::ProjectNodeType::Schematic) {
+        return;
+    }
+    if (DOCUMENT_CONTEXT* existing = m_documents->find_by_sheet(node_id)) {
+        m_documents->activate(existing);
+        return;
+    }
+    const QString absolute = m_project_tree_panel->model()->absolute_path(*node);
+    if (absolute.isEmpty()) {
+        QMessageBox::warning(this, tr("打开图纸失败"), tr("该节点没有文件路径。"));
+        return;
+    }
+    if (!QFileInfo::exists(absolute)) {
+        QMessageBox box(QMessageBox::Warning, tr("文件缺失"),
+                        tr("图纸文件不存在：\n%1").arg(absolute), QMessageBox::NoButton, this);
+        QAbstractButton* create = box.addButton(tr("创建空白图纸"), QMessageBox::AcceptRole);
+        QAbstractButton* relocate = box.addButton(tr("重新定位文件…"), QMessageBox::ActionRole);
+        box.addButton(tr("取消"), QMessageBox::RejectRole);
+        box.exec();
+        if (box.clickedButton() == create) {
+            create_blank_sheet(node_id);
+        } else if (box.clickedButton() == relocate) {
+            relocate_sheet(node_id);
+        }
+        return;
+    }
+    QString error;
+    if (m_documents->open_sheet(node_id, QString::fromStdString(node->name), absolute, &error) ==
+        nullptr) {
+        QMessageBox::critical(this, tr("打开图纸失败"), error);
+        return;
+    }
+    m_project->active_sheet_id = node_id;
+}
+
+void MainWindow::open_external_schematic(const QString& path)
+{
+    if (!m_project) {
+        start_untitled_project();
+    }
+    const QString absolute = QFileInfo(path).absoluteFilePath();
+    if (DOCUMENT_CONTEXT* existing = m_documents->find_by_path(absolute)) {
+        m_documents->activate(existing);
+        return;
+    }
+    const QString name = QFileInfo(absolute).completeBaseName();
+
+    // 只有位于项目目录内的图纸才作为项目节点管理；项目外文件以独立标签页打开。
+    std::uint64_t sheet_id = 0;
+    if (m_project && !m_project->file_path.empty()) {
+        const std::string relative =
+            eda::core::schematic_relative_path(*m_project, to_path(absolute));
+        if (!relative.empty()) {
+            std::uint64_t existing_id = 0;
+            const std::function<void(const std::vector<eda::core::ProjectNode>&)> find_existing =
+                [&](const std::vector<eda::core::ProjectNode>& nodes) {
+                    for (const auto& node : nodes) {
+                        if (node.type == eda::core::ProjectNodeType::Schematic &&
+                            node.path == relative) {
+                            existing_id = node.id;
+                        }
+                        find_existing(node.children);
+                    }
+                };
+            find_existing(m_project->roots);
+            if (existing_id != 0) {
+                sheet_id = existing_id;
+            } else {
+                eda::core::ProjectNode node;
+                node.id = eda::core::allocate_node_id(*m_project);
+                node.type = eda::core::ProjectNodeType::Schematic;
+                node.name = name.toStdString();
+                node.path = relative;
+                m_project->roots.push_back(node);
+                sheet_id = node.id;
+                mark_project_dirty();
+                m_project_tree_panel->model()->reload();
+            }
+        }
+    }
+
+    QString error;
+    DOCUMENT_CONTEXT* context = m_documents->open_sheet(sheet_id, name, absolute, &error);
+    if (context == nullptr) {
+        QMessageBox::critical(this, tr("打开图纸失败"), error);
+        return;
+    }
+    if (sheet_id != 0) {
+        m_project->active_sheet_id = sheet_id;
+        select_project_node(sheet_id);
+    }
+}
+
+void MainWindow::new_schematic(std::uint64_t parent_id)
+{
+    if (!m_project) {
+        return;
+    }
+    if (!ensure_project_saved()) {
+        return;
+    }
+    if (eda::core::ProjectNode* parent = parent_id != 0 ? find_node(parent_id) : nullptr) {
+        if (parent->type != eda::core::ProjectNodeType::Folder) {
+            parent_id = 0;
+        }
+    } else {
+        parent_id = 0;
+    }
+
+    QString name = default_sheet_name(parent_id);
+    while (true) {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("新建原理图"), tr("名称："), QLineEdit::Normal, name,
+                                     &ok);
+        if (!ok) {
+            return;
+        }
+        name = name.trimmed();
+        QString error;
+        if (!validate_node_name(name, parent_id, 0, &error)) {
+            QMessageBox::warning(this, tr("名称无效"), error);
+            continue;
+        }
+        break;
+    }
+
+    const QString relative = folder_relative_dir(parent_id) + QStringLiteral("/") +
+                             sanitize_file_name(name) + QStringLiteral(".json");
+    const QString absolute = QDir(project_dir()).filePath(relative);
+    if (QFileInfo::exists(absolute) || path_used_by_other_sheet(relative.toStdString(), 0)) {
+        QMessageBox box(QMessageBox::Warning, tr("文件已存在"),
+                        tr("目标文件已存在：\n%1").arg(relative), QMessageBox::NoButton, this);
+        QAbstractButton* rename = box.addButton(tr("改名"), QMessageBox::ActionRole);
+        QAbstractButton* overwrite = box.addButton(tr("覆盖"), QMessageBox::DestructiveRole);
+        box.addButton(tr("取消"), QMessageBox::RejectRole);
+        box.setDefaultButton(qobject_cast<QPushButton*>(rename));
+        box.exec();
+        if (box.clickedButton() == rename) {
+            new_schematic(parent_id);
+            return;
+        }
+        if (box.clickedButton() != overwrite) {
+            return;
+        }
+        if (QFileInfo::exists(absolute) &&
+            QMessageBox::question(this, tr("覆盖文件"),
+                                  tr("原文件内容将被清空，是否继续？\n%1").arg(absolute),
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) !=
+                QMessageBox::Yes) {
+            return;
+        }
+        QFile::remove(absolute);
+    }
+
+    eda::core::ProjectNode node;
+    node.id = eda::core::allocate_node_id(*m_project);
+    node.type = eda::core::ProjectNodeType::Schematic;
+    node.name = name.toStdString();
+    node.path = relative.toStdString();
+    siblings_of(*m_project, parent_id).push_back(node);
+
+    mark_project_dirty();
+    m_project->active_sheet_id = node.id;
+    m_project_tree_panel->model()->reload();
+    m_documents->create_sheet(node.id, name, absolute);
+    select_project_node(node.id);
+    m_status_bar->update_status_message(tr("已创建原理图 %1").arg(name));
+}
+
+void MainWindow::new_folder(std::uint64_t parent_id)
+{
+    if (!m_project) {
+        return;
+    }
+    if (eda::core::ProjectNode* parent = parent_id != 0 ? find_node(parent_id) : nullptr) {
+        if (parent->type != eda::core::ProjectNodeType::Folder) {
+            parent_id = 0;
+        }
+    } else {
+        parent_id = 0;
+    }
+
+    QString name = tr("新建文件夹");
+    while (true) {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("新建文件夹"), tr("名称："), QLineEdit::Normal, name,
+                                     &ok);
+        if (!ok) {
+            return;
+        }
+        name = name.trimmed();
+        QString error;
+        if (!validate_node_name(name, parent_id, 0, &error)) {
+            QMessageBox::warning(this, tr("名称无效"), error);
+            continue;
+        }
+        break;
+    }
+
+    eda::core::ProjectNode node;
+    node.id = eda::core::allocate_node_id(*m_project);
+    node.type = eda::core::ProjectNodeType::Folder;
+    node.name = name.toStdString();
+    siblings_of(*m_project, parent_id).push_back(node);
+
+    mark_project_dirty();
+    m_project_tree_panel->model()->reload();
+    select_project_node(node.id);
+    m_status_bar->update_status_message(tr("已创建文件夹 %1").arg(name));
+}
+
+void MainWindow::rename_node(std::uint64_t node_id)
+{
+    if (!m_project || node_id == 0) {
+        return;
+    }
+    eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr) {
+        return;
+    }
+    const auto* parent = eda::core::find_parent(*m_project, node_id);
+    const std::uint64_t parent_id = parent != nullptr ? parent->id : 0;
+
+    QString name = QString::fromStdString(node->name);
+    while (true) {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("重命名"), tr("名称："), QLineEdit::Normal, name,
+                                     &ok);
+        if (!ok) {
+            return;
+        }
+        name = name.trimmed();
+        QString error;
+        if (!validate_node_name(name, parent_id, node_id, &error)) {
+            QMessageBox::warning(this, tr("名称无效"), error);
+            continue;
+        }
+        break;
+    }
+    node->name = name.toStdString();
+    mark_project_dirty();
+    m_project_tree_panel->model()->reload();
+    if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(node_id)) {
+        context->set_display_name(name);
+    }
+    if (active_context() != nullptr && active_context()->sheet_id() == node_id) {
+        update_window_title();
+    }
+    select_project_node(node_id);
+}
+
+void MainWindow::remove_from_project(std::uint64_t node_id, bool delete_file)
+{
+    if (!m_project || node_id == 0) {
+        return;
+    }
+    eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr) {
+        return;
+    }
+    if (delete_file && node->type != eda::core::ProjectNodeType::Schematic) {
+        return;
+    }
+    const auto* parent = eda::core::find_parent(*m_project, node_id);
+    const std::uint64_t parent_id = parent != nullptr ? parent->id : 0;
+
+    std::vector<std::uint64_t> sheet_ids;
+    const std::function<void(const eda::core::ProjectNode&)> collect =
+        [&](const eda::core::ProjectNode& current) {
+            if (current.type == eda::core::ProjectNodeType::Schematic) {
+                sheet_ids.push_back(current.id);
+            }
+            for (const auto& child : current.children) {
+                collect(child);
+            }
+        };
+    collect(*node);
+
+    QString text = delete_file ? tr("确定删除文件并从项目移除“%1”？\n\n文件将被永久删除，无法撤销。")
+                                      .arg(QString::fromStdString(node->name))
+                                : tr("确定从项目移除“%1”？\n\n不会删除磁盘文件。")
+                                      .arg(QString::fromStdString(node->name));
+    if (QMessageBox::question(this, delete_file ? tr("删除文件") : tr("从项目移除"), text,
+                              QMessageBox::Yes | QMessageBox::No,
+                              QMessageBox::No) != QMessageBox::Yes) {
+        return;
+    }
+
+    std::vector<DOCUMENT_CONTEXT*> contexts;
+    for (const std::uint64_t sheet_id : sheet_ids) {
+        if (DOCUMENT_CONTEXT* context = m_documents->find_by_sheet(sheet_id)) {
+            contexts.push_back(context);
+        }
+    }
+    if (!contexts.empty() && !m_documents->close_many(contexts, this)) {
+        return;
+    }
+
+    if (delete_file) {
+        for (const std::uint64_t sheet_id : sheet_ids) {
+            const auto* sheet = find_node(sheet_id);
+            if (sheet == nullptr) {
+                continue;
+            }
+            const QString path = m_project_tree_panel->model()->absolute_path(*sheet);
+            if (path.isEmpty() || !QFileInfo::exists(path)) {
+                continue;
+            }
+            const QFileInfo info(path);
+            if (!info.isWritable() || !QFile::remove(path)) {
+                QMessageBox::critical(this, tr("删除文件失败"),
+                                      tr("无法删除文件：\n%1").arg(path));
+                return;
+            }
+        }
+    }
+
+    if (!eda::core::remove_node(*m_project, node_id)) {
+        return;
+    }
+    mark_project_dirty();
+    m_project_tree_panel->model()->reload();
+    select_project_node(parent_id);
+    m_status_bar->update_status_message(
+        delete_file ? tr("已删除文件并更新项目") : tr("已从项目移除节点"));
+}
+
+void MainWindow::reveal_node(std::uint64_t node_id)
+{
+    if (!m_project) {
+        return;
+    }
+    QString path;
+    bool select_file = false;
+    const eda::core::ProjectNode* node = find_node(node_id);
+    if (node != nullptr && node->type == eda::core::ProjectNodeType::Schematic) {
+        path = m_project_tree_panel->model()->absolute_path(*node);
+        select_file = true;
+    } else {
+        path = project_dir();
+    }
+    reveal_in_file_manager(this, path, select_file);
+}
+
+void MainWindow::copy_node_path(std::uint64_t node_id)
+{
+    const eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr) {
+        return;
+    }
+    const QString path = m_project_tree_panel->model()->absolute_path(*node);
+    if (path.isEmpty()) {
+        return;
+    }
+    QApplication::clipboard()->setText(path);
+    m_status_bar->update_status_message(tr("已复制路径：%1").arg(path));
+}
+
+void MainWindow::relocate_sheet(std::uint64_t node_id)
+{
+    eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr || node->type != eda::core::ProjectNodeType::Schematic) {
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(this, tr("重新定位图纸"), project_dir(),
+                                                      tr("SimpleEDA (*.json);;All Files (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    try {
+        (void)eda::core::load_json(to_path(path));
+    } catch (const std::exception& exception) {
+        QMessageBox::critical(this, tr("无法使用该文件"),
+                              QString::fromUtf8(exception.what()));
+        return;
+    }
+    if (!ensure_project_saved()) {
+        return;
+    }
+    const std::string relative =
+        eda::core::schematic_relative_path(*m_project, to_path(QFileInfo(path).absoluteFilePath()));
+    if (relative.empty()) {
+        QMessageBox::warning(this, tr("路径无效"),
+                             tr("图纸必须位于项目目录内。\n项目目录：%1").arg(project_dir()));
+        return;
+    }
+    if (path_used_by_other_sheet(relative, node_id)) {
+        QMessageBox::warning(this, tr("路径冲突"),
+                             tr("另一张图纸已使用该文件：%1").arg(QString::fromStdString(relative)));
+        return;
+    }
+    node->path = relative;
+    mark_project_dirty();
+    m_project_tree_panel->model()->reload();
+    open_sheet_node(node_id);
+}
+
+void MainWindow::create_blank_sheet(std::uint64_t node_id)
+{
+    eda::core::ProjectNode* node = find_node(node_id);
+    if (node == nullptr || node->type != eda::core::ProjectNodeType::Schematic) {
+        return;
+    }
+    const QString path = m_project_tree_panel->model()->absolute_path(*node);
+    if (path.isEmpty()) {
+        return;
+    }
+    if (QFileInfo::exists(path)) {
+        open_sheet_node(node_id);
+        return;
+    }
+    if (QMessageBox::question(this, tr("创建空白图纸"),
+                              tr("将在以下路径创建空白原理图：\n%1").arg(path),
+                              QMessageBox::Yes | QMessageBox::No,
+                              QMessageBox::No) != QMessageBox::Yes) {
+        return;
+    }
+    QDir dir = QFileInfo(path).absoluteDir();
+    if (!dir.exists() && !dir.mkpath(QStringLiteral("."))) {
+        QMessageBox::critical(this, tr("创建失败"), tr("无法创建目录：%1").arg(dir.path()));
+        return;
+    }
+    try {
+        eda::core::save_json(eda::core::Document{}, to_path(path));
+    } catch (const std::exception& exception) {
+        QMessageBox::critical(this, tr("创建失败"), QString::fromUtf8(exception.what()));
+        return;
+    }
+    m_project_tree_panel->model()->reload();
+    open_sheet_node(node_id);
+}
+
+void MainWindow::show_project_properties()
+{
+    if (!m_project) {
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("项目属性"));
+    auto* layout = new QFormLayout(&dialog);
+    auto* name_edit = new QLineEdit(QString::fromStdString(m_project->name), &dialog);
+    layout->addRow(tr("项目名称"), name_edit);
+    auto* file_label = new QLabel(
+        m_project->file_path.empty() ? tr("（未保存）") : from_path(m_project->file_path), &dialog);
+    file_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addRow(tr("项目文件"), file_label);
+    auto* dir_label =
+        new QLabel(project_dir().isEmpty() ? tr("（未保存）") : project_dir(), &dialog);
+    dir_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addRow(tr("项目目录"), dir_label);
+    const eda::core::ProjectCounts counts = eda::core::count_nodes(*m_project);
+    layout->addRow(tr("图纸数量"),
+                   new QLabel(QString::number(counts.schematics), &dialog));
+    layout->addRow(tr("文件夹数量"),
+                   new QLabel(QString::number(counts.folders), &dialog));
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addRow(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const QString name = name_edit->text().trimmed();
+    if (name.isEmpty()) {
+        QMessageBox::warning(this, tr("名称无效"), tr("项目名称不能为空。"));
+        return;
+    }
+    m_project->name = name.toStdString();
+    mark_project_dirty();
+    m_project_tree_panel->refresh_project_header();
+    update_window_title();
+}
+
+void MainWindow::refresh_project_tree()
+{
+    if (!m_project) {
+        return;
+    }
+    m_project_tree_panel->refresh_files();
+    m_status_bar->update_status_message(tr("项目树已刷新"));
+}
+
+void MainWindow::select_project_node(std::uint64_t node_id)
+{
+    if (node_id != 0) {
+        m_project_tree_panel->select_node(node_id);
+    }
+}
+
+bool MainWindow::save_schematic(DOCUMENT_CONTEXT* context, bool save_as)
+{
+    if (context == nullptr) {
+        return false;
+    }
+    if (m_project && context->sheet_id() != 0 && !ensure_project_saved()) {
+        return false;
+    }
+    EditorController& editor = context->editor();
+    QString target = context->absolute_path();
+    const bool needs_dialog = save_as || target.isEmpty();
+    if (needs_dialog) {
+        if (target.isEmpty() && m_project && !project_dir().isEmpty()) {
+            target = QDir(project_dir())
+                         .filePath(QStringLiteral("sheets/") +
+                                   sanitize_file_name(context->display_name()) +
+                                   QStringLiteral(".json"));
+        }
+        QString path = QFileDialog::getSaveFileName(this, tr("保存原理图"), target,
+                                                    tr("SimpleEDA (*.json);;All Files (*)"));
+        if (path.isEmpty()) {
+            return false;
+        }
+        if (QFileInfo(path).suffix().isEmpty()) {
+            path += QStringLiteral(".json");
+        }
+        if (m_project && context->sheet_id() != 0) {
+            const std::string relative =
+                eda::core::schematic_relative_path(*m_project, to_path(path));
+            if (relative.empty()) {
+                QMessageBox::warning(
+                    this, tr("路径无效"),
+                    tr("图纸必须保存在项目目录内。\n项目目录：%1").arg(project_dir()));
+                return false;
+            }
+            if (path_used_by_other_sheet(relative, context->sheet_id())) {
+                QMessageBox::warning(
+                    this, tr("路径冲突"),
+                    tr("另一张图纸已使用该文件：%1").arg(QString::fromStdString(relative)));
+                return false;
+            }
+        }
+        QDir dir = QFileInfo(path).absoluteDir();
+        if (!dir.exists() && !dir.mkpath(QStringLiteral("."))) {
+            QMessageBox::critical(this, tr("保存失败"), tr("无法创建目录：%1").arg(dir.path()));
+            return false;
+        }
+        QString error;
+        if (!editor.save_file_as(path, &error)) {
+            QMessageBox::critical(this, tr("保存失败"), error);
+            return false;
+        }
+        target = path;
+    } else {
+        QString error;
+        if (!editor.save_file(&error)) {
+            QMessageBox::critical(this, tr("保存失败"), error);
+            return false;
+        }
+    }
+    context->set_absolute_path(target);
+    m_documents->refresh_tab(context);
+    sync_node_path(context);
+    m_project_tree_panel->model()->reload();
+    sync_tree_state(context);
+    update_window_title();
+    return true;
+}
+
+void MainWindow::sync_node_path(DOCUMENT_CONTEXT* context)
+{
+    if (!m_project || context == nullptr || context->sheet_id() == 0) {
+        return;
+    }
+    eda::core::ProjectNode* node = find_node(context->sheet_id());
+    if (node == nullptr || context->absolute_path().isEmpty()) {
+        return;
+    }
+    const std::string relative =
+        eda::core::schematic_relative_path(*m_project, to_path(context->absolute_path()));
+    if (relative.empty() || node->path == relative) {
+        return;
+    }
+    node->path = relative;
+    mark_project_dirty();
+}
+
+eda::core::ProjectNode* MainWindow::find_node(std::uint64_t node_id)
+{
+    if (!m_project || node_id == 0) {
+        return nullptr;
+    }
+    return eda::core::find_node(*m_project, node_id);
+}
+
+QString MainWindow::project_dir() const
+{
+    if (!m_project || m_project->file_path.empty()) {
+        return {};
+    }
+    return from_path(m_project->file_path.parent_path());
+}
+
+QString MainWindow::folder_relative_dir(std::uint64_t parent_id) const
+{
+    QStringList components;
+    components << QStringLiteral("sheets");
+    std::vector<QString> chain;
+    std::uint64_t current = parent_id;
+    while (current != 0 && m_project) {
+        const auto* node = eda::core::find_node(*m_project, current);
+        if (node == nullptr) {
+            break;
+        }
+        if (node->type == eda::core::ProjectNodeType::Folder) {
+            chain.push_back(sanitize_file_name(QString::fromStdString(node->name)));
+        }
+        const auto* parent = eda::core::find_parent(*m_project, current);
+        current = parent != nullptr ? parent->id : 0;
+    }
+    for (auto iterator = chain.rbegin(); iterator != chain.rend(); ++iterator) {
+        components << *iterator;
+    }
+    return components.join(QLatin1Char('/'));
+}
+
+QString MainWindow::default_sheet_name(std::uint64_t parent_id) const
+{
+    std::set<QString> names;
+    if (m_project) {
+        const std::vector<eda::core::ProjectNode>* siblings = &m_project->roots;
+        if (parent_id != 0) {
+            const auto* parent = eda::core::find_node(*m_project, parent_id);
+            if (parent != nullptr) {
+                siblings = &parent->children;
+            }
+        }
+        for (const auto& node : *siblings) {
+            names.insert(QString::fromStdString(node.name).toLower());
+        }
+    }
+    for (int index = 1;; ++index) {
+        const QString candidate = tr("Sheet%1").arg(index);
+        if (names.count(candidate.toLower()) == 0) {
+            return candidate;
+        }
+    }
+}
+
+bool MainWindow::validate_node_name(const QString& name, std::uint64_t parent_id,
+                                    std::uint64_t exclude_id, QString* error) const
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        *error = tr("名称不能为空。");
+        return false;
+    }
+    if (trimmed.size() > 64) {
+        *error = tr("名称长度不能超过 64 个字符。");
+        return false;
+    }
+    static const QString invalid = QStringLiteral("\\/:*?\"<>|");
+    for (const QChar character : trimmed) {
+        if (character.unicode() < 0x20 || invalid.contains(character)) {
+            *error = tr("名称包含非法字符：%1").arg(character);
+            return false;
+        }
+    }
+    if (!m_project) {
+        return true;
+    }
+    const std::vector<eda::core::ProjectNode>* siblings = &m_project->roots;
+    if (parent_id != 0) {
+        const auto* parent = eda::core::find_node(*m_project, parent_id);
+        if (parent != nullptr) {
+            siblings = &parent->children;
+        }
+    }
+    for (const auto& sibling : *siblings) {
+        if (sibling.id == exclude_id) {
+            continue;
+        }
+        if (QString::fromStdString(sibling.name).trimmed().compare(trimmed, Qt::CaseInsensitive) ==
+            0) {
+            *error = tr("同级下已存在同名节点：%1").arg(trimmed);
+            return false;
+        }
+    }
+    return true;
+}
+
+QString MainWindow::sanitize_file_name(const QString& name)
+{
+    QString result;
+    for (const QChar character : name.trimmed()) {
+        if (character.isLetterOrNumber() || character == QLatin1Char('-') ||
+            character == QLatin1Char('_')) {
+            result += character;
+        } else if (character.isSpace()) {
+            result += QLatin1Char('_');
+        }
+    }
+    if (result.isEmpty()) {
+        result = QStringLiteral("sheet");
+    }
+    return result;
+}
+
+bool MainWindow::path_used_by_other_sheet(const std::string& relative_path,
+                                          std::uint64_t exclude_id) const
+{
+    if (!m_project) {
+        return false;
+    }
+    bool used = false;
+    const std::function<void(const std::vector<eda::core::ProjectNode>&)> visit =
+        [&](const std::vector<eda::core::ProjectNode>& nodes) {
+            for (const auto& node : nodes) {
+                if (node.type == eda::core::ProjectNodeType::Schematic &&
+                    node.id != exclude_id && node.path == relative_path) {
+                    used = true;
+                }
+                visit(node.children);
+            }
+        };
+    visit(m_project->roots);
+    return used;
 }

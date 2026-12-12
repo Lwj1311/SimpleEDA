@@ -12,6 +12,9 @@ class SELECTION_FILTER_PANEL : public QWidget {
 public:
     explicit SELECTION_FILTER_PANEL(QWidget* parent = nullptr);
 
+    // 切换文档时同步该文档的选择筛选掩码（不触发 filter_changed）。
+    void set_filter(const SELECTION_MASK& mask);
+
 signals:
     void filter_changed(const SELECTION_MASK& mask);
 

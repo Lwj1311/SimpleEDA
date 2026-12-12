@@ -14,6 +14,7 @@ add_executable(eda_core_tests
     core/entity_extensions_test.cpp
     core/schematic_json_v2_test.cpp
     core/component_test.cpp
+    core/project_json_test.cpp
 )
 target_link_libraries(eda_core_tests PRIVATE eda_core GTest::gtest_main)
 gtest_discover_tests(eda_core_tests DISCOVERY_TIMEOUT 60)
@@ -58,12 +59,18 @@ gtest_discover_tests(eda_editor_tests DISCOVERY_TIMEOUT 60
 add_executable(eda_view_tests
     view/canvas_drag_test.cpp
     view/view_manager_test.cpp
+    view/document_manager_test.cpp
     dialogs/component_library_panel_test.cpp
     dialogs/general_property_panel_test.cpp
     dialogs/select_filter_panel_test.cpp
+    dialogs/project_tree_panel_test.cpp
     ../dialogs/component_library_panel.cpp
     ../dialogs/general_property_panel.cpp
     ../dialogs/select_filter_panel.cpp
+    ../dialogs/project_tree_model.cpp
+    ../dialogs/project_tree_panel.cpp
+    ../schematic/document_context.cpp
+    ../schematic/document_manager.cpp
     ../view/canvas.cpp
     ../view/renderer.cpp
     ../view/schematic_grid.cpp

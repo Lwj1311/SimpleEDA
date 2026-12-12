@@ -29,6 +29,8 @@ public:
     const eda::core::Selection& selection() const { return m_selection; }
 
     const QString& file_path() const { return m_file_path; }
+    // 为新建图纸预设首次保存路径（不改变脏标记）。
+    void set_file_path(const QString& path);
     bool is_dirty() const { return m_dirty; }
     bool can_undo() const;
     bool can_redo() const;
@@ -117,6 +119,7 @@ public:
                           bool additive);
     void select_all();
     void clear_selection();
+    const SELECTION_MASK& filter() const { return m_filter; }
     void set_filter(const SELECTION_MASK& filter);
 
 signals:

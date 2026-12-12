@@ -113,8 +113,12 @@ QList<qulonglong> object_ids(const std::vector<eda::core::ObjectId>& ids)
 } // namespace
 
 NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
+    : NETLIST_PANEL(&editor, parent)
+{
+}
+
+NETLIST_PANEL::NETLIST_PANEL(EditorController* editor, QWidget* parent)
     : QWidget(parent)
-    , m_editor(editor)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(6, 6, 6, 6);
@@ -151,14 +155,32 @@ NETLIST_PANEL::NETLIST_PANEL(EditorController& editor, QWidget* parent)
     connect(bom_button, &QPushButton::clicked, this, &NETLIST_PANEL::export_bom);
     connect(erc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_erc);
     connect(drc_button, &QPushButton::clicked, this, &NETLIST_PANEL::show_drc);
-    connect(&m_editor, &EditorController::document_changed, this, &NETLIST_PANEL::refresh);
 
+    bind_editor(editor);
+}
+
+void NETLIST_PANEL::bind_editor(EditorController* editor)
+{
+    if (m_editor == editor) {
+        refresh();
+        return;
+    }
+    disconnect(m_document_connection);
+    m_document_connection = {};
+    m_editor = editor;
+    if (m_editor != nullptr) {
+        m_document_connection =
+            connect(m_editor, &EditorController::document_changed, this, &NETLIST_PANEL::refresh);
+    }
     refresh();
 }
 
 QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
 {
-    const auto* object = m_editor.document().find(id);
+    if (m_editor == nullptr) {
+        return QStringLiteral("?");
+    }
+    const auto* object = m_editor->document().find(id);
     if (object == nullptr) {
         return QStringLiteral("?");
     }
@@ -167,7 +189,7 @@ QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
         return QStringLiteral("?");
     }
     QString reference = QStringLiteral("?");
-    if (const auto* parent = m_editor.document().find(pin->parent_id)) {
+    if (const auto* parent = m_editor->document().find(pin->parent_id)) {
         if (const auto* component = std::get_if<eda::core::Component>(&parent->entity)) {
             reference = QString::fromStdString(component->reference);
         }
@@ -185,7 +207,11 @@ QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
 void NETLIST_PANEL::refresh()
 {
     m_tree->clear();
-    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor.document());
+    if (m_editor == nullptr) {
+        m_summary->clear();
+        return;
+    }
+    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor->document());
 
     int pin_count = 0;
     int single_pin_nets = 0;
@@ -263,7 +289,7 @@ void NETLIST_PANEL::export_csv()
     }
     QString csv = QString(QChar(0xFEFF)) +
                   QStringLiteral("Network,Pins,Wires,Junctions,Labels\n");
-    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor.document());
+    const eda::core::Netlist netlist = eda::core::derive_netlist(m_editor->document());
     for (const auto& net : netlist.nets) {
         QStringList pins;
         for (const auto id : net.pins) {
@@ -302,7 +328,7 @@ void NETLIST_PANEL::export_bom()
         m_summary->setText(tr("导出失败：无法写入 %1").arg(path));
         return;
     }
-    const auto rows = eda::core::derive_bom(m_editor.document());
+    const auto rows = eda::core::derive_bom(m_editor->document());
     const QString csv = QString(QChar(0xFEFF)) +
                         QString::fromStdString(eda::core::bom_to_csv(rows));
     const QByteArray bytes = csv.toUtf8();
@@ -323,7 +349,7 @@ void NETLIST_PANEL::export_bom()
 
 void NETLIST_PANEL::show_erc()
 {
-    const auto violations = eda::core::run_erc(m_editor.document());
+    const auto violations = eda::core::run_erc(m_editor->document());
     std::vector<RESULT_ROW> rows;
     rows.reserve(violations.size());
     for (const auto& violation : violations) {
@@ -347,7 +373,7 @@ void NETLIST_PANEL::show_drc()
             settings->design_rules.min_clearance_mil * eda::core::kMilToMillimeter;
     }
 
-    const auto violations = eda::core::run_drc(m_editor.document(), config);
+    const auto violations = eda::core::run_drc(m_editor->document(), config);
     std::vector<RESULT_ROW> rows;
     rows.reserve(violations.size());
     for (const auto& violation : violations) {

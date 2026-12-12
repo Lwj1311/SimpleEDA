@@ -57,5 +57,11 @@
         <file>icon/resistor.svg</file>
         <file>icon/capacitor.svg</file>
         <file>icon/chip.svg</file>
+
+        <!-- Icons for project tree -->
+        <file>icon/project.svg</file>
+        <file>icon/folder.svg</file>
+        <file>icon/schematic.svg</file>
+        <file>icon/warning.svg</file>
     </qresource>
 </RCC>

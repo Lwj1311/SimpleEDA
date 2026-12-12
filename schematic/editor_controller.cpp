@@ -79,6 +79,15 @@ void EditorController::new_file()
     emit history_changed();
 }
 
+void EditorController::set_file_path(const QString& path)
+{
+    if (m_file_path == path) {
+        return;
+    }
+    m_file_path = path;
+    emit file_changed();
+}
+
 bool EditorController::open_file(const QString& path, QString* error)
 {
     try {

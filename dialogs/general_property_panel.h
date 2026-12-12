@@ -2,10 +2,12 @@
 #define GENERAL_PROPERTY_PANEL_H
 
 #include "core/object.h"
+#include <QMetaObject>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
 #include <functional>
+#include <vector>
 
 class EditorController;
 class QTreeWidget;
@@ -15,6 +17,9 @@ class GENERAL_PROPERTY_PANEL : public QWidget {
     Q_OBJECT
 public:
     explicit GENERAL_PROPERTY_PANEL(EditorController& editor, QWidget* parent = nullptr);
+    explicit GENERAL_PROPERTY_PANEL(EditorController* editor, QWidget* parent = nullptr);
+    // 切换到另一个文档的编辑器：断开旧信号、连接新信号并立即刷新。
+    void bind_editor(EditorController* editor);
     void refresh();
 
 private:
@@ -41,7 +46,8 @@ private:
     void add_text_entity_group(const eda::core::Text& text, eda::core::ObjectId id);
     void add_bus_group(const eda::core::Bus& bus, eda::core::ObjectId id);
 
-    EditorController& m_editor;
+    EditorController* m_editor = nullptr;
+    std::vector<QMetaObject::Connection> m_connections;
     QTreeWidget* m_tree = nullptr;
 };
 

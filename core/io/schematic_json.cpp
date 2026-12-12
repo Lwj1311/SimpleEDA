@@ -18,7 +18,9 @@ namespace {
 using Json = nlohmann::json;
 
 constexpr std::string_view kFormat = "simpleeda-schematic";
-constexpr std::uint64_t kFormatVersion = 2;
+// v3 新增层次图元（sheet_symbol / sheet_entry），读取时仍接受 v2 文件。
+constexpr std::uint64_t kFormatVersion = 3;
+constexpr std::uint64_t kMinReadableVersion = 2;
 
 [[noreturn]] void fail(const std::string& message) {
     throw SchematicJsonError(message);
@@ -217,8 +219,42 @@ PinOrientation read_orientation(const Json& value, const std::string& context) {
     fail(context + " has unknown pin orientation '" + text + "'");
 }
 
-Json shape_json(const Shape& shape) {
-    Json value = Json::object();
+// 端口/图纸入口的电气方向；缺省字段按无源处理，保持旧文件可加载。
+PortDirection read_port_direction(const Json& value, const std::string& context) {
+    if (!value.contains("direction")) {
+        return PortDirection::Passive;
+    }
+    const std::string direction = read_string(value.at("direction"), context + ".direction");
+    if (direction == "input") {
+        return PortDirection::Input;
+    }
+    if (direction == "output") {
+        return PortDirection::Output;
+    }
+    if (direction == "bidirectional") {
+        return PortDirection::Bidirectional;
+    }
+    if (direction == "passive") {
+        return PortDirection::Passive;
+    }
+    fail(context + " has unknown port direction '" + direction + "'");
+}
+
+std::string_view port_direction_name(PortDirection direction) noexcept {
+    switch (direction) {
+    case PortDirection::Input:
+        return "input";
+    case PortDirection::Output:
+        return "output";
+    case PortDirection::Bidirectional:
+        return "bidirectional";
+    case PortDirection::Passive:
+        return "passive";
+    }
+    return "passive";
+}
+
+Json shape_json(const Shape& shape) {    Json value = Json::object();
     value["type"] = std::string(type_name(type_of(shape)));
     std::visit([&value](const auto& shape_value) {
         using T = std::decay_t<decltype(shape_value)>;
@@ -322,22 +358,30 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         port.name = read_string(required(value, "name", context), context + ".name");
         port.rotation = read_double(required(value, "rotation", context), context + ".rotation");
         // v2 早期文件没有 direction；缺省为 passive，保持旧文件可加载。
-        if (value.contains("direction")) {
-            const std::string direction =
-                read_string(value.at("direction"), context + ".direction");
-            if (direction == "input") {
-                port.direction = PortDirection::Input;
-            } else if (direction == "output") {
-                port.direction = PortDirection::Output;
-            } else if (direction == "bidirectional") {
-                port.direction = PortDirection::Bidirectional;
-            } else if (direction == "passive") {
-                port.direction = PortDirection::Passive;
-            } else {
-                fail(context + " has unknown port direction '" + direction + "'");
-            }
-        }
+        port.direction = read_port_direction(value, context);
         return port;
+    }
+    if (type == "sheet_symbol") {
+        SheetSymbol symbol;
+        symbol.position = read_point(required(value, "position", context), context + ".position");
+        symbol.size = read_point(required(value, "size", context), context + ".size");
+        symbol.name = read_string(required(value, "name", context), context + ".name");
+        if (value.contains("sheet_path")) {
+            symbol.sheet_path = read_string(value.at("sheet_path"), context + ".sheet_path");
+        }
+        symbol.sheet_id = read_u64(required(value, "sheet_id", context), context + ".sheet_id");
+        return symbol;
+    }
+    if (type == "sheet_entry") {
+        SheetEntry entry;
+        entry.parent_id =
+            ObjectId{read_u64(required(value, "parent_id", context), context + ".parent_id")};
+        entry.position = read_point(required(value, "position", context), context + ".position");
+        entry.name = read_string(required(value, "name", context), context + ".name");
+        entry.direction = read_port_direction(value, context);
+        entry.orientation = read_orientation(required(value, "orientation", context),
+                                            context + ".orientation");
+        return entry;
     }
     if (type == "bus") {
         Bus bus;
@@ -513,6 +557,18 @@ Json object_json(const Object& object) {
                 value["direction"] = "passive";
                 break;
             }
+        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
+            value["position"] = point_json(entity.position);
+            value["size"] = point_json(entity.size);
+            value["name"] = entity.name;
+            value["sheet_path"] = entity.sheet_path;
+            value["sheet_id"] = entity.sheet_id;
+        } else if constexpr (std::is_same_v<T, SheetEntry>) {
+            value["parent_id"] = entity.parent_id.value;
+            value["position"] = point_json(entity.position);
+            value["name"] = entity.name;
+            value["direction"] = std::string(port_direction_name(entity.direction));
+            value["orientation"] = std::string(orientation_name(entity.orientation));
         } else if constexpr (std::is_same_v<T, Bus>) {
             value["start"] = point_json(entity.start);
             value["end"] = point_json(entity.end);
@@ -596,10 +652,12 @@ Document from_json(std::string_view text) {
         }
         const std::uint64_t version = read_u64(required(root, "format_version", "root"),
                                                "format_version");
-        if (version == 1) {
-            fail("unsupported format version 1: please recreate the schematic in version 2");
+        if (version < kMinReadableVersion) {
+            fail("unsupported format version " + std::to_string(version) +
+                 ": please recreate the schematic in version " +
+                 std::to_string(kFormatVersion));
         }
-        if (version != kFormatVersion) {
+        if (version > kFormatVersion) {
             fail("Unsupported schematic format version");
         }
         const ObjectId next_id{read_u64(required(root, "next_id", "root"), "next_id")};

@@ -198,6 +198,49 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             corner(2.4, 1.0);
             corner(0.0, 1.0);
             glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::SheetSymbol>) {
+            // 图纸符号：粗边框矩形 + 右上角折角，名称由画布用 QPainter 叠加绘制。
+            const auto rect = eda::core::make_rect(value.position,
+                                                   value.position + value.size);
+            const auto& min = rect.min();
+            const auto& max = rect.max();
+            constexpr double kFold = 4.0;
+            set_color(stroke);
+            glLineWidth(std::max(2.0f, static_cast<float>(style.line_width * m_scale * 1.5)));
+            glBegin(GL_LINE_LOOP);
+            glVertex2d(min.x(), min.y());
+            glVertex2d(max.x(), min.y());
+            glVertex2d(max.x(), max.y());
+            glVertex2d(min.x(), max.y());
+            glEnd();
+            glBegin(GL_LINES);
+            glVertex2d(max.x() - kFold, max.y());
+            glVertex2d(max.x(), max.y() - kFold);
+            glEnd();
+        } else if constexpr (std::is_same_v<T, eda::core::SheetEntry>) {
+            // 图纸入口：边框上的小方口 + 指向符号内部的短线；名称由画布叠加绘制。
+            constexpr double kSize = 1.0;
+            const eda::core::Vector2 inward =
+                eda::core::orientation_direction(value.orientation);
+            const eda::core::Vector2 tangent(-inward.y(), inward.x());
+            const auto corner = [&value, &inward, &tangent](double along, double normal) {
+                const eda::core::Point2 point =
+                    value.position + along * inward + normal * tangent;
+                glVertex2d(point.x(), point.y());
+            };
+            set_color(stroke);
+            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
+            glBegin(GL_LINE_LOOP);
+            corner(0.0, -0.8);
+            corner(kSize, -0.8);
+            corner(kSize, 0.8);
+            corner(0.0, 0.8);
+            glEnd();
+            glBegin(GL_LINES);
+            glVertex2d(value.position.x(), value.position.y());
+            glVertex2d(value.position.x() - inward.x() * 2.0,
+                       value.position.y() - inward.y() * 2.0);
+            glEnd();
         } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
             // 总线：加粗线段；名称由画布用 QPainter 叠加绘制。
             set_color(stroke);

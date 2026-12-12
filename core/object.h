@@ -234,6 +234,40 @@ struct Port {
     }
 };
 
+// 图纸符号：在父图纸中引用项目里的另一张图纸（按 sheet_id 引用项目节点）。
+// position 为左上角，size 为宽高（mm）；同一子图纸可被多次实例化，
+// 用 name 区分实例，符号边框上的连接点由 SheetEntry 子对象表示。
+struct SheetSymbol {
+    Point2 position = Point2::Zero();   // 左上角
+    Vector2 size = Vector2(40.0, 25.0); // 宽高 mm（均为正）
+    std::string name;                   // 实例名（显示在符号顶部）
+    std::string sheet_path;             // 子图纸相对路径（仅用于展示与容错定位）
+    std::uint64_t sheet_id = 0;         // 引用的项目图纸节点 id
+
+    bool operator==(const SheetSymbol& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               size.x() == other.size.x() && size.y() == other.size.y() &&
+               name == other.name && sheet_path == other.sheet_path &&
+               sheet_id == other.sheet_id;
+    }
+};
+
+// 图纸入口：图纸符号边框上的连接点，名称需与子图纸中的 Port 同名。
+// 作为 SheetSymbol 的子对象，position 是导线连接的端点（符号边框上）。
+struct SheetEntry {
+    ObjectId parent_id;                 // 所属 SheetSymbol
+    Point2 position = Point2::Zero();   // 边框上的连接锚点
+    std::string name;                   // 入口名，对应子图纸端口名
+    PortDirection direction = PortDirection::Passive;
+    PinOrientation orientation = PinOrientation::Right; // 指向符号内部
+
+    bool operator==(const SheetEntry& other) const noexcept {
+        return parent_id == other.parent_id && position.x() == other.position.x() &&
+               position.y() == other.position.y() && name == other.name &&
+               direction == other.direction && orientation == other.orientation;
+    }
+};
+
 // 总线：粗线段的命名载体（如 A[7:0]）。原型语义：不短接任何网络，
 // 仅按名字展开成员网络清单（A7..A0），供网表面板展示与核对。
 struct Bus {
@@ -295,7 +329,8 @@ struct Text {
 
 // 顶层实体 variant：装饰图形 + 电气实体。
 using Entity = std::variant<Line, Rectangle, Point, Circle, Arc, Polyline, Spline, Component, Pin,
-                            Wire, Junction, NetLabel, Port, Bus, BusEntry, NoConnect, Text>;
+                            Wire, Junction, NetLabel, Port, SheetSymbol, SheetEntry, Bus, BusEntry,
+                            NoConnect, Text>;
 
 struct Object {
     ObjectId id;
@@ -323,6 +358,8 @@ enum class ObjectType {
     Junction,
     NetLabel,
     Port,
+    SheetSymbol,
+    SheetEntry,
     Bus,
     BusEntry,
     NoConnect,

@@ -15,6 +15,7 @@ add_executable(eda_core_tests
     core/schematic_json_v2_test.cpp
     core/component_test.cpp
     core/project_json_test.cpp
+    core/sheet_symbol_test.cpp
 )
 target_link_libraries(eda_core_tests PRIVATE eda_core GTest::gtest_main)
 gtest_discover_tests(eda_core_tests DISCOVERY_TIMEOUT 60)
@@ -38,6 +39,7 @@ add_executable(eda_editor_tests
     ../schematic/interactions/net_label_action.cpp
     ../schematic/interactions/text_draw_action.cpp
     ../schematic/interactions/port_place_action.cpp
+    ../schematic/interactions/sheet_symbol_place_action.cpp
     ../schematic/interactions/bus_draw_action.cpp
     ../schematic/interactions/no_connect_action.cpp
 )
@@ -91,6 +93,7 @@ add_executable(eda_view_tests
     ../schematic/interactions/net_label_action.cpp
     ../schematic/interactions/text_draw_action.cpp
     ../schematic/interactions/port_place_action.cpp
+    ../schematic/interactions/sheet_symbol_place_action.cpp
     ../schematic/interactions/bus_draw_action.cpp
     ../schematic/interactions/no_connect_action.cpp
 )

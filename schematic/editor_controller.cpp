@@ -197,6 +197,22 @@ eda::core::ObjectId EditorController::add_port(const std::string& name,
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_sheet_symbol(
+    const eda::core::SheetSymbol& symbol, const std::vector<eda::core::SheetEntry>& entries)
+{
+    if (symbol.sheet_id == 0) {
+        return {};
+    }
+    for (const auto& entry : entries) {
+        if (entry.name.empty()) {
+            return {};
+        }
+    }
+    const auto change = m_history.add_sheet_symbol(m_document, symbol, entries);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_text(const std::string& text,
                                                const eda::core::Point2& position, double height)
 {
@@ -536,11 +552,17 @@ std::vector<eda::core::ObjectId> EditorController::selected_top_level_ids() cons
         if (!object || object->locked) {
             continue;
         }
-        // Pin 不允许独立复制/对齐：重定向为其所属 Component。
+        // Pin / 图纸入口不允许独立复制/对齐：重定向为其所属父对象。
+        eda::core::ObjectId parent_id{};
         if (const auto* pin = std::get_if<eda::core::Pin>(&object->entity)) {
-            const auto* parent = m_document.find(pin->parent_id);
+            parent_id = pin->parent_id;
+        } else if (const auto* entry = std::get_if<eda::core::SheetEntry>(&object->entity)) {
+            parent_id = entry->parent_id;
+        }
+        if (parent_id) {
+            const auto* parent = m_document.find(parent_id);
             if (parent && !parent->locked) {
-                ids.insert(pin->parent_id);
+                ids.insert(parent_id);
             }
         } else {
             ids.insert(id);
@@ -559,7 +581,9 @@ void EditorController::copy_selection()
     for (const auto id : ids) {
         const auto* object = m_document.find(id);
         m_clipboard.push_back(*object);
-        if (std::holds_alternative<eda::core::Component>(object->entity)) {
+        // 子对象随父对象一起复制：器件带引脚，图纸符号带图纸入口。
+        if (std::holds_alternative<eda::core::Component>(object->entity) ||
+            std::holds_alternative<eda::core::SheetSymbol>(object->entity)) {
             for (const auto child : m_document.children_of(id)) {
                 m_clipboard.push_back(*m_document.find(child));
             }
@@ -594,6 +618,9 @@ void EditorController::paste_clipboard()
         if (std::get_if<eda::core::Pin>(&object.entity)) {
             continue; // Pin 随所属 Component 一起重建。
         }
+        if (std::get_if<eda::core::SheetEntry>(&object.entity)) {
+            continue; // 图纸入口随所属 SheetSymbol 一起重建。
+        }
         if (const auto* component = std::get_if<eda::core::Component>(&object.entity)) {
             eda::core::Component copy = *component;
             copy.position += delta;
@@ -610,6 +637,25 @@ void EditorController::paste_clipboard()
                 }
             }
             const auto change = m_history.add_component(m_document, copy, pins);
+            if (!change.added.empty()) {
+                added.push_back(change.added.front());
+            }
+            publish_change(change);
+        } else if (const auto* symbol =
+                       std::get_if<eda::core::SheetSymbol>(&object.entity)) {
+            // 图纸符号连同其入口一起重建，入口 parent_id 由 add_sheet_symbol 重新绑定。
+            eda::core::SheetSymbol copy = *symbol;
+            copy.position += delta;
+            std::vector<eda::core::SheetEntry> entries;
+            for (const auto& candidate : m_clipboard) {
+                if (const auto* entry = std::get_if<eda::core::SheetEntry>(&candidate.entity);
+                    entry && entry->parent_id == object.id) {
+                    eda::core::SheetEntry copy_entry = *entry;
+                    copy_entry.position += delta;
+                    entries.push_back(std::move(copy_entry));
+                }
+            }
+            const auto change = m_history.add_sheet_symbol(m_document, copy, entries);
             if (!change.added.empty()) {
                 added.push_back(change.added.front());
             }
@@ -1011,6 +1057,10 @@ bool EditorController::type_allowed(const eda::core::Object& object) const
         return m_filter.net_label;
     case eda::core::ObjectType::Port:
         return m_filter.port;
+    case eda::core::ObjectType::SheetSymbol:
+        return m_filter.sheet_symbol;
+    case eda::core::ObjectType::SheetEntry:
+        return m_filter.sheet_entry;
     case eda::core::ObjectType::Bus:
         return m_filter.bus;
     case eda::core::ObjectType::BusEntry:

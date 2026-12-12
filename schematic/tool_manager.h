@@ -7,10 +7,12 @@
 #include <QList>
 #include <QObject>
 #include <memory>
+#include <vector>
 
 class QAction;
 class BASE_ACTION;
 class EditorController;
+struct SHEET_SYMBOL_SPEC;
 
 class ToolController : public QObject {
     Q_OBJECT
@@ -56,6 +58,8 @@ public:
     void activate_place(int index);
     // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
     void place_component_at(int index, const eda::core::Point2& world);
+    // 进入图纸符号放置态：按给定子图纸与入口清单放置层次符号。
+    void activate_place_sheet_symbol(const SHEET_SYMBOL_SPEC& spec);
     void refresh();
     void notify_status(const QString& message);
 

@@ -298,6 +298,20 @@ ChangeSet CommandHistory::add_component(Document& document, Component component,
     return changes;
 }
 
+ChangeSet CommandHistory::add_sheet_symbol(Document& document, SheetSymbol symbol,
+                                           std::vector<SheetEntry> entries) {
+    ChangeSet changes = document.add_sheet_symbol(std::move(symbol), std::move(entries));
+    if (changes.empty()) {
+        return changes;
+    }
+
+    auto command = std::make_unique<Command>();
+    command->kind = Command::Kind::Add;
+    command->after = snapshots(document, changes.added);
+    push(std::move(command));
+    return changes;
+}
+
 ChangeSet CommandHistory::add_wire(Document& document, Wire wire, std::vector<Junction> junctions,
                                    Style style) {
     ChangeSet changes = document.add_wire(std::move(wire), std::move(junctions), style);

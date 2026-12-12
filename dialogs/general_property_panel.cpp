@@ -181,6 +181,10 @@ void GENERAL_PROPERTY_PANEL::refresh()
         add_text_entity_group(*text, id);
     } else if (const auto* bus = std::get_if<eda::core::Bus>(&object->entity)) {
         add_bus_group(*bus, id);
+    } else if (const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object->entity)) {
+        add_sheet_symbol_group(*symbol, id);
+    } else if (const auto* entry = std::get_if<eda::core::SheetEntry>(&object->entity)) {
+        add_sheet_entry_group(*entry, id);
     }
 
     auto* geometry = group(tr("几何"));
@@ -397,6 +401,34 @@ void GENERAL_PROPERTY_PANEL::refresh()
         add_number(geometry, tr("位置 Y"), no_connect->position.y(), id,
                    [](eda::core::Object& value, double y) {
                        std::get<eda::core::NoConnect>(value.entity).position.y() = y;
+                   });
+    } else if (const auto* symbol = std::get_if<eda::core::SheetSymbol>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), symbol->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::SheetSymbol>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), symbol->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::SheetSymbol>(value.entity).position.y() = y;
+                   });
+        add_number(geometry, tr("宽度 (mm)"), symbol->size.x(), id,
+                   [](eda::core::Object& value, double width) {
+                       std::get<eda::core::SheetSymbol>(value.entity).size.x() =
+                           std::max(4.0, width);
+                   });
+        add_number(geometry, tr("高度 (mm)"), symbol->size.y(), id,
+                   [](eda::core::Object& value, double height) {
+                       std::get<eda::core::SheetSymbol>(value.entity).size.y() =
+                           std::max(4.0, height);
+                   });
+    } else if (const auto* entry = std::get_if<eda::core::SheetEntry>(&object->entity)) {
+        add_number(geometry, tr("位置 X"), entry->position.x(), id,
+                   [](eda::core::Object& value, double x) {
+                       std::get<eda::core::SheetEntry>(value.entity).position.x() = x;
+                   });
+        add_number(geometry, tr("位置 Y"), entry->position.y(), id,
+                   [](eda::core::Object& value, double y) {
+                       std::get<eda::core::SheetEntry>(value.entity).position.y() = y;
                    });
     }
 
@@ -773,6 +805,62 @@ void GENERAL_PROPERTY_PANEL::add_text_entity_group(const eda::core::Text& text,
                    }
                    auto updated = *current;
                    std::get<eda::core::Text>(updated.entity).rotation = index * 90.0;
+                   m_editor->update_object(updated);
+               });
+}
+
+void GENERAL_PROPERTY_PANEL::add_sheet_symbol_group(const eda::core::SheetSymbol& symbol,
+                                                    eda::core::ObjectId id)
+{
+    auto* symbol_group = group(tr("图纸符号"));
+    // 实例名用于区分同一子图纸的多次实例化。
+    add_text(symbol_group, tr("实例名"), QString::fromStdString(symbol.name), id,
+             [](eda::core::Object& value, const QString& text) {
+                 const QString trimmed = text.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 std::get<eda::core::SheetSymbol>(value.entity).name = trimmed.toStdString();
+             });
+    add_read_only(symbol_group, tr("子图纸"), QString::fromStdString(symbol.sheet_path));
+    add_read_only(symbol_group, tr("子图纸节点 ID"), QString::number(symbol.sheet_id));
+    add_read_only(symbol_group, tr("入口数"),
+                  QString::number(m_editor->document().children_of(id).size()));
+}
+
+void GENERAL_PROPERTY_PANEL::add_sheet_entry_group(const eda::core::SheetEntry& entry,
+                                                   eda::core::ObjectId id)
+{
+    auto* entry_group = group(tr("图纸入口"));
+    // 入口名需与子图纸中的端口同名，后续层次网表按名称合并网络。
+    add_text(entry_group, tr("入口名"), QString::fromStdString(entry.name), id,
+             [](eda::core::Object& value, const QString& text) {
+                 const QString trimmed = text.trimmed();
+                 if (trimmed.isEmpty()) {
+                     return;
+                 }
+                 std::get<eda::core::SheetEntry>(value.entity).name = trimmed.toStdString();
+             });
+    add_choice(entry_group, tr("电气方向"), {tr("输入"), tr("输出"), tr("双向"), tr("无源")},
+               static_cast<int>(entry.direction), [this, id](int index) {
+                   const auto* current = m_editor->document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::SheetEntry>(updated.entity).direction =
+                       static_cast<eda::core::PortDirection>(index);
+                   m_editor->update_object(updated);
+               });
+    add_choice(entry_group, tr("朝向"), pin_orientation_names(),
+               static_cast<int>(entry.orientation), [this, id](int index) {
+                   const auto* current = m_editor->document().find(id);
+                   if (!current) {
+                       return;
+                   }
+                   auto updated = *current;
+                   std::get<eda::core::SheetEntry>(updated.entity).orientation =
+                       static_cast<eda::core::PinOrientation>(index);
                    m_editor->update_object(updated);
                });
 }

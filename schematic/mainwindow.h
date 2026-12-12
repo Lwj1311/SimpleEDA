@@ -8,6 +8,7 @@
 #include <QMainWindow>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace ads {
 class CDockManager;
@@ -101,6 +102,10 @@ private:
     void relocate_sheet(std::uint64_t node_id);
     void create_blank_sheet(std::uint64_t node_id);
     void show_project_properties();
+    // 层次图：放置图纸符号、双击下钻与返回上层。
+    void place_sheet_symbol();
+    void go_back_to_parent_sheet();
+    void open_child_sheet(std::uint64_t sheet_id);
     void refresh_project_tree();
     void select_project_node(std::uint64_t node_id);
     bool save_schematic(DOCUMENT_CONTEXT* context, bool save_as);
@@ -133,6 +138,8 @@ private:
     std::optional<eda::core::Project> m_project;
     bool m_project_dirty = false;
     std::uint64_t m_active_sheet_id = 0;
+    // 层次下钻导航栈：记录进入子图纸前的图纸节点 id，用于“返回上层图纸”。
+    std::vector<std::uint64_t> m_sheet_nav_stack;
 
     ToolController m_tools;
     DOCUMENT_MANAGER* m_documents = nullptr;

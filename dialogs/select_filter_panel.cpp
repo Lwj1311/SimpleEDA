@@ -20,8 +20,8 @@ SELECTION_FILTER_PANEL::SELECTION_FILTER_PANEL(QWidget* parent)
         bool SELECTION_MASK::*member;
     };
 
-    // 与 ObjectType 的 17 种实体一一对应，顺序按「几何图形 → 电气实体 → 文字」排列。
-    const std::array<FILTER_DEFINITION, 17> definitions = {{
+    // 与 ObjectType 的 19 种实体一一对应，顺序按「几何图形 → 电气实体 → 层次实体 → 文字」排列。
+    const std::array<FILTER_DEFINITION, 19> definitions = {{
         {tr("直线"), &SELECTION_MASK::line},
         {tr("矩形"), &SELECTION_MASK::rectangle},
         {tr("点"), &SELECTION_MASK::point},
@@ -35,6 +35,8 @@ SELECTION_FILTER_PANEL::SELECTION_FILTER_PANEL(QWidget* parent)
         {tr("连接点"), &SELECTION_MASK::junction},
         {tr("网络标签"), &SELECTION_MASK::net_label},
         {tr("端口"), &SELECTION_MASK::port},
+        {tr("图纸符号"), &SELECTION_MASK::sheet_symbol},
+        {tr("图纸入口"), &SELECTION_MASK::sheet_entry},
         {tr("总线"), &SELECTION_MASK::bus},
         {tr("总线入口"), &SELECTION_MASK::bus_entry},
         {tr("空脚标记"), &SELECTION_MASK::no_connect},

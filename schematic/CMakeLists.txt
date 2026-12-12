@@ -25,6 +25,7 @@ set(TOOL_MANAGER_SRC
     interactions/net_label_action.cpp
     interactions/text_draw_action.cpp
     interactions/port_place_action.cpp
+    interactions/sheet_symbol_place_action.cpp
     interactions/bus_draw_action.cpp
     interactions/no_connect_action.cpp
 )

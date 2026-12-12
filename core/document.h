@@ -47,6 +47,9 @@ public:
     // 原子写入一个 Component 及其全部 Pin：Pin 的 parent_id 由本函数赋值，
     // 全部校验通过后才落库，返回单个 ChangeSet（added 中 Component 在前）。
     ChangeSet add_component(Component component, std::vector<Pin> pins);
+    // 原子写入一个 SheetSymbol 及其全部 SheetEntry：Entry 的 parent_id 由本函数赋值，
+    // 全部校验通过后才落库，返回单个 ChangeSet（added 中 SheetSymbol 在前）。
+    ChangeSet add_sheet_symbol(SheetSymbol symbol, std::vector<SheetEntry> entries);
     // 原子写入一条导线与自动规划出的连接点：全部校验通过后一次 revision，
     // 返回单个 ChangeSet（added 中 Wire 在前）。
     ChangeSet add_wire(Wire wire, std::vector<Junction> junctions, Style style = {});

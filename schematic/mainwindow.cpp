@@ -12,6 +12,7 @@
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/viewport_property_panel.h"
 #include "document_manager.h"
+#include "interactions/sheet_symbol_place_action.h"
 #include "status_bar_manager.h"
 #include "view/canvas.h"
 #include "AutoHideDockContainer.h"
@@ -461,6 +462,14 @@ void MainWindow::create_menus()
     auto* newFolderAction = projectMenu->addAction(tr("新建文件夹…"));
     connect(newFolderAction, &QAction::triggered, this, [this] { new_folder(0); });
     projectMenu->addSeparator();
+    // 层次图：在当前图纸放置引用其它图纸的图纸符号。
+    auto* placeSymbolAction = projectMenu->addAction(tr("放置图纸符号…"));
+    placeSymbolAction->setToolTip(tr("在当前图纸放置层次符号，引用项目中的另一张图纸"));
+    connect(placeSymbolAction, &QAction::triggered, this, &MainWindow::place_sheet_symbol);
+    auto* backAction = projectMenu->addAction(tr("返回上层图纸"));
+    backAction->setShortcut(QKeySequence(QStringLiteral("Alt+Up")));
+    connect(backAction, &QAction::triggered, this, &MainWindow::go_back_to_parent_sheet);
+    projectMenu->addSeparator();
     auto* saveProjectAction = projectMenu->addAction(tr("保存项目"));
     connect(saveProjectAction, &QAction::triggered, this, [this] { save_project(); });
     auto* saveAllAction = projectMenu->addAction(tr("全部保存"));
@@ -851,6 +860,14 @@ void MainWindow::on_context_opened(DOCUMENT_CONTEXT* context)
                 m_view_port_panel->setData(context->canvas()->viewport_state());
             }
         });
+        // 双击图纸符号下钻到其引用的子图纸。
+        connect(canvas, &CANVAS_SHOW::sheet_symbol_activated, this,
+                [this, context](qulonglong sheet_id) {
+                    if (m_documents->active() != context) {
+                        return;
+                    }
+                    open_child_sheet(static_cast<std::uint64_t>(sheet_id));
+                });
     }
 
     EditorController& editor = context->editor();
@@ -1201,6 +1218,7 @@ void MainWindow::start_untitled_project()
 {
     m_project.emplace();
     m_project->name = tr("未命名项目").toStdString();
+    m_sheet_nav_stack.clear();
 
     eda::core::ProjectNode sheet;
     sheet.id = eda::core::allocate_node_id(*m_project);
@@ -1269,6 +1287,7 @@ void MainWindow::open_project()
     m_project = std::move(loaded);
     m_project_dirty = false;
     m_project_tree_panel->set_project(&*m_project, project_dir());
+    m_sheet_nav_stack.clear();
     update_window_title();
 
     std::uint64_t active_id = m_project->active_sheet_id;
@@ -1353,6 +1372,7 @@ bool MainWindow::close_project()
     m_project.reset();
     m_project_dirty = false;
     m_active_sheet_id = 0;
+    m_sheet_nav_stack.clear();
     m_project_tree_panel->clear_project();
     update_window_title();
     return true;
@@ -1493,6 +1513,126 @@ void MainWindow::open_sheet_node(std::uint64_t node_id)
         return;
     }
     m_project->active_sheet_id = node_id;
+}
+
+void MainWindow::place_sheet_symbol()
+{
+    if (!m_project || m_active_sheet_id == 0) {
+        QMessageBox::information(this, tr("放置图纸符号"),
+                                 tr("请先打开一个项目并在其中选中一张图纸。"));
+        return;
+    }
+    if (!active_editor()) {
+        return;
+    }
+
+    // 收集候选子图纸：项目内所有非当前图纸的 Schematic 节点。
+    struct CANDIDATE {
+        std::uint64_t id = 0;
+        QString label;
+        QString name;
+        QString path;
+    };
+    std::vector<CANDIDATE> candidates;
+    const std::function<void(const std::vector<eda::core::ProjectNode>&, const QString&)> walk =
+        [&](const std::vector<eda::core::ProjectNode>& nodes, const QString& prefix) {
+            for (const auto& node : nodes) {
+                const QString label = prefix + QString::fromStdString(node.name);
+                if (node.type == eda::core::ProjectNodeType::Folder) {
+                    walk(node.children, label + QStringLiteral(" / "));
+                    continue;
+                }
+                if (node.id == m_active_sheet_id) {
+                    continue;
+                }
+                candidates.push_back(CANDIDATE{node.id, label,
+                                               QString::fromStdString(node.name),
+                                               QString::fromStdString(node.path)});
+            }
+        };
+    walk(m_project->roots, QString());
+
+    if (candidates.empty()) {
+        QMessageBox::information(this, tr("放置图纸符号"),
+                                 tr("项目中没有其它图纸可供引用，请先新建图纸。"));
+        return;
+    }
+
+    QStringList labels;
+    for (const CANDIDATE& candidate : candidates) {
+        labels << candidate.label;
+    }
+    bool accepted = false;
+    const QString choice = QInputDialog::getItem(this, tr("放置图纸符号"), tr("引用图纸："),
+                                                 labels, 0, false, &accepted);
+    if (!accepted || choice.isEmpty()) {
+        return;
+    }
+    const int index = labels.indexOf(choice);
+    if (index < 0) {
+        return;
+    }
+    const CANDIDATE& target = candidates[static_cast<std::size_t>(index)];
+
+    // 收集子图纸对外端口：已打开的文档优先，否则从磁盘只读加载。
+    std::vector<std::pair<QString, eda::core::PortDirection>> entries;
+    eda::core::Document loaded_document;
+    const eda::core::Document* document = nullptr;
+    if (DOCUMENT_CONTEXT* open_context = m_documents->find_by_sheet(target.id)) {
+        document = &open_context->editor().document();
+    } else {
+        // 项目尚未保存时没有磁盘路径，跳过端口自动收集（符号仍可放置）。
+        const QString base_dir = project_dir();
+        if (!base_dir.isEmpty() && !target.path.isEmpty()) {
+            const QString absolute = base_dir + QStringLiteral("/") + target.path;
+            try {
+                loaded_document = eda::core::load_json(to_path(absolute));
+                document = &loaded_document;
+            } catch (const std::exception&) {
+                document = nullptr;
+            }
+        }
+    }
+    if (document != nullptr) {
+        for (const auto& [id, object] : document->objects()) {
+            (void)id;
+            if (const auto* port = std::get_if<eda::core::Port>(&object.entity)) {
+                entries.emplace_back(QString::fromStdString(port->name), port->direction);
+            }
+        }
+    }
+
+    SHEET_SYMBOL_SPEC spec;
+    spec.sheet_id = target.id;
+    spec.name = target.name;
+    spec.sheet_path = target.path;
+    spec.entries = std::move(entries);
+    m_tools.activate_place_sheet_symbol(spec);
+}
+
+void MainWindow::go_back_to_parent_sheet()
+{
+    if (m_sheet_nav_stack.empty()) {
+        m_status_bar->update_status_message(tr("已位于顶层图纸"));
+        return;
+    }
+    const std::uint64_t parent_id = m_sheet_nav_stack.back();
+    m_sheet_nav_stack.pop_back();
+    open_sheet_node(parent_id);
+}
+
+void MainWindow::open_child_sheet(std::uint64_t sheet_id)
+{
+    if (sheet_id == 0) {
+        return;
+    }
+    if (m_active_sheet_id == sheet_id) {
+        return;
+    }
+    if (m_active_sheet_id != 0) {
+        m_sheet_nav_stack.push_back(m_active_sheet_id);
+    }
+    open_sheet_node(sheet_id);
 }
 
 void MainWindow::open_external_schematic(const QString& path)

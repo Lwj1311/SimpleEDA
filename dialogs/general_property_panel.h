@@ -45,6 +45,8 @@ private:
     void add_port_group(const eda::core::Port& port, eda::core::ObjectId id);
     void add_text_entity_group(const eda::core::Text& text, eda::core::ObjectId id);
     void add_bus_group(const eda::core::Bus& bus, eda::core::ObjectId id);
+    void add_sheet_symbol_group(const eda::core::SheetSymbol& symbol, eda::core::ObjectId id);
+    void add_sheet_entry_group(const eda::core::SheetEntry& entry, eda::core::ObjectId id);
 
     EditorController* m_editor = nullptr;
     std::vector<QMetaObject::Connection> m_connections;

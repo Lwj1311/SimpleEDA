@@ -30,12 +30,15 @@ public:
 signals:
     void coordinates_changed(double x_mm, double y_mm);
     void view_changed();
+    // 双击图纸符号：请求打开其引用的子图纸（sheet_id 为项目图纸节点 id）。
+    void sheet_symbol_activated(qulonglong sheet_id);
 
 protected:
     void initializeGL() override;
     void paintGL() override;
     void resizeGL(int width, int height) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;

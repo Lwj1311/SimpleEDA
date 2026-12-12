@@ -84,7 +84,7 @@ TEST(SchematicJsonTest, TextRoundTripKeepsIdsGeometryStyleAndFlags) {
 
     const std::string text = to_json(document);
     EXPECT_NE(text.find("simpleeda-schematic"), std::string::npos);
-    EXPECT_NE(text.find("\"format_version\": 2"), std::string::npos);
+    EXPECT_NE(text.find("\"format_version\": 3"), std::string::npos);
     const Document reparsed = from_json(text);
     EXPECT_TRUE(reparsed.objects() == document.objects());
     EXPECT_EQ(reparsed.next_id().value, document.next_id().value);

@@ -32,6 +32,21 @@ const Pin* as_pin(const Object& object) noexcept {
     return std::get_if<Pin>(&object.entity);
 }
 
+const SheetEntry* as_sheet_entry(const Object& object) noexcept {
+    return std::get_if<SheetEntry>(&object.entity);
+}
+
+// 子对象的父 id：Pin 归 Component，SheetEntry 归 SheetSymbol；顶层对象返回空。
+ObjectId child_parent_id(const Object& object) noexcept {
+    if (const Pin* pin = as_pin(object)) {
+        return pin->parent_id;
+    }
+    if (const SheetEntry* entry = as_sheet_entry(object)) {
+        return entry->parent_id;
+    }
+    return ObjectId{};
+}
+
 // 由方向向量取最接近的引脚朝向。
 PinOrientation orientation_of_direction(const Vector2& direction) noexcept {
     const PinOrientation candidates[] = {
@@ -52,20 +67,29 @@ PinOrientation orientation_of_direction(const Vector2& direction) noexcept {
     return best;
 }
 
-// 校验 Pin 的 parent_id 指向一个已存在的 Component。
+// 校验子对象的 parent_id 指向一个正确类型的已存在父对象：
+// Pin -> Component，SheetEntry -> SheetSymbol。
 // lookup 负责在"已加载对象 + 本批对象"中查找父对象。
 template <typename Lookup>
-void validate_pin_parent(const Object& pin_object, const Lookup& lookup) {
-    const Pin* pin = as_pin(pin_object);
-    if (pin == nullptr) {
+void validate_pin_parent(const Object& child_object, const Lookup& lookup) {
+    if (const Pin* pin = as_pin(child_object)) {
+        const Object* parent = lookup(pin->parent_id);
+        if (parent == nullptr) {
+            throw std::invalid_argument("Pin references a missing parent component");
+        }
+        if (std::get_if<Component>(&parent->entity) == nullptr) {
+            throw std::invalid_argument("Pin parent must be a component");
+        }
         return;
     }
-    const Object* parent = lookup(pin->parent_id);
-    if (parent == nullptr) {
-        throw std::invalid_argument("Pin references a missing parent component");
-    }
-    if (std::get_if<Component>(&parent->entity) == nullptr) {
-        throw std::invalid_argument("Pin parent must be a component");
+    if (const SheetEntry* entry = as_sheet_entry(child_object)) {
+        const Object* parent = lookup(entry->parent_id);
+        if (parent == nullptr) {
+            throw std::invalid_argument("SheetEntry references a missing parent sheet symbol");
+        }
+        if (std::get_if<SheetSymbol>(&parent->entity) == nullptr) {
+            throw std::invalid_argument("SheetEntry parent must be a sheet symbol");
+        }
     }
 }
 
@@ -111,8 +135,7 @@ std::vector<ObjectId> Document::children_of(ObjectId id) const {
         return children;
     }
     for (const auto& [child_id, object] : objects_) {
-        const Pin* pin = as_pin(object);
-        if (pin != nullptr && pin->parent_id == id) {
+        if (child_parent_id(object) == id) {
             children.push_back(child_id);
         }
     }
@@ -124,7 +147,9 @@ std::vector<ObjectId> Document::expand_with_children(const std::vector<ObjectId>
     const std::vector<ObjectId> seeds(targets.begin(), targets.end());
     for (const ObjectId id : seeds) {
         const Object* object = find(id);
-        if (object != nullptr && std::get_if<Component>(&object->entity) != nullptr) {
+        if (object != nullptr &&
+            (std::get_if<Component>(&object->entity) != nullptr ||
+             std::get_if<SheetSymbol>(&object->entity) != nullptr)) {
             for (const ObjectId child : children_of(id)) {
                 targets.insert(child);
             }
@@ -191,8 +216,45 @@ ChangeSet Document::add_component(Component component, std::vector<Pin> pins) {
     return changes;
 }
 
-ChangeSet Document::add_wire(Wire wire, std::vector<Junction> junctions, Style style) {
-    if (!is_valid(wire) || !is_valid(style)) {
+ChangeSet Document::add_sheet_symbol(SheetSymbol symbol, std::vector<SheetEntry> entries) {
+    if (!is_valid(symbol)) {
+        throw std::invalid_argument("Cannot add an invalid sheet symbol");
+    }
+
+    const std::uint64_t count = static_cast<std::uint64_t>(entries.size()) + 1;
+    const std::uint64_t max_id = std::numeric_limits<std::uint64_t>::max();
+    if (!next_id_ || next_id_.value > max_id - count) {
+        throw std::overflow_error("Object ID space is exhausted");
+    }
+
+    // 先完成全部校验与构建，任一 Entry 非法都不落库。
+    const ObjectId symbol_id{next_id_.value};
+    std::vector<Object> created;
+    created.reserve(entries.size() + 1);
+    created.push_back(Object{symbol_id, Entity{std::move(symbol)}, Style{}, true, false});
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        SheetEntry entry = std::move(entries[index]);
+        entry.parent_id = symbol_id;
+        if (!is_valid(entry)) {
+            throw std::invalid_argument("Cannot add an invalid sheet entry");
+        }
+        const ObjectId entry_id{symbol_id.value + 1 + index};
+        created.push_back(Object{entry_id, Entity{std::move(entry)}, Style{}, true, false});
+    }
+
+    next_id_.value += count;
+    ChangeSet changes{++revision_, {}, {}, {}};
+    changes.added.reserve(created.size());
+    for (Object& object : created) {
+        const ObjectId id = object.id;
+        objects_.emplace(id, std::move(object));
+        changes.added.push_back(id);
+    }
+    return changes;
+}
+
+ChangeSet Document::add_wire(Wire wire, std::vector<Junction> junctions, Style style) {    if (!is_valid(wire) || !is_valid(style)) {
         throw std::invalid_argument("Cannot add an invalid wire or style");
     }
 

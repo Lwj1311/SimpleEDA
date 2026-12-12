@@ -191,6 +191,29 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                     painter.drawText(QPointF(px(12.0), -px(6.0)),
                                      QString::fromStdString(value.name));
                     painter.restore();
+                } else if constexpr (std::is_same_v<T, eda::core::SheetSymbol>) {
+                    // 实例名画在符号内部左上角，子图纸路径作为副标题。
+                    painter.setFont(world_font(kComponentTextHeightMm));
+                    painter.setPen(selected ? selected_color : QColor(0x1F, 0x4E, 0x79));
+                    const QString title = QString::fromStdString(
+                        value.name.empty() ? value.sheet_path : value.name);
+                    painter.drawText(anchor_of(value.position) + QPointF(px(6.0), px(18.0)),
+                                     title);
+                } else if constexpr (std::is_same_v<T, eda::core::SheetEntry>) {
+                    // 入口名画在符号内侧、连接点旁边。
+                    painter.setFont(world_font(kPinTextHeightMm));
+                    painter.setPen(selected ? selected_color : QColor(0x1F, 0x4E, 0x79));
+                    const eda::core::Vector2 inward =
+                        eda::core::orientation_direction(value.orientation);
+                    const eda::core::Point2 label_point = value.position + inward * 1.6;
+                    const QString name = QString::fromStdString(value.name);
+                    const QFontMetricsF metrics(painter.font());
+                    double offset_x = 2.0;
+                    if (inward.x() < -0.5) {
+                        offset_x = -metrics.horizontalAdvance(name) - 2.0;
+                    }
+                    painter.drawText(anchor_of(label_point) + QPointF(px(offset_x), -px(2.0)),
+                                     name);
                 } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
                     if (value.name.empty()) {
                         return;
@@ -315,6 +338,41 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent* event)
         action->on_mouse_press(event->pos(), world_point(event->pos()), event->button(),
                                event->modifiers());
     }
+}
+
+void CANVAS_SHOW::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    if (event->button() != Qt::LeftButton) {
+        QOpenGLWidget::mouseDoubleClickEvent(event);
+        return;
+    }
+    // 双击图纸符号下钻到子图纸：按命中点从上层到下层查找符号。
+    const eda::core::Point2 point = world_point(event->pos());
+    const eda::core::Object* best = nullptr;
+    for (const auto& [id, object] : m_editor.document().objects()) {
+        (void)id;
+        if (!object.visible) {
+            continue;
+        }
+        if (std::get_if<eda::core::SheetSymbol>(&object.entity) == nullptr) {
+            continue;
+        }
+        if (!eda::core::hit_test(object, point, 0.0)) {
+            continue;
+        }
+        if (best == nullptr || eda::core::z_order_less(*best, object)) {
+            best = &object;
+        }
+    }
+    if (best != nullptr) {
+        const auto* symbol = std::get_if<eda::core::SheetSymbol>(&best->entity);
+        if (symbol != nullptr && symbol->sheet_id != 0) {
+            emit sheet_symbol_activated(static_cast<qulonglong>(symbol->sheet_id));
+            event->accept();
+            return;
+        }
+    }
+    QOpenGLWidget::mouseDoubleClickEvent(event);
 }
 
 void CANVAS_SHOW::mouseMoveEvent(QMouseEvent* event)

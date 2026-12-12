@@ -13,6 +13,7 @@
 #include "interactions/port_place_action.h"
 #include "interactions/rect_draw_action.h"
 #include "interactions/select_action.h"
+#include "interactions/sheet_symbol_place_action.h"
 #include "interactions/spline_draw_action.h"
 #include "interactions/text_draw_action.h"
 #include "interactions/wire_draw_action.h"
@@ -192,6 +193,16 @@ void ToolController::activate_place(int index)
     }
     set_current_action(std::make_unique<PLACE_COMPONENT_ACTION>(
         *this, templates[static_cast<std::size_t>(index)]));
+}
+
+void ToolController::activate_place_sheet_symbol(const SHEET_SYMBOL_SPEC& spec)
+{
+    if (m_editor == nullptr || spec.sheet_id == 0) {
+        return;
+    }
+    // 图纸符号不是工具栏常驻工具，放置时统一回到选择工具的选中态显示。
+    m_select->setChecked(true);
+    set_current_action(std::make_unique<SHEET_SYMBOL_PLACE_ACTION>(*this, spec));
 }
 
 void ToolController::place_component_at(int index, const eda::core::Point2& world)

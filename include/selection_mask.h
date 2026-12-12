@@ -16,6 +16,8 @@ struct SELECTION_MASK {
     bool junction = true;
     bool net_label = true;
     bool port = true;
+    bool sheet_symbol = true;
+    bool sheet_entry = true;
     bool bus = true;
     bool bus_entry = true;
     bool no_connect = true;

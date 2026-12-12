@@ -629,6 +629,7 @@ std::string to_json(const Document& document, int indent) {
     Json root = {
         {"format", std::string(kFormat)},
         {"format_version", kFormatVersion},
+        {"page", Json{{"size", std::string(page_size_name(document.page().size))}}},
         {"next_id", document.next_id().value},
         {"objects", Json::array()},
     };
@@ -665,6 +666,17 @@ Document from_json(std::string_view text) {
             fail("next_id must be greater than zero");
         }
 
+        // 图纸幅面为可选字段：旧文件缺省按 A4 打开，保证兼容。
+        PageSettings page;
+        if (root.contains("page")) {
+            const Json& page_json = root.at("page");
+            const std::string size_name =
+                read_string(required(page_json, "size", "page"), "page.size");
+            if (!page_size_from_name(size_name, page.size)) {
+                fail("page.size has unknown page size '" + size_name + "'");
+            }
+        }
+
         const Json& objects_json = required(root, "objects", "root");
         if (!objects_json.is_array()) {
             fail("objects must be an array");
@@ -680,7 +692,9 @@ Document from_json(std::string_view text) {
             }
             objects.push_back(std::move(object));
         }
-        return Document(objects, next_id);
+        Document document(objects, next_id);
+        document.set_page(page);
+        return document;
     } catch (const SchematicJsonError&) {
         throw;
     } catch (const std::exception& error) {

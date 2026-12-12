@@ -58,6 +58,58 @@ void RENDERER::end_frame()
     glPopAttrib();
 }
 
+void RENDERER::fill_rect(const eda::core::Rect2& rect, std::uint32_t rgba)
+{
+    if (rect.isEmpty()) {
+        return;
+    }
+    set_color(rgba);
+    const auto& min = rect.min();
+    const auto& max = rect.max();
+    glBegin(GL_QUADS);
+    glVertex2d(min.x(), min.y());
+    glVertex2d(max.x(), min.y());
+    glVertex2d(max.x(), max.y());
+    glVertex2d(min.x(), max.y());
+    glEnd();
+}
+
+void RENDERER::draw_page_background(const eda::core::Rect2& page, double margin_mm,
+                                    const eda::core::Rect2& title_block)
+{
+    if (!m_initialized || page.isEmpty()) {
+        return;
+    }
+    // 纸张投影：向右下方偏移，给页面一个轻微浮起的层次感。
+    const eda::core::Vector2 shadow_offset(1.5, -1.5);
+    fill_rect(eda::core::Rect2(page.min() + shadow_offset, page.max() + shadow_offset),
+              0xFFD6DFE9);
+    // 纸张本体。
+    fill_rect(page, 0xFFFFFFFF);
+    if (margin_mm > 0.0) {
+        const double m = margin_mm;
+        const double left = page.min().x();
+        const double right = page.max().x();
+        const double bottom = page.min().y();
+        const double top = page.max().y();
+        // 装订带（图框外侧）用浅蓝灰色，与图纸正文区分。
+        fill_rect(eda::core::Rect2(eda::core::Point2(left, top - m),
+                                   eda::core::Point2(right, top)),
+                  0xFFEFF4F9);
+        fill_rect(eda::core::Rect2(eda::core::Point2(left, bottom),
+                                   eda::core::Point2(right, bottom + m)),
+                  0xFFEFF4F9);
+        fill_rect(eda::core::Rect2(eda::core::Point2(left, bottom + m),
+                                   eda::core::Point2(left + m, top - m)),
+                  0xFFEFF4F9);
+        fill_rect(eda::core::Rect2(eda::core::Point2(right - m, bottom + m),
+                                   eda::core::Point2(right, top - m)),
+                  0xFFEFF4F9);
+    }
+    // 标题栏底色：极浅的蓝白，和正文纸张区分。
+    fill_rect(title_block, 0xFFF6FAFD);
+}
+
 void RENDERER::render_scene(const eda::core::Document& document, const eda::core::Scene& scene,
                             const eda::core::Selection& selection,
                             const eda::core::Rect2& viewport,

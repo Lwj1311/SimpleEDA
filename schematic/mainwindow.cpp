@@ -22,6 +22,7 @@
 #include "DockWidget.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
@@ -482,6 +483,25 @@ void MainWindow::create_menus()
     connect(newSheetAction, &QAction::triggered, this, &MainWindow::on_action_new_triggered);
     auto* newFolderAction = projectMenu->addAction(tr("新建文件夹…"));
     connect(newFolderAction, &QAction::triggered, this, [this] { new_folder(0); });
+    projectMenu->addSeparator();
+    // 图纸幅面：每张图纸独立保存，切换后画布显示对应图框。
+    auto* pageMenu = projectMenu->addMenu(tr("图纸设置"));
+    pageMenu->setToolTip(tr("选择当前图纸的幅面（A0–A4），每张图纸独立保存"));
+    m_page_size_group = new QActionGroup(this);
+    m_page_size_group->setExclusive(true);
+    const std::array<eda::core::PageSize, 5> page_sizes = {
+        eda::core::PageSize::A0, eda::core::PageSize::A1, eda::core::PageSize::A2,
+        eda::core::PageSize::A3, eda::core::PageSize::A4};
+    for (const eda::core::PageSize size : page_sizes) {
+        auto* action = pageMenu->addAction(
+            QString::fromLatin1(eda::core::page_size_name(size).data()));
+        action->setCheckable(true);
+        action->setData(static_cast<int>(size));
+        m_page_size_group->addAction(action);
+        m_page_size_actions.append(action);
+        connect(action, &QAction::triggered, this, [this, size] { apply_page_size(size); });
+    }
+    update_page_actions();
     projectMenu->addSeparator();
     // 层次图：在当前图纸放置引用其它图纸的图纸符号。
     auto* placeSymbolAction = projectMenu->addAction(tr("放置图纸符号…"));
@@ -964,6 +984,7 @@ void MainWindow::on_context_closed(DOCUMENT_CONTEXT* context)
         update_window_title();
         refresh_undo_redo_actions();
         update_modify_actions();
+        update_page_actions();
     }
     // 最后一张图纸关闭后，中央区切到空白占位页。
     update_document_placeholder();
@@ -1011,6 +1032,7 @@ void MainWindow::activate_context(DOCUMENT_CONTEXT* context)
     update_window_title();
     refresh_undo_redo_actions();
     update_modify_actions();
+    update_page_actions();
     // 9. 层次结构随活动图纸高亮刷新。
     if (m_hierarchy_panel != nullptr) {
         m_hierarchy_panel->refresh();
@@ -1089,6 +1111,41 @@ void MainWindow::update_modify_actions()
     if (m_paste_action) {
         m_paste_action->setEnabled(editor->can_paste());
     }
+}
+
+void MainWindow::update_page_actions()
+{
+    const EditorController* editor = active_editor();
+    const bool has_editor = editor != nullptr;
+    const eda::core::PageSize current =
+        has_editor ? editor->page().size : eda::core::PageSize::A4;
+    for (QAction* action : m_page_size_actions) {
+        action->setEnabled(has_editor);
+        const QSignalBlocker blocker(action);
+        action->setChecked(has_editor && action->data().toInt() == static_cast<int>(current));
+    }
+}
+
+void MainWindow::apply_page_size(eda::core::PageSize size)
+{
+    EditorController* editor = active_editor();
+    if (editor == nullptr) {
+        return;
+    }
+    eda::core::PageSettings page = editor->page();
+    if (page.size == size) {
+        update_page_actions();
+        return;
+    }
+    page.size = size;
+    editor->set_page(page);
+    if (CANVAS_SHOW* canvas = active_canvas()) {
+        canvas->fit_page();
+    }
+    update_page_actions();
+    m_status_bar->update_status_message(
+        tr("图纸幅面已切换为 %1")
+            .arg(QString::fromLatin1(eda::core::page_size_name(size).data())));
 }
 
 void MainWindow::refresh_undo_redo_actions()
@@ -1207,7 +1264,7 @@ void MainWindow::on_action_zoom_out_triggered()
 void MainWindow::on_action_center_view_triggered()
 {
     if (auto* canvas = active_canvas()) {
-        canvas->reset_view();
+        canvas->fit_page();
     }
 }
 

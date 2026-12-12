@@ -24,6 +24,9 @@ DOCUMENT_CONTEXT::~DOCUMENT_CONTEXT()
 void DOCUMENT_CONTEXT::set_canvas(CANVAS_SHOW* canvas)
 {
     m_canvas = canvas;
+    if (m_canvas != nullptr) {
+        m_canvas->set_page_title(m_display_name);
+    }
 }
 
 void DOCUMENT_CONTEXT::set_display_name(const QString& name)
@@ -32,6 +35,9 @@ void DOCUMENT_CONTEXT::set_display_name(const QString& name)
         return;
     }
     m_display_name = name;
+    if (m_canvas != nullptr) {
+        m_canvas->set_page_title(name);
+    }
     emit title_changed();
 }
 

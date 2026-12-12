@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/object.h"
+#include "core/page.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,9 @@ public:
     [[nodiscard]] bool empty() const noexcept { return objects_.empty(); }
     [[nodiscard]] std::uint64_t revision() const noexcept { return revision_; }
     [[nodiscard]] ObjectId next_id() const noexcept { return next_id_; }
+    [[nodiscard]] const PageSettings& page() const noexcept { return page_; }
+    // 图纸幅面属于文档元数据：不改变对象表与 revision，保存时随文件持久化。
+    void set_page(const PageSettings& page) noexcept { page_ = page; }
 
     [[nodiscard]] const Object* find(ObjectId id) const noexcept;
     [[nodiscard]] const ObjectMap& objects() const noexcept { return objects_; }
@@ -77,6 +81,7 @@ private:
     ObjectMap objects_;
     ObjectId next_id_{1};
     std::uint64_t revision_ = 0;
+    PageSettings page_{};
 };
 
 } // namespace eda::core

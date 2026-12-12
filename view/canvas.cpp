@@ -5,6 +5,7 @@
 #include "interactions/base_action.h"
 #include "interactions/snap.h"
 #include "tool_manager.h"
+#include <QDate>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -17,6 +18,61 @@
 #include <algorithm>
 #include <cmath>
 #include <type_traits>
+
+namespace {
+
+// 图框配色：参考商业 EDA 软件的冷调蓝灰方案，避免纯黑白的生硬感。
+const QColor kFrameOuter(0x6F, 0x8D, 0xA9);    // 页边线
+const QColor kFrameInner(0x27, 0x5A, 0x88);    // 内框主线
+const QColor kFrameLine(0xA6, 0xB9, 0xCA);     // 分区刻度与标题栏分隔线
+const QColor kFrameZone(0x4F, 0x71, 0x8F);     // 分区编号
+const QColor kFrameText(0x1E, 0x3A, 0x55);     // 标题栏文字
+const QColor kFrameMuted(0x5C, 0x76, 0x8E);    // 标题栏标签
+const QColor kTitleAccent(0x2C, 0x65, 0x9A);   // 标题栏品牌色
+
+// 图框几何：页边矩形、内框与右下角标题栏，绘制与底色填充共用。
+struct PageFrameGeometry {
+    eda::core::Rect2 outer;
+    eda::core::Rect2 inner;
+    eda::core::Rect2 title_block;
+    bool valid = false;
+};
+
+PageFrameGeometry page_frame_geometry(eda::core::PageSize size)
+{
+    PageFrameGeometry geometry;
+    const eda::core::PageExtent extent = eda::core::page_extent(size);
+    if (extent.width_mm <= 0.0 || extent.height_mm <= 0.0) {
+        return geometry;
+    }
+    const double half_width = extent.width_mm * 0.5;
+    const double half_height = extent.height_mm * 0.5;
+    const double margin = eda::core::kPageFrameMarginMm;
+    geometry.outer = eda::core::Rect2(eda::core::Point2(-half_width, -half_height),
+                                      eda::core::Point2(half_width, half_height));
+    geometry.inner =
+        eda::core::Rect2(eda::core::Point2(-half_width + margin, -half_height + margin),
+                         eda::core::Point2(half_width - margin, half_height - margin));
+    if (geometry.inner.isEmpty()) {
+        return geometry;
+    }
+    const double inner_width = geometry.inner.sizes().x();
+    // 标题栏宽度约占内框 44%，并限制在固定物理尺寸区间内，
+    // 使不同幅面上的标题栏比例一致、不显得过宽或过窄。
+    const double title_width =
+        std::clamp(inner_width * 0.44, 120.0, eda::core::kPageTitleBlockWidthMm);
+    const double title_height =
+        std::clamp(title_width * 0.30, 30.0, eda::core::kPageTitleBlockHeightMm);
+    geometry.title_block =
+        eda::core::Rect2(eda::core::Point2(geometry.inner.max().x() - title_width,
+                                           geometry.inner.min().y()),
+                         eda::core::Point2(geometry.inner.max().x(),
+                                           geometry.inner.min().y() + title_height));
+    geometry.valid = true;
+    return geometry;
+}
+
+} // namespace
 
 CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidget* parent)
     : QOpenGLWidget(parent)
@@ -47,20 +103,32 @@ void CANVAS_SHOW::paintGL()
     glClearColor(0.94f, 0.95f, 0.97f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     const auto matrix = m_view.view_matrix();
+    const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+    const eda::core::Rect2 viewport = viewport_rect();
     m_renderer.begin_frame(matrix);
+    if (frame.valid) {
+        m_renderer.draw_page_background(frame.outer, eda::core::kPageFrameMarginMm,
+                                        frame.title_block);
+    }
     const SNAP_SETTINGS& snap = m_tools.snap_settings();
-    m_grid.draw(viewport_rect(), m_view.scale(), snap.grid_size_mm, snap.grid_visible);
+    // 网格只铺在图纸正文范围内，与纸张底色配合，突出页面边界。
+    const eda::core::Rect2 grid_area =
+        frame.valid ? viewport.intersection(frame.inner) : viewport;
+    if (!grid_area.isEmpty()) {
+        m_grid.draw(grid_area, m_view.scale(), snap.grid_size_mm, snap.grid_visible);
+    }
     BASE_ACTION* action = m_tools.current_action();
     const std::vector<eda::core::ObjectId> hidden =
         action ? action->hidden_ids() : std::vector<eda::core::ObjectId>{};
     m_renderer.render_scene(m_editor.document(), m_editor.scene(), m_editor.selection(),
-                            viewport_rect(), hidden);
+                            viewport, hidden);
     if (action) {
         for (const auto& preview : action->preview()) {
             m_renderer.draw_shape(preview.data, preview.style);
         }
     }
     m_renderer.end_frame();
+    draw_page_frame();
     draw_annotations(hidden);
     draw_snap_highlight();
 }
@@ -312,13 +380,186 @@ void CANVAS_SHOW::draw_snap_highlight()
     painter.drawEllipse(center, 7.0, 7.0);
 }
 
+void CANVAS_SHOW::draw_page_frame()
+{
+    const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+    if (!frame.valid || width() <= 0 || height() <= 0) {
+        return;
+    }
+    const eda::core::Rect2& outer = frame.outer;
+    const eda::core::Rect2& inner = frame.inner;
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setBrush(Qt::NoBrush);
+
+    const auto to_point = [this](const eda::core::Point2& world) {
+        const eda::core::Point2 screen = m_view.world_to_screen(world);
+        return QPointF(screen.x(), static_cast<double>(height()) - screen.y());
+    };
+    const auto to_rect = [&to_point](const eda::core::Rect2& rect) {
+        const QPointF first = to_point(rect.min());
+        const QPointF second = to_point(rect.max());
+        return QRectF(QPointF(first.x(), second.y()), QPointF(second.x(), first.y()));
+    };
+    const auto draw_rect = [&painter, &to_rect](const eda::core::Rect2& rect, const QPen& pen) {
+        painter.setPen(pen);
+        painter.drawRect(to_rect(rect));
+    };
+    const auto draw_line = [&painter, &to_point](const eda::core::Point2& first,
+                                                 const eda::core::Point2& second,
+                                                 const QPen& pen) {
+        painter.setPen(pen);
+        painter.drawLine(to_point(first), to_point(second));
+    };
+    const auto world_font = [this, &painter](double height_mm, bool bold) {
+        QFont font = painter.font();
+        font.setPixelSize(
+            std::max(1, static_cast<int>(std::lround(height_mm * m_view.scale()))));
+        font.setBold(bold);
+        return font;
+    };
+    const auto world_text = [&painter, &to_rect, &world_font](
+                                const eda::core::Rect2& cell, const QString& text,
+                                double height_mm, Qt::Alignment alignment, const QColor& color,
+                                bool bold = false) {
+        const QRectF rect = to_rect(cell);
+        const QFont font = world_font(height_mm, bold);
+        painter.setFont(font);
+        painter.setPen(color);
+        const QFontMetricsF metrics(font);
+        const QString elided =
+            metrics.elidedText(text, Qt::ElideRight, std::max(rect.width() - 4.0, 1.0));
+        painter.drawText(rect, static_cast<int>(alignment), elided);
+    };
+
+    const QPen outer_pen(kFrameOuter, 1.2);
+    const QPen inner_pen(kFrameInner, 1.8);
+    const QPen thin_pen(kFrameLine, 0.9);
+    const QPen zone_pen(kFrameLine, 1.0);
+
+    // 页边线、内框线与分区刻度。
+    draw_rect(outer, outer_pen);
+    draw_rect(inner, inner_pen);
+
+    const double inner_width = inner.sizes().x();
+    const double inner_height = inner.sizes().y();
+    const double column_width = inner_width / eda::core::kPageZoneColumns;
+    const double row_height = inner_height / eda::core::kPageZoneRows;
+    for (int column = 0; column <= eda::core::kPageZoneColumns; ++column) {
+        const double x = inner.min().x() + column * column_width;
+        draw_line({x, inner.min().y()}, {x, outer.min().y()}, zone_pen);
+        draw_line({x, inner.max().y()}, {x, outer.max().y()}, zone_pen);
+    }
+    for (int row = 0; row <= eda::core::kPageZoneRows; ++row) {
+        const double y = inner.min().y() + row * row_height;
+        draw_line({outer.min().x(), y}, {inner.min().x(), y}, zone_pen);
+        draw_line({inner.max().x(), y}, {outer.max().x(), y}, zone_pen);
+    }
+    for (int column = 0; column < eda::core::kPageZoneColumns; ++column) {
+        const double center_x = inner.min().x() + (column + 0.5) * column_width;
+        const QString label = QString::number(column + 1);
+        const eda::core::Rect2 bottom_cell(
+            eda::core::Point2(center_x - column_width * 0.5, outer.min().y()),
+            eda::core::Point2(center_x + column_width * 0.5, inner.min().y()));
+        const eda::core::Rect2 top_cell(
+            eda::core::Point2(center_x - column_width * 0.5, inner.max().y()),
+            eda::core::Point2(center_x + column_width * 0.5, outer.max().y()));
+        world_text(bottom_cell, label, 3.0, Qt::AlignCenter, kFrameZone);
+        world_text(top_cell, label, 3.0, Qt::AlignCenter, kFrameZone);
+    }
+    for (int row = 0; row < eda::core::kPageZoneRows; ++row) {
+        const double center_y = inner.min().y() + (row + 0.5) * row_height;
+        const QString label = QString(QChar(static_cast<char16_t>(u'A' + row)));
+        const eda::core::Rect2 left_cell(
+            eda::core::Point2(outer.min().x(), center_y - row_height * 0.5),
+            eda::core::Point2(inner.min().x(), center_y + row_height * 0.5));
+        const eda::core::Rect2 right_cell(
+            eda::core::Point2(inner.max().x(), center_y - row_height * 0.5),
+            eda::core::Point2(outer.max().x(), center_y + row_height * 0.5));
+        world_text(left_cell, label, 3.0, Qt::AlignCenter, kFrameZone);
+        world_text(right_cell, label, 3.0, Qt::AlignCenter, kFrameZone);
+    }
+
+    // 右下角标题栏：两行信息 + 底部品牌条，按行高比例分配空间。
+    const eda::core::Rect2& block = frame.title_block;
+    const double left = block.min().x();
+    const double right = block.max().x();
+    const double bottom = block.min().y();
+    const double top = block.max().y();
+    const double title_width = block.sizes().x();
+    const double title_height = block.sizes().y();
+    // 品牌条约占 20%，剩余两行信息均分，避免三行等高显得呆板。
+    const double brand_height = title_height * 0.20;
+    const double info_height = title_height - brand_height;
+    const double info_row = info_height * 0.5;
+    const double info_bottom = bottom + brand_height;
+    const double info_middle = info_bottom + info_row;
+    const double split_x = left + title_width * 0.62;
+    const double left_label_width = std::clamp(title_width * 0.16, 15.0, 22.0);
+    const double right_section = right - split_x;
+    const double right_label_width = std::clamp(right_section * 0.40, 14.0, 20.0);
+    const double left_label_right = left + left_label_width;
+    const double right_label_right = split_x + right_label_width;
+
+    draw_rect(block, inner_pen);
+    draw_line({left, info_bottom}, {right, info_bottom}, thin_pen);
+    draw_line({left, info_middle}, {right, info_middle}, thin_pen);
+    draw_line({split_x, info_bottom}, {split_x, top}, thin_pen);
+    draw_line({left_label_right, info_bottom}, {left_label_right, top}, thin_pen);
+    draw_line({right_label_right, info_bottom}, {right_label_right, top}, thin_pen);
+
+    const auto cell_rect = [](double x0, double y0, double cell_width, double cell_height) {
+        return eda::core::Rect2(eda::core::Point2(x0, y0),
+                                eda::core::Point2(x0 + cell_width, y0 + cell_height));
+    };
+    const double middle_row_y = info_bottom;
+    const double top_row_y = info_middle;
+    // 文字随行高缩放，保证不同幅面上标题栏的视觉密度一致。
+    const double label_text = std::clamp(info_row * 0.27, 2.2, 3.2);
+    const double value_text = std::clamp(info_row * 0.36, 2.8, 4.2);
+    const double brand_text = std::clamp(brand_height * 0.55, 2.8, 4.2);
+    const QString title = m_page_title.isEmpty() ? tr("未命名图纸") : m_page_title;
+    const QString size_name = QString::fromLatin1(
+        eda::core::page_size_name(m_editor.document().page().size).data());
+
+    // 品牌条：深蓝底色 + 白色字，作为标题栏的视觉重心。
+    painter.fillRect(to_rect(cell_rect(left, bottom, title_width, brand_height)), kTitleAccent);
+
+    world_text(cell_rect(left, top_row_y, left_label_width, info_row), tr("图名"), label_text,
+               Qt::AlignCenter, kFrameMuted);
+    world_text(cell_rect(left_label_right, top_row_y, split_x - left_label_right, info_row),
+               title, value_text, Qt::AlignLeft | Qt::AlignVCenter, kFrameText);
+    world_text(cell_rect(split_x, top_row_y, right_label_width, info_row), tr("图幅"), label_text,
+               Qt::AlignCenter, kFrameMuted);
+    world_text(cell_rect(right_label_right, top_row_y, right - right_label_right, info_row),
+               size_name, value_text, Qt::AlignCenter, kFrameInner, true);
+
+    world_text(cell_rect(left, middle_row_y, left_label_width, info_row), tr("比例"), label_text,
+               Qt::AlignCenter, kFrameMuted);
+    world_text(cell_rect(left_label_right, middle_row_y, split_x - left_label_right, info_row),
+               QStringLiteral("1:1"), value_text, Qt::AlignLeft | Qt::AlignVCenter, kFrameText);
+    world_text(cell_rect(split_x, middle_row_y, right_label_width, info_row), tr("日期"), label_text,
+               Qt::AlignCenter, kFrameMuted);
+    world_text(cell_rect(right_label_right, middle_row_y, right - right_label_right, info_row),
+               QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd")), value_text,
+               Qt::AlignCenter, kFrameText);
+
+    world_text(cell_rect(left, bottom, title_width, brand_height),
+               QStringLiteral("SimpleEDA 原理图"), brand_text, Qt::AlignCenter, Qt::white, true);
+}
+
 void CANVAS_SHOW::resizeGL(int width, int height)
 {
     glViewport(0, 0, width, height);
     m_renderer.set_window_size(width, height);
-    if (!m_view_initialized && width > 0 && height > 0) {
-        m_view.reset_view(width, height);
-        m_view_initialized = true;
+    if (m_auto_fit && width > 0 && height > 0) {
+        // 标签页首次布局会经历多次尺寸变化：整页适配状态下每次都重新适配，
+        // 避免图框停留在早期小尺寸视口的左下角。
+        const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+        if (frame.valid) {
+            m_view.fit_rect(frame.outer, width, height);
+        }
     }
     emit view_changed();
 }
@@ -328,6 +569,7 @@ void CANVAS_SHOW::mousePressEvent(QMouseEvent* event)
     setFocus();
     if (event->button() == Qt::MiddleButton) {
         m_is_panning = true;
+        m_auto_fit = false;
         m_last_mouse_pos = event->pos();
         m_snap_pin_point.reset();
         setCursor(Qt::ClosedHandCursor);
@@ -409,6 +651,7 @@ void CANVAS_SHOW::mouseReleaseEvent(QMouseEvent* event)
 void CANVAS_SHOW::wheelEvent(QWheelEvent* event)
 {
     const auto screen = screen_point(event->position().toPoint());
+    m_auto_fit = false;
     if (event->angleDelta().y() > 0) {
         m_view.zoom_in(screen);
     } else if (event->angleDelta().y() < 0) {
@@ -480,6 +723,7 @@ void CANVAS_SHOW::dropEvent(QDropEvent* event)
 
 void CANVAS_SHOW::zoom_in()
 {
+    m_auto_fit = false;
     m_view.zoom_in(screen_point(QPoint(width() / 2, height() / 2)));
     emit view_changed();
     update();
@@ -487,6 +731,7 @@ void CANVAS_SHOW::zoom_in()
 
 void CANVAS_SHOW::zoom_out()
 {
+    m_auto_fit = false;
     m_view.zoom_out(screen_point(QPoint(width() / 2, height() / 2)));
     emit view_changed();
     update();
@@ -495,8 +740,27 @@ void CANVAS_SHOW::zoom_out()
 void CANVAS_SHOW::reset_view()
 {
     m_view.reset_view(width(), height());
-    m_view_initialized = true;
+    m_auto_fit = false;
     emit view_changed();
+    update();
+}
+
+void CANVAS_SHOW::fit_page()
+{
+    const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+    m_view.fit_rect(frame.valid ? frame.outer : eda::core::page_rect(m_editor.document().page()),
+                    width(), height());
+    m_auto_fit = false;
+    emit view_changed();
+    update();
+}
+
+void CANVAS_SHOW::set_page_title(const QString& title)
+{
+    if (m_page_title == title) {
+        return;
+    }
+    m_page_title = title;
     update();
 }
 
@@ -505,6 +769,7 @@ void CANVAS_SHOW::center_on(const eda::core::Rect2& rect)
     if (rect.isEmpty()) {
         return;
     }
+    m_auto_fit = false;
     m_view.center_world(rect.center(), width(), height());
     emit view_changed();
     update();

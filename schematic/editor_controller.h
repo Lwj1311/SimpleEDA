@@ -27,6 +27,9 @@ public:
     const eda::core::Document& document() const { return m_document; }
     const eda::core::Scene& scene() const { return m_scene; }
     const eda::core::Selection& selection() const { return m_selection; }
+    const eda::core::PageSettings& page() const { return m_document.page(); }
+    // 切换图纸幅面；作为文档修改参与保存与未保存提示。
+    void set_page(const eda::core::PageSettings& page);
 
     const QString& file_path() const { return m_file_path; }
     // 为新建图纸预设首次保存路径（不改变脏标记）。

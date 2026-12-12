@@ -50,6 +50,20 @@ void VIEW_MANAGER::reset_view(int width, int height)
     m_offset = core::Point2(width * 0.5, height * 0.5);
 }
 
+void VIEW_MANAGER::fit_rect(const core::Rect2& rect, int width, int height, double padding)
+{
+    if (rect.isEmpty() || width <= 0 || height <= 0) {
+        reset_view(width, height);
+        return;
+    }
+    const double safe_padding = std::max(padding, 1.0);
+    const double target_width = rect.sizes().x() * safe_padding;
+    const double target_height = rect.sizes().y() * safe_padding;
+    m_scale = std::clamp(std::min(width / target_width, height / target_height),
+                         m_min_scale, m_max_scale);
+    m_offset = core::Point2(width * 0.5, height * 0.5) - rect.center() * m_scale;
+}
+
 void VIEW_MANAGER::center_world(const core::Point2& world, int width, int height)
 {
     m_offset = core::Point2(width * 0.5, height * 0.5) - world * m_scale;

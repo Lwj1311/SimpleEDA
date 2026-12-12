@@ -89,6 +89,16 @@ void EditorController::set_file_path(const QString& path)
     emit file_changed();
 }
 
+void EditorController::set_page(const eda::core::PageSettings& page)
+{
+    if (m_document.page() == page) {
+        return;
+    }
+    m_document.set_page(page);
+    set_dirty(true);
+    emit document_changed();
+}
+
 bool EditorController::open_file(const QString& path, QString* error)
 {
     try {

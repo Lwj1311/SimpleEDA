@@ -90,6 +90,25 @@ TEST(SchematicJsonTest, TextRoundTripKeepsIdsGeometryStyleAndFlags) {
     EXPECT_EQ(reparsed.next_id().value, document.next_id().value);
 }
 
+TEST(SchematicJsonTest, PageSettingsDefaultAndRoundTrip) {
+    // 旧文件没有 page 字段：默认按 A4 打开。
+    const Document legacy = from_json(kValidText);
+    EXPECT_EQ(legacy.page().size, PageSize::A4);
+
+    Document document;
+    PageSettings page;
+    page.size = PageSize::A1;
+    document.set_page(page);
+
+    const Document reparsed = from_json(to_json(document));
+    EXPECT_EQ(reparsed.page().size, PageSize::A1);
+
+    // 非法幅面必须被拒绝。
+    EXPECT_THROW((void)from_json(R"({"format": "simpleeda-schematic",
+        "format_version": 3, "page": {"size": "B2"}, "next_id": 1, "objects": []})"),
+                 SchematicJsonError);
+}
+
 TEST(SchematicJsonTest, InvalidDocumentsAreRejected) {
     const std::vector<std::string> invalid_documents = {
         "not json",

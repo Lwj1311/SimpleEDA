@@ -19,6 +19,8 @@ public:
     void zoom_in(const core::Point2& screen) { zoom_at(screen, 1.2); }
     void zoom_out(const core::Point2& screen) { zoom_at(screen, 1.0 / 1.2); }
     void reset_view(int width, int height);
+    // 让指定世界矩形（留出 padding 边距）完整适配到视口。
+    void fit_rect(const core::Rect2& rect, int width, int height, double padding = 1.08);
     // 保持当前缩放，把指定世界坐标移动到视口中心。
     void center_world(const core::Point2& world, int width, int height);
 

@@ -7,6 +7,7 @@
 #include "viewport_state_data.h"
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
+#include <QString>
 #include <optional>
 
 class EditorController;
@@ -23,6 +24,10 @@ public:
     void zoom_in();
     void zoom_out();
     void reset_view();
+    // 把当前图纸的整页图框适配到视口（新建/打开图纸的默认视图）。
+    void fit_page();
+    // 标题栏显示的图纸名称，由文档上下文同步。
+    void set_page_title(const QString& title);
     // 保持缩放，把给定世界矩形中心移到视口中心（ERC/DRC 结果定位）。
     void center_on(const eda::core::Rect2& rect);
     VIEWPORT_STATE_DATA viewport_state() const;
@@ -58,6 +63,8 @@ private:
     // 更新/绘制当前光标吸附到的引脚高亮。
     void update_snap_highlight(const QPoint& pos, Qt::KeyboardModifiers modifiers);
     void draw_snap_highlight();
+    // 绘制当前图纸幅面对应的图框与标题栏。
+    void draw_page_frame();
 
     EditorController& m_editor;
     ToolController& m_tools;
@@ -65,8 +72,12 @@ private:
     RENDERER m_renderer;
     SCHEMATIC_GRID m_grid;
     bool m_is_panning = false;
-    bool m_view_initialized = false;
+    // 处于“整页适配”状态时，每次视口变化都重新适配图框；
+    // 用户一旦缩放/平移即退出该状态。
+    bool m_auto_fit = true;
     QPoint m_last_mouse_pos;
+    // 图框标题栏中的图纸名称。
+    QString m_page_title;
     // 光标当前吸附到的引脚位置（用于高亮），未吸附时为空。
     std::optional<eda::core::Point2> m_snap_pin_point;
 };

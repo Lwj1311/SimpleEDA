@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include "core/project.h"
+#include "core/page.h"
 #include "tool_manager.h"
 
 #include "core/hierarchical_bom.h"
@@ -32,6 +33,7 @@ class NETLIST_PANEL;
 class STATUS_BAR_MANAGER;
 class EditorController;
 class QAction;
+class QActionGroup;
 class QCheckBox;
 class QCloseEvent;
 class QComboBox;
@@ -79,6 +81,10 @@ private:
     void update_window_title();
     // 根据当前选择启用/禁用旋转、镜像与平移动作。
     void update_modify_actions();
+    // 同步图纸幅面菜单的勾选与可用状态。
+    void update_page_actions();
+    // 切换活动图纸的幅面并适配视图。
+    void apply_page_size(eda::core::PageSize size);
     void refresh_undo_redo_actions();
     // 把上下文的打开/脏状态同步到项目树。
     void sync_tree_state(DOCUMENT_CONTEXT* context);
@@ -179,6 +185,8 @@ private:
     COMPONENT_LIBRARY_PANEL* m_component_library_panel = nullptr;
     NETLIST_PANEL* m_netlist_panel = nullptr;
     QAction* m_netlist_action = nullptr;
+    QActionGroup* m_page_size_group = nullptr;
+    QList<QAction*> m_page_size_actions;
     QComboBox* m_grid_size_combo = nullptr;
     QCheckBox* m_grid_visible_check = nullptr;
     QCheckBox* m_snap_enabled_check = nullptr;

@@ -2,11 +2,15 @@
 
 #include "core/geometry.h"
 
+#include <array>
 #include <compare>
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -411,6 +415,112 @@ void translate(Entity& entity, const Vector2& delta) noexcept;
                             const Point2& point,
                             double tolerance = 0.0) noexcept;
 [[nodiscard]] bool intersects(const Object& object, const Rect2& rect) noexcept;
+
+// --- 元素级重载 ---------------------------------------------------------
+// 容器级 API（Shape/Entity/Object）只做一层 std::visit 转发；新增图元或
+// 实体类型时，这里缺一个重载就会在编译期报错，而不会静默退化成点。
+[[nodiscard]] bool is_valid(const Line& value) noexcept;
+[[nodiscard]] bool is_valid(const Rectangle& value) noexcept;
+[[nodiscard]] bool is_valid(const Point& value) noexcept;
+[[nodiscard]] bool is_valid(const Circle& value) noexcept;
+[[nodiscard]] bool is_valid(const Arc& value) noexcept;
+[[nodiscard]] bool is_valid(const Polyline& value) noexcept;
+[[nodiscard]] bool is_valid(const Spline& value) noexcept;
+[[nodiscard]] bool is_valid(const Component& value) noexcept;
+[[nodiscard]] bool is_valid(const Pin& value) noexcept;
+[[nodiscard]] bool is_valid(const Wire& value) noexcept;
+[[nodiscard]] bool is_valid(const Junction& value) noexcept;
+[[nodiscard]] bool is_valid(const NetLabel& value) noexcept;
+[[nodiscard]] bool is_valid(const Port& value) noexcept;
+[[nodiscard]] bool is_valid(const SheetSymbol& value) noexcept;
+[[nodiscard]] bool is_valid(const SheetEntry& value) noexcept;
+[[nodiscard]] bool is_valid(const Bus& value) noexcept;
+[[nodiscard]] bool is_valid(const BusEntry& value) noexcept;
+[[nodiscard]] bool is_valid(const NoConnect& value) noexcept;
+[[nodiscard]] bool is_valid(const Text& value) noexcept;
+
+[[nodiscard]] Rect2 bounds(const Line& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Rectangle& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Point& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Circle& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Arc& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Polyline& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Spline& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Component& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Pin& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Wire& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Junction& value) noexcept;
+[[nodiscard]] Rect2 bounds(const NetLabel& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Port& value) noexcept;
+[[nodiscard]] Rect2 bounds(const SheetSymbol& value) noexcept;
+[[nodiscard]] Rect2 bounds(const SheetEntry& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Bus& value) noexcept;
+[[nodiscard]] Rect2 bounds(const BusEntry& value) noexcept;
+[[nodiscard]] Rect2 bounds(const NoConnect& value) noexcept;
+[[nodiscard]] Rect2 bounds(const Text& value) noexcept;
+
+void translate(Line& value, const Vector2& delta) noexcept;
+void translate(Rectangle& value, const Vector2& delta) noexcept;
+void translate(Point& value, const Vector2& delta) noexcept;
+void translate(Circle& value, const Vector2& delta) noexcept;
+void translate(Arc& value, const Vector2& delta) noexcept;
+void translate(Polyline& value, const Vector2& delta) noexcept;
+void translate(Spline& value, const Vector2& delta) noexcept;
+void translate(Component& value, const Vector2& delta) noexcept;
+void translate(Pin& value, const Vector2& delta) noexcept;
+void translate(Wire& value, const Vector2& delta) noexcept;
+void translate(Junction& value, const Vector2& delta) noexcept;
+void translate(NetLabel& value, const Vector2& delta) noexcept;
+void translate(Port& value, const Vector2& delta) noexcept;
+void translate(SheetSymbol& value, const Vector2& delta) noexcept;
+void translate(SheetEntry& value, const Vector2& delta) noexcept;
+void translate(Bus& value, const Vector2& delta) noexcept;
+void translate(BusEntry& value, const Vector2& delta) noexcept;
+void translate(NoConnect& value, const Vector2& delta) noexcept;
+void translate(Text& value, const Vector2& delta) noexcept;
+
+// --- 图元契约 -----------------------------------------------------------
+// 任何放进 Shape/Entity 的图元都必须完整实现这三件事；只实现一部分的
+// 类型会在下面的 static_assert 处暴露。
+template <class T>
+concept Primitive = std::is_nothrow_move_constructible_v<T> &&
+                    requires(const T& value, T& mutable_value, const Vector2& delta) {
+                        { bounds(value) } -> std::convertible_to<Rect2>;
+                        { is_valid(value) } -> std::convertible_to<bool>;
+                        translate(mutable_value, delta);
+                    };
+
+template <class... Types>
+struct TypeList {
+    static constexpr std::size_t size = sizeof...(Types);
+};
+
+template <class List>
+struct all_primitives;
+
+template <class... Types>
+struct all_primitives<TypeList<Types...>>
+    : std::bool_constant<(Primitive<Types> && ...)> {};
+
+// Shape 当前只容纳基础几何图元；P3 扩充时只需在这里加名字，
+// 下面按元素重载缺项会在编译期失败。
+using GeometryList = TypeList<Line, Rectangle, Point, Circle, Arc, Polyline, Spline>;
+static_assert(all_primitives<GeometryList>::value,
+              "GeometryList 中有类型不满足 Primitive 契约");
+
+// 类型名表与 Entity 的 variant 顺序一一对应；漏写、多写或顺序错位都会在
+// 下面的 static_assert 或运行期测试中暴露。
+inline constexpr auto kTypeNames = std::to_array<std::string_view>({
+    "line",        "rectangle",   "point",       "circle",      "arc",
+    "polyline",    "spline",      "component",   "pin",         "wire",
+    "junction",    "netlabel",    "port",        "sheet_symbol", "sheet_entry",
+    "bus",         "bus_entry",   "no_connect",  "text",
+});
+static_assert(kTypeNames.size() == std::variant_size_v<Entity>,
+              "kTypeNames 与 Entity 的图元数量不一致");
+static_assert(static_cast<std::size_t>(ObjectType::Text) + 1 ==
+                  std::variant_size_v<Entity>,
+              "ObjectType 与 Entity 的枚举顺序不一致");
 
 } // namespace eda::core
 

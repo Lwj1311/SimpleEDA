@@ -8,6 +8,7 @@ add_executable(eda_core_tests
     core/commands_test.cpp
     core/schematic_json_test.cpp
     core/object_model_test.cpp
+    core/type_contract_test.cpp
     core/connectivity_test.cpp
     core/bom_test.cpp
     core/erc_test.cpp

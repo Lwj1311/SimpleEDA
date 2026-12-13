@@ -119,34 +119,51 @@ PinOrientation transform_orientation(PinOrientation orientation,
     return best;
 }
 
+namespace {
+
+Rect2 transformed_bounds(const Line& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    const Point2 start = origin + transform_local(value.start, rotation, mirrored);
+    const Point2 end = origin + transform_local(value.end, rotation, mirrored);
+    return make_rect(start, end);
+}
+
+Rect2 transformed_bounds(const Rectangle& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    const std::array<Point2, 4> corners = {
+        value.position,
+        value.position + Vector2(value.size.x(), 0.0),
+        value.position + value.size,
+        value.position + Vector2(0.0, value.size.y()),
+    };
+    const Point2 first = origin + transform_local(corners[0], rotation, mirrored);
+    Rect2 result(first, first);
+    for (std::size_t index = 1; index < corners.size(); ++index) {
+        result.extend(origin + transform_local(corners[index], rotation, mirrored));
+    }
+    return result;
+}
+
+Rect2 transformed_bounds(const Point& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    const Point2 position = origin + transform_local(value.position, rotation, mirrored);
+    return Rect2(position, position);
+}
+
+} // namespace
+
 Rect2 transformed_bounds(const Shape& local,
                          const Point2& origin,
                          double rotation,
                          bool mirrored) noexcept {
-    return std::visit([&](const auto& value) -> Rect2 {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            const Point2 start = origin + transform_local(value.start, rotation, mirrored);
-            const Point2 end = origin + transform_local(value.end, rotation, mirrored);
-            return make_rect(start, end);
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            const std::array<Point2, 4> corners = {
-                value.position,
-                value.position + Vector2(value.size.x(), 0.0),
-                value.position + value.size,
-                value.position + Vector2(0.0, value.size.y()),
-            };
-            const Point2 first = origin + transform_local(corners[0], rotation, mirrored);
-            Rect2 result(first, first);
-            for (std::size_t index = 1; index < corners.size(); ++index) {
-                const Point2 corner = origin + transform_local(corners[index], rotation, mirrored);
-                result.extend(corner);
-            }
-            return result;
-        } else {
-            const Point2 position = origin + transform_local(value.position, rotation, mirrored);
-            return Rect2(position, position);
-        }
+    return std::visit([&](const auto& value) {
+        return transformed_bounds(value, origin, rotation, mirrored);
     }, local);
 }
 
@@ -395,62 +412,36 @@ bool points_intersect(const std::vector<Point2>& points, bool closed, const Rect
 
 } // namespace
 
+namespace {
+
+ObjectType type_of(const Line&) noexcept { return ObjectType::Line; }
+ObjectType type_of(const Rectangle&) noexcept { return ObjectType::Rectangle; }
+ObjectType type_of(const Point&) noexcept { return ObjectType::Point; }
+ObjectType type_of(const Circle&) noexcept { return ObjectType::Circle; }
+ObjectType type_of(const Arc&) noexcept { return ObjectType::Arc; }
+ObjectType type_of(const Polyline&) noexcept { return ObjectType::Polyline; }
+ObjectType type_of(const Spline&) noexcept { return ObjectType::Spline; }
+ObjectType type_of(const Component&) noexcept { return ObjectType::Component; }
+ObjectType type_of(const Pin&) noexcept { return ObjectType::Pin; }
+ObjectType type_of(const Wire&) noexcept { return ObjectType::Wire; }
+ObjectType type_of(const Junction&) noexcept { return ObjectType::Junction; }
+ObjectType type_of(const NetLabel&) noexcept { return ObjectType::NetLabel; }
+ObjectType type_of(const Port&) noexcept { return ObjectType::Port; }
+ObjectType type_of(const SheetSymbol&) noexcept { return ObjectType::SheetSymbol; }
+ObjectType type_of(const SheetEntry&) noexcept { return ObjectType::SheetEntry; }
+ObjectType type_of(const Bus&) noexcept { return ObjectType::Bus; }
+ObjectType type_of(const BusEntry&) noexcept { return ObjectType::BusEntry; }
+ObjectType type_of(const NoConnect&) noexcept { return ObjectType::NoConnect; }
+ObjectType type_of(const Text&) noexcept { return ObjectType::Text; }
+
+} // namespace
+
 ObjectType type_of(const Shape& shape) noexcept {
-    return std::visit([](const auto& value) -> ObjectType {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return ObjectType::Line;
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return ObjectType::Rectangle;
-        } else {
-            return ObjectType::Point;
-        }
-    }, shape);
+    return std::visit([](const auto& value) { return type_of(value); }, shape);
 }
 
 ObjectType type_of(const Entity& entity) noexcept {
-    return std::visit([](const auto& value) -> ObjectType {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return ObjectType::Line;
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return ObjectType::Rectangle;
-        } else if constexpr (std::is_same_v<T, Point>) {
-            return ObjectType::Point;
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            return ObjectType::Circle;
-        } else if constexpr (std::is_same_v<T, Arc>) {
-            return ObjectType::Arc;
-        } else if constexpr (std::is_same_v<T, Polyline>) {
-            return ObjectType::Polyline;
-        } else if constexpr (std::is_same_v<T, Spline>) {
-            return ObjectType::Spline;
-        } else if constexpr (std::is_same_v<T, Component>) {
-            return ObjectType::Component;
-        } else if constexpr (std::is_same_v<T, Pin>) {
-            return ObjectType::Pin;
-        } else if constexpr (std::is_same_v<T, Wire>) {
-            return ObjectType::Wire;
-        } else if constexpr (std::is_same_v<T, Junction>) {
-            return ObjectType::Junction;
-        } else if constexpr (std::is_same_v<T, NetLabel>) {
-            return ObjectType::NetLabel;
-        } else if constexpr (std::is_same_v<T, Port>) {
-            return ObjectType::Port;
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            return ObjectType::SheetSymbol;
-        } else if constexpr (std::is_same_v<T, SheetEntry>) {
-            return ObjectType::SheetEntry;
-        } else if constexpr (std::is_same_v<T, Bus>) {
-            return ObjectType::Bus;
-        } else if constexpr (std::is_same_v<T, BusEntry>) {
-            return ObjectType::BusEntry;
-        } else if constexpr (std::is_same_v<T, NoConnect>) {
-            return ObjectType::NoConnect;
-        } else {
-            return ObjectType::Text;
-        }
-    }, entity);
+    return std::visit([](const auto& value) { return type_of(value); }, entity);
 }
 
 ObjectType type_of(const Object& object) noexcept {
@@ -465,123 +456,112 @@ bool z_order_less(const Object& first, const Object& second) noexcept {
 }
 
 std::string_view type_name(ObjectType type) noexcept {
-    switch (type) {
-    case ObjectType::Line:
-        return "line";
-    case ObjectType::Rectangle:
-        return "rectangle";
-    case ObjectType::Point:
-        return "point";
-    case ObjectType::Circle:
-        return "circle";
-    case ObjectType::Arc:
-        return "arc";
-    case ObjectType::Polyline:
-        return "polyline";
-    case ObjectType::Spline:
-        return "spline";
-    case ObjectType::Component:
-        return "component";
-    case ObjectType::Pin:
-        return "pin";
-    case ObjectType::Wire:
-        return "wire";
-    case ObjectType::Junction:
-        return "junction";
-    case ObjectType::NetLabel:
-        return "netlabel";
-    case ObjectType::Port:
-        return "port";
-    case ObjectType::SheetSymbol:
-        return "sheet_symbol";
-    case ObjectType::SheetEntry:
-        return "sheet_entry";
-    case ObjectType::Bus:
-        return "bus";
-    case ObjectType::BusEntry:
-        return "bus_entry";
-    case ObjectType::NoConnect:
-        return "no_connect";
-    case ObjectType::Text:
-        return "text";
+    const std::size_t index = static_cast<std::size_t>(type);
+    return index < kTypeNames.size() ? kTypeNames[index] : "unknown";
+}
+
+bool is_valid(const Line& value) noexcept {
+    return value.start.allFinite() && value.end.allFinite();
+}
+
+bool is_valid(const Rectangle& value) noexcept {
+    return value.position.allFinite() && value.size.allFinite();
+}
+
+bool is_valid(const Point& value) noexcept {
+    return value.position.allFinite();
+}
+
+bool is_valid(const Circle& value) noexcept {
+    return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0;
+}
+
+bool is_valid(const Arc& value) noexcept {
+    return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0 &&
+           std::isfinite(value.start_angle) && std::isfinite(value.end_angle);
+}
+
+bool is_valid(const Polyline& value) noexcept {
+    if (value.points.size() < 2) {
+        return false;
     }
-    return "unknown";
+    return std::all_of(value.points.begin(), value.points.end(),
+                       [](const Point2& point) { return point.allFinite(); });
+}
+
+bool is_valid(const Spline& value) noexcept {
+    if (value.points.size() < 2) {
+        return false;
+    }
+    return std::all_of(value.points.begin(), value.points.end(),
+                       [](const Point2& point) { return point.allFinite(); });
+}
+
+bool is_valid(const Component& value) noexcept {
+    if (!value.position.allFinite() || !std::isfinite(value.rotation)) {
+        return false;
+    }
+    for (const Shape& local : value.body) {
+        if (!is_valid(local)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_valid(const Pin& value) noexcept {
+    return static_cast<bool>(value.parent_id) && value.position.allFinite() &&
+           std::isfinite(value.length) && value.length >= 0.0;
+}
+
+bool is_valid(const Wire& value) noexcept {
+    return value.start.allFinite() && value.end.allFinite();
+}
+
+bool is_valid(const Junction& value) noexcept {
+    return value.position.allFinite();
+}
+
+bool is_valid(const NetLabel& value) noexcept {
+    return value.position.allFinite() && std::isfinite(value.rotation);
+}
+
+bool is_valid(const Port& value) noexcept {
+    return value.position.allFinite() && std::isfinite(value.rotation) && !value.name.empty();
+}
+
+bool is_valid(const SheetSymbol& value) noexcept {
+    return value.position.allFinite() && value.size.allFinite() && value.size.x() > 0.0 &&
+           value.size.y() > 0.0 && value.sheet_id != 0;
+}
+
+bool is_valid(const SheetEntry& value) noexcept {
+    return static_cast<bool>(value.parent_id) && value.position.allFinite();
+}
+
+bool is_valid(const Bus& value) noexcept {
+    return value.start.allFinite() && value.end.allFinite();
+}
+
+bool is_valid(const BusEntry& value) noexcept {
+    return value.start.allFinite() && value.end.allFinite();
+}
+
+bool is_valid(const NoConnect& value) noexcept {
+    return value.position.allFinite();
+}
+
+bool is_valid(const Text& value) noexcept {
+    return value.position.allFinite() && std::isfinite(value.rotation) &&
+           std::isfinite(value.height) && value.height > 0.0 && !value.text.empty();
 }
 
 bool is_valid(const Shape& shape) noexcept {
-    return std::visit([](const auto& value) {
-        if constexpr (std::is_same_v<std::decay_t<decltype(value)>, Line>) {
-            return value.start.allFinite() && value.end.allFinite();
-        } else if constexpr (std::is_same_v<std::decay_t<decltype(value)>, Rectangle>) {
-            return value.position.allFinite() && value.size.allFinite();
-        } else {
-            return value.position.allFinite();
-        }
-    }, shape);
+    return std::visit([](const auto& value) { return is_valid(value); }, shape);
 }
 
 bool is_valid(const Entity& entity) noexcept {
-    return std::visit([](const auto& value) {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return value.start.allFinite() && value.end.allFinite();
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return value.position.allFinite() && value.size.allFinite();
-        } else if constexpr (std::is_same_v<T, Point>) {
-            return value.position.allFinite();
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0;
-        } else if constexpr (std::is_same_v<T, Arc>) {
-            return value.center.allFinite() && std::isfinite(value.radius) && value.radius > 0.0 &&
-                   std::isfinite(value.start_angle) && std::isfinite(value.end_angle);
-        } else if constexpr (std::is_same_v<T, Polyline>) {
-            if (value.points.size() < 2) {
-                return false;
-            }
-            return std::all_of(value.points.begin(), value.points.end(),
-                               [](const Point2& point) { return point.allFinite(); });
-        } else if constexpr (std::is_same_v<T, Spline>) {
-            if (value.points.size() < 2) {
-                return false;
-            }
-            return std::all_of(value.points.begin(), value.points.end(),
-                               [](const Point2& point) { return point.allFinite(); });
-        } else if constexpr (std::is_same_v<T, Component>) {
-            if (!value.position.allFinite() || !std::isfinite(value.rotation)) {
-                return false;
-            }
-            for (const Shape& local : value.body) {
-                if (!is_valid(local)) {
-                    return false;
-                }
-            }
-            return true;
-        } else if constexpr (std::is_same_v<T, Pin>) {
-            return static_cast<bool>(value.parent_id) && value.position.allFinite() &&
-                   std::isfinite(value.length) && value.length >= 0.0;
-        } else if constexpr (std::is_same_v<T, Wire>) {
-            return value.start.allFinite() && value.end.allFinite();
-        } else if constexpr (std::is_same_v<T, Junction>) {
-            return value.position.allFinite();
-        } else if constexpr (std::is_same_v<T, NetLabel>) {
-            return value.position.allFinite() && std::isfinite(value.rotation);
-        } else if constexpr (std::is_same_v<T, Port>) {
-            return value.position.allFinite() && std::isfinite(value.rotation) &&
-                   !value.name.empty();
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            return value.position.allFinite() && value.size.allFinite() &&
-                   value.size.x() > 0.0 && value.size.y() > 0.0 && value.sheet_id != 0;
-        } else if constexpr (std::is_same_v<T, SheetEntry>) {
-            return static_cast<bool>(value.parent_id) && value.position.allFinite();
-        } else if constexpr (std::is_same_v<T, Bus> || std::is_same_v<T, BusEntry>) {
-            return value.start.allFinite() && value.end.allFinite();
-        } else if constexpr (std::is_same_v<T, NoConnect>) {
-            return value.position.allFinite();
-        } else {
-            return value.position.allFinite() && std::isfinite(value.rotation) &&
-                   std::isfinite(value.height) && value.height > 0.0 && !value.text.empty();
-        }
-    }, entity);
+    return std::visit([](const auto& value) { return is_valid(value); }, entity);
 }
 
 bool is_valid(const Style& style) noexcept {
@@ -592,103 +572,187 @@ bool is_valid(const Object& object) noexcept {
     return static_cast<bool>(object.id) && is_valid(object.entity) && is_valid(object.style);
 }
 
+Rect2 bounds(const Line& value) noexcept {
+    return make_rect(value.start, value.end);
+}
+
+Rect2 bounds(const Rectangle& value) noexcept {
+    return make_rect(value.position, value.position + value.size);
+}
+
+Rect2 bounds(const Point& value) noexcept {
+    return Rect2(value.position, value.position);
+}
+
+Rect2 bounds(const Circle& value) noexcept {
+    const Vector2 half = Vector2::Constant(value.radius);
+    return Rect2(value.center - half, value.center + half);
+}
+
+Rect2 bounds(const Arc& value) noexcept {
+    return points_bounds(
+        sample_arc(value.center, value.radius, value.start_angle, value.end_angle, 96));
+}
+
+Rect2 bounds(const Polyline& value) noexcept {
+    return points_bounds(value.points);
+}
+
+Rect2 bounds(const Spline& value) noexcept {
+    return points_bounds(sample_spline(value.points));
+}
+
+Rect2 bounds(const Component& value) noexcept {
+    return component_world_bounds(value);
+}
+
+Rect2 bounds(const Pin& value) noexcept {
+    return point_entity_bounds(value.position, 0.5);
+}
+
+Rect2 bounds(const Wire& value) noexcept {
+    return make_rect(value.start, value.end);
+}
+
+Rect2 bounds(const Junction& value) noexcept {
+    return point_entity_bounds(value.position, 0.5);
+}
+
+Rect2 bounds(const NetLabel& value) noexcept {
+    return point_entity_bounds(value.position, 0.5);
+}
+
+Rect2 bounds(const Port& value) noexcept {
+    return point_entity_bounds(value.position, 0.5);
+}
+
+Rect2 bounds(const SheetSymbol& value) noexcept {
+    return make_rect(value.position, value.position + value.size);
+}
+
+Rect2 bounds(const SheetEntry& value) noexcept {
+    return point_entity_bounds(value.position, 0.5);
+}
+
+Rect2 bounds(const Bus& value) noexcept {
+    return make_rect(value.start, value.end);
+}
+
+Rect2 bounds(const BusEntry& value) noexcept {
+    return make_rect(value.start, value.end);
+}
+
+Rect2 bounds(const NoConnect& value) noexcept {
+    return point_entity_bounds(value.position, 0.6);
+}
+
+Rect2 bounds(const Text& value) noexcept {
+    return text_bounds(value);
+}
+
 Rect2 bounds(const Shape& shape) noexcept {
-    return std::visit([](const auto& value) -> Rect2 {
-        if constexpr (std::is_same_v<std::decay_t<decltype(value)>, Line>) {
-            return make_rect(value.start, value.end);
-        } else if constexpr (std::is_same_v<std::decay_t<decltype(value)>, Rectangle>) {
-            return make_rect(value.position, value.position + value.size);
-        } else {
-            return Rect2(value.position, value.position);
-        }
-    }, shape);
+    return std::visit([](const auto& value) { return bounds(value); }, shape);
 }
 
 Rect2 bounds(const Entity& entity) noexcept {
-    return std::visit([](const auto& value) -> Rect2 {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return make_rect(value.start, value.end);
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return make_rect(value.position, value.position + value.size);
-        } else if constexpr (std::is_same_v<T, Point>) {
-            return Rect2(value.position, value.position);
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            const Vector2 half = Vector2::Constant(value.radius);
-            return Rect2(value.center - half, value.center + half);
-        } else if constexpr (std::is_same_v<T, Arc>) {
-            return points_bounds(sample_arc(value.center, value.radius, value.start_angle,
-                                            value.end_angle, 96));
-        } else if constexpr (std::is_same_v<T, Polyline>) {
-            return points_bounds(value.points);
-        } else if constexpr (std::is_same_v<T, Spline>) {
-            return points_bounds(sample_spline(value.points));
-        } else if constexpr (std::is_same_v<T, Component>) {
-            return component_world_bounds(value);
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            return make_rect(value.position, value.position + value.size);
-        } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, SheetEntry>) {
-            return point_entity_bounds(value.position, 0.5);
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
-                             std::is_same_v<T, BusEntry>) {
-            return make_rect(value.start, value.end);
-        } else if constexpr (std::is_same_v<T, Junction>) {
-            return point_entity_bounds(value.position, 0.5);
-        } else if constexpr (std::is_same_v<T, NoConnect>) {
-            return point_entity_bounds(value.position, 0.6);
-        } else if constexpr (std::is_same_v<T, Text>) {
-            return text_bounds(value);
-        } else {
-            return point_entity_bounds(value.position, 0.5);
-        }
-    }, entity);
+    return std::visit([](const auto& value) { return bounds(value); }, entity);
 }
 
 Rect2 bounds(const Object& object) noexcept {
     return expanded(bounds(object.entity), std::max(0.0, object.style.line_width) * 0.5);
 }
 
+void translate(Line& value, const Vector2& delta) noexcept {
+    value.start += delta;
+    value.end += delta;
+}
+
+void translate(Rectangle& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Point& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Circle& value, const Vector2& delta) noexcept {
+    value.center += delta;
+}
+
+void translate(Arc& value, const Vector2& delta) noexcept {
+    value.center += delta;
+}
+
+void translate(Polyline& value, const Vector2& delta) noexcept {
+    for (Point2& point : value.points) {
+        point += delta;
+    }
+}
+
+void translate(Spline& value, const Vector2& delta) noexcept {
+    for (Point2& point : value.points) {
+        point += delta;
+    }
+}
+
+void translate(Component& value, const Vector2& delta) noexcept {
+    // body 为本地坐标，仅移动原点。
+    value.position += delta;
+}
+
+void translate(Pin& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Wire& value, const Vector2& delta) noexcept {
+    value.start += delta;
+    value.end += delta;
+}
+
+void translate(Junction& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(NetLabel& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Port& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(SheetSymbol& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(SheetEntry& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Bus& value, const Vector2& delta) noexcept {
+    value.start += delta;
+    value.end += delta;
+}
+
+void translate(BusEntry& value, const Vector2& delta) noexcept {
+    value.start += delta;
+    value.end += delta;
+}
+
+void translate(NoConnect& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
+void translate(Text& value, const Vector2& delta) noexcept {
+    value.position += delta;
+}
+
 void translate(Shape& shape, const Vector2& delta) noexcept {
-    std::visit([&delta](auto& value) {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            value.start += delta;
-            value.end += delta;
-        } else {
-            value.position += delta;
-        }
-    }, shape);
+    std::visit([&delta](auto& value) { translate(value, delta); }, shape);
 }
 
 void translate(Entity& entity, const Vector2& delta) noexcept {
-    std::visit([&delta](auto& value) {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            value.start += delta;
-            value.end += delta;
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
-                             std::is_same_v<T, BusEntry>) {
-            value.start += delta;
-            value.end += delta;
-        } else if constexpr (std::is_same_v<T, Component>) {
-            // body 为本地坐标，仅移动原点。
-            value.position += delta;
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            value.position += delta;
-        } else if constexpr (std::is_same_v<T, Circle> || std::is_same_v<T, Arc>) {
-            value.center += delta;
-        } else if constexpr (std::is_same_v<T, Polyline> || std::is_same_v<T, Spline>) {
-            for (Point2& point : value.points) {
-                point += delta;
-            }
-        } else if constexpr (std::is_same_v<T, Rectangle> || std::is_same_v<T, Point> ||
-                             std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port> ||
-                             std::is_same_v<T, SheetEntry> || std::is_same_v<T, NoConnect> ||
-                             std::is_same_v<T, Text>) {
-            value.position += delta;
-        }
-    }, entity);
+    std::visit([&delta](auto& value) { translate(value, delta); }, entity);
 }
 
 Shape translated(Shape shape, const Vector2& delta) noexcept {
@@ -701,49 +765,231 @@ Entity translated(Entity entity, const Vector2& delta) noexcept {
     return entity;
 }
 
+namespace {
+
+bool hit_test(const Line& value, const Point2& point, double radius, double /*padding*/) noexcept {
+    return distance_squared(point, value.start, value.end) <= radius * radius;
+}
+
+bool hit_test(const Wire& value, const Point2& point, double radius, double /*padding*/) noexcept {
+    return distance_squared(point, value.start, value.end) <= radius * radius;
+}
+
+bool hit_test(const Bus& value, const Point2& point, double radius, double /*padding*/) noexcept {
+    return distance_squared(point, value.start, value.end) <= radius * radius;
+}
+
+bool hit_test(const BusEntry& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return distance_squared(point, value.start, value.end) <= radius * radius;
+}
+
+bool hit_test(const Rectangle& value,
+              const Point2& point,
+              double /*radius*/,
+              double padding) noexcept {
+    return expanded(bounds(value), padding).contains(point);
+}
+
+bool hit_test(const Component& value,
+              const Point2& point,
+              double /*radius*/,
+              double padding) noexcept {
+    return expanded(bounds(value), padding).contains(point);
+}
+
+bool hit_test(const SheetSymbol& value,
+              const Point2& point,
+              double /*radius*/,
+              double padding) noexcept {
+    return expanded(bounds(value), padding).contains(point);
+}
+
+bool hit_test(const Text& value,
+              const Point2& point,
+              double /*radius*/,
+              double padding) noexcept {
+    return expanded(bounds(value), padding).contains(point);
+}
+
+bool hit_test(const Point& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const Circle& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return points_hit(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true, point,
+                      radius * radius);
+}
+
+bool hit_test(const Arc& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return points_hit(
+        sample_arc(value.center, value.radius, value.start_angle, value.end_angle, 48), false,
+        point, radius * radius);
+}
+
+bool hit_test(const Polyline& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return points_hit(value.points, value.closed, point, radius * radius);
+}
+
+bool hit_test(const Spline& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return points_hit(sample_spline(value.points), false, point, radius * radius);
+}
+
+bool hit_test(const Pin& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const Junction& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const NetLabel& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const Port& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const SheetEntry& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+bool hit_test(const NoConnect& value,
+              const Point2& point,
+              double radius,
+              double /*padding*/) noexcept {
+    return (point - value.position).squaredNorm() <= radius * radius;
+}
+
+} // namespace
+
 bool hit_test(const Object& object, const Point2& point, double tolerance) noexcept {
     if (!is_finite(point) || !std::isfinite(tolerance)) {
         return false;
     }
 
-    const double radius = std::max(0.0, object.style.line_width) * 0.5 +
-                          std::max(0.0, tolerance);
+    const double stroke = std::max(0.0, object.style.line_width) * 0.5;
+    const double radius = stroke + std::max(0.0, tolerance);
     return std::visit([&](const auto& value) {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return distance_squared(point, value.start, value.end) <= radius * radius;
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
-                             std::is_same_v<T, BusEntry>) {
-            return distance_squared(point, value.start, value.end) <= radius * radius;
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return bounds(object).contains(point);
-        } else if constexpr (std::is_same_v<T, Component>) {
-            return bounds(object).contains(point);
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            return bounds(object).contains(point);
-        } else if constexpr (std::is_same_v<T, Text>) {
-            return bounds(object).contains(point);
-        } else if constexpr (std::is_same_v<T, Point>) {
-            return (point - value.position).squaredNorm() <= radius * radius;
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            return points_hit(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true, point,
-                              radius * radius);
-        } else if constexpr (std::is_same_v<T, Arc>) {
-            return points_hit(sample_arc(value.center, value.radius, value.start_angle,
-                                         value.end_angle, 48),
-                              false, point, radius * radius);
-        } else if constexpr (std::is_same_v<T, Polyline>) {
-            return points_hit(value.points, value.closed, point, radius * radius);
-        } else if constexpr (std::is_same_v<T, Spline>) {
-            return points_hit(sample_spline(value.points), false, point, radius * radius);
-        } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port> ||
-                             std::is_same_v<T, SheetEntry> || std::is_same_v<T, NoConnect>) {
-            return (point - value.position).squaredNorm() <= radius * radius;
-        }
-        return false;
+        return hit_test(value, point, radius, stroke);
     }, object.entity);
 }
+
+namespace {
+
+bool intersects(const Line& value, const Rect2& rect, double padding) noexcept {
+    return segment_intersects(value.start, value.end, expanded(rect, padding));
+}
+
+bool intersects(const Wire& value, const Rect2& rect, double padding) noexcept {
+    return segment_intersects(value.start, value.end, expanded(rect, padding));
+}
+
+bool intersects(const Bus& value, const Rect2& rect, double padding) noexcept {
+    return segment_intersects(value.start, value.end, expanded(rect, padding));
+}
+
+bool intersects(const BusEntry& value, const Rect2& rect, double padding) noexcept {
+    return segment_intersects(value.start, value.end, expanded(rect, padding));
+}
+
+bool intersects(const Rectangle& value, const Rect2& rect, double padding) noexcept {
+    return expanded(bounds(value), padding).intersects(rect);
+}
+
+bool intersects(const Component& value, const Rect2& rect, double padding) noexcept {
+    return expanded(bounds(value), padding).intersects(rect);
+}
+
+bool intersects(const SheetSymbol& value, const Rect2& rect, double padding) noexcept {
+    return expanded(bounds(value), padding).intersects(rect);
+}
+
+bool intersects(const Text& value, const Rect2& rect, double padding) noexcept {
+    return expanded(bounds(value), padding).intersects(rect);
+}
+
+bool intersects(const Point& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const Circle& value, const Rect2& rect, double padding) noexcept {
+    return points_intersect(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true, rect,
+                            padding);
+}
+
+bool intersects(const Arc& value, const Rect2& rect, double padding) noexcept {
+    return points_intersect(
+        sample_arc(value.center, value.radius, value.start_angle, value.end_angle, 48), false,
+        rect, padding);
+}
+
+bool intersects(const Polyline& value, const Rect2& rect, double padding) noexcept {
+    return points_intersect(value.points, value.closed, rect, padding);
+}
+
+bool intersects(const Spline& value, const Rect2& rect, double padding) noexcept {
+    return points_intersect(sample_spline(value.points), false, rect, padding);
+}
+
+bool intersects(const Pin& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const Junction& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const NetLabel& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const Port& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const SheetEntry& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+bool intersects(const NoConnect& value, const Rect2& rect, double padding) noexcept {
+    return expanded(rect, padding).contains(value.position);
+}
+
+} // namespace
 
 bool intersects(const Object& object, const Rect2& rect) noexcept {
     if (rect.isEmpty() || !is_finite(rect)) {
@@ -752,39 +998,7 @@ bool intersects(const Object& object, const Rect2& rect) noexcept {
 
     const double padding = std::max(0.0, object.style.line_width) * 0.5;
     return std::visit([&](const auto& value) {
-        using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            return segment_intersects(value.start, value.end, expanded(rect, padding));
-        } else if constexpr (std::is_same_v<T, Wire> || std::is_same_v<T, Bus> ||
-                             std::is_same_v<T, BusEntry>) {
-            return segment_intersects(value.start, value.end, expanded(rect, padding));
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            return bounds(object).intersects(rect);
-        } else if constexpr (std::is_same_v<T, Component>) {
-            return bounds(object).intersects(rect);
-        } else if constexpr (std::is_same_v<T, SheetSymbol>) {
-            return bounds(object).intersects(rect);
-        } else if constexpr (std::is_same_v<T, Text>) {
-            return bounds(object).intersects(rect);
-        } else if constexpr (std::is_same_v<T, Point>) {
-            return expanded(rect, padding).contains(value.position);
-        } else if constexpr (std::is_same_v<T, Circle>) {
-            return points_intersect(sample_arc(value.center, value.radius, 0.0, 360.0, 64), true,
-                                    rect, padding);
-        } else if constexpr (std::is_same_v<T, Arc>) {
-            return points_intersect(sample_arc(value.center, value.radius, value.start_angle,
-                                               value.end_angle, 48),
-                                    false, rect, padding);
-        } else if constexpr (std::is_same_v<T, Polyline>) {
-            return points_intersect(value.points, value.closed, rect, padding);
-        } else if constexpr (std::is_same_v<T, Spline>) {
-            return points_intersect(sample_spline(value.points), false, rect, padding);
-        } else if constexpr (std::is_same_v<T, Pin> || std::is_same_v<T, Junction> ||
-                             std::is_same_v<T, NetLabel> || std::is_same_v<T, Port> ||
-                             std::is_same_v<T, SheetEntry> || std::is_same_v<T, NoConnect>) {
-            return expanded(rect, padding).contains(value.position);
-        }
-        return false;
+        return intersects(value, rect, padding);
     }, object.entity);
 }
 

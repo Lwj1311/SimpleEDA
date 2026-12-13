@@ -1,4 +1,4 @@
-add_library(eda_core STATIC
+add_library(eda_core SHARED
     geometry.cpp
     document.cpp
     scene.cpp
@@ -21,6 +21,13 @@ add_library(eda_core STATIC
 )
 
 add_library(SimpleEDA::core ALIAS eda_core)
+
+# Windows 下没有逐类导出宏，交给 CMake 从目标文件自动生成 .def；
+# 这样公共 API 可以直接被主程序/测试通过导入库链接，不必给每个类加
+# __declspec(dllexport)。非 Windows 平台该属性无副作用。
+set_target_properties(eda_core PROPERTIES
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
+)
 
 target_compile_features(eda_core PUBLIC cxx_std_20)
 target_include_directories(eda_core

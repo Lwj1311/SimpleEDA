@@ -2,6 +2,7 @@ find_package(GTest CONFIG REQUIRED)
 include(GoogleTest)
 
 add_executable(eda_core_tests
+    core/component_library_json_test.cpp
     core/document_test.cpp
     core/scene_test.cpp
     core/commands_test.cpp
@@ -25,6 +26,7 @@ gtest_discover_tests(eda_core_tests DISCOVERY_TIMEOUT 60)
 
 add_executable(eda_editor_tests
     editor_controller_test.cpp
+    component_library_test.cpp
     select_action_test.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp

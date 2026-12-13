@@ -14,6 +14,8 @@ add_library(eda_core STATIC
     hierarchical_bom.cpp
     hierarchical_erc.cpp
     annotation.cpp
+    io/json_fields.cpp
+    io/component_library_json.cpp
     io/schematic_json.cpp
     io/project_json.cpp
 )

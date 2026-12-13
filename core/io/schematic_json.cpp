@@ -1,21 +1,19 @@
 #include "core/io/schematic_json.h"
 
-#include <nlohmann/json.hpp>
+#include "core/io/json_fields.h"
 
-#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
-#include <limits>
 #include <set>
-#include <sstream>
+#include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace eda::core {
 namespace {
-
-using Json = nlohmann::json;
 
 constexpr std::string_view kFormat = "simpleeda-schematic";
 // v3 新增层次图元（sheet_symbol / sheet_entry），读取时仍接受 v2 文件。
@@ -24,93 +22,6 @@ constexpr std::uint64_t kMinReadableVersion = 2;
 
 [[noreturn]] void fail(const std::string& message) {
     throw SchematicJsonError(message);
-}
-
-const Json& required(const Json& value, const char* key, const std::string& context) {
-    if (!value.is_object()) {
-        fail(context + " must be an object");
-    }
-    const auto iterator = value.find(key);
-    if (iterator == value.end()) {
-        fail(context + " is missing required field '" + key + "'");
-    }
-    return *iterator;
-}
-
-std::uint64_t read_u64(const Json& value, const std::string& context) {
-    if (value.is_number_unsigned()) {
-        return value.get<std::uint64_t>();
-    }
-    if (value.is_number_integer()) {
-        const auto signed_value = value.get<std::int64_t>();
-        if (signed_value >= 0) {
-            return static_cast<std::uint64_t>(signed_value);
-        }
-    }
-    fail(context + " must be a non-negative integer");
-}
-
-std::int64_t read_i64(const Json& value, const std::string& context) {
-    if (value.is_number_unsigned()) {
-        const auto unsigned_value = value.get<std::uint64_t>();
-        if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-            fail(context + " exceeds int64 range");
-        }
-        return static_cast<std::int64_t>(unsigned_value);
-    }
-    if (value.is_number_integer()) {
-        return value.get<std::int64_t>();
-    }
-    fail(context + " must be an integer");
-}
-
-std::uint32_t read_u32(const Json& value, const std::string& context) {
-    const std::uint64_t result = read_u64(value, context);
-    if (result > std::numeric_limits<std::uint32_t>::max()) {
-        fail(context + " exceeds uint32 range");
-    }
-    return static_cast<std::uint32_t>(result);
-}
-
-double read_double(const Json& value, const std::string& context) {
-    if (!value.is_number()) {
-        fail(context + " must be a number");
-    }
-    const double result = value.get<double>();
-    if (!std::isfinite(result)) {
-        fail(context + " must be finite");
-    }
-    return result;
-}
-
-Point2 read_point(const Json& value, const std::string& context) {
-    return Point2(read_double(required(value, "x", context), context + ".x"),
-                  read_double(required(value, "y", context), context + ".y"));
-}
-
-Json point_json(const Point2& point) {
-    return Json{{"x", point.x()}, {"y", point.y()}};
-}
-
-Json points_json(const std::vector<Point2>& points) {
-    Json array = Json::array();
-    for (const Point2& point : points) {
-        array.push_back(point_json(point));
-    }
-    return array;
-}
-
-std::vector<Point2> read_points(const Json& value, const std::string& context) {
-    if (!value.is_array()) {
-        fail(context + " must be an array");
-    }
-    std::vector<Point2> points;
-    points.reserve(value.size());
-    for (std::size_t index = 0; index < value.size(); ++index) {
-        points.push_back(read_point(value[index],
-                                    context + "[" + std::to_string(index) + "]"));
-    }
-    return points;
 }
 
 Style read_style(const Json& value, const std::string& context) {
@@ -131,164 +42,6 @@ Json style_json(const Style& style) {
         {"fill_color", style.fill_color},
         {"line_width", style.line_width},
     };
-}
-
-std::string read_string(const Json& value, const std::string& context) {
-    if (!value.is_string()) {
-        fail(context + " must be a string");
-    }
-    return value.get<std::string>();
-}
-
-bool read_bool(const Json& value, const std::string& context) {
-    if (!value.is_boolean()) {
-        fail(context + " must be a boolean");
-    }
-    return value.get<bool>();
-}
-
-std::string_view electrical_type_name(PinElectricalType type) noexcept {
-    switch (type) {
-    case PinElectricalType::Unspecified:
-        return "unspecified";
-    case PinElectricalType::Input:
-        return "input";
-    case PinElectricalType::Output:
-        return "output";
-    case PinElectricalType::Bidirectional:
-        return "bidirectional";
-    case PinElectricalType::Power:
-        return "power";
-    case PinElectricalType::Passive:
-        return "passive";
-    }
-    return "unspecified";
-}
-
-PinElectricalType read_electrical_type(const Json& value, const std::string& context) {
-    const std::string text = read_string(value, context);
-    if (text == "unspecified") {
-        return PinElectricalType::Unspecified;
-    }
-    if (text == "input") {
-        return PinElectricalType::Input;
-    }
-    if (text == "output") {
-        return PinElectricalType::Output;
-    }
-    if (text == "bidirectional") {
-        return PinElectricalType::Bidirectional;
-    }
-    if (text == "power") {
-        return PinElectricalType::Power;
-    }
-    if (text == "passive") {
-        return PinElectricalType::Passive;
-    }
-    fail(context + " has unknown electrical type '" + text + "'");
-}
-
-std::string_view orientation_name(PinOrientation orientation) noexcept {
-    switch (orientation) {
-    case PinOrientation::Right:
-        return "right";
-    case PinOrientation::Left:
-        return "left";
-    case PinOrientation::Up:
-        return "up";
-    case PinOrientation::Down:
-        return "down";
-    }
-    return "right";
-}
-
-PinOrientation read_orientation(const Json& value, const std::string& context) {
-    const std::string text = read_string(value, context);
-    if (text == "right") {
-        return PinOrientation::Right;
-    }
-    if (text == "left") {
-        return PinOrientation::Left;
-    }
-    if (text == "up") {
-        return PinOrientation::Up;
-    }
-    if (text == "down") {
-        return PinOrientation::Down;
-    }
-    fail(context + " has unknown pin orientation '" + text + "'");
-}
-
-// 端口/图纸入口的电气方向；缺省字段按无源处理，保持旧文件可加载。
-PortDirection read_port_direction(const Json& value, const std::string& context) {
-    if (!value.contains("direction")) {
-        return PortDirection::Passive;
-    }
-    const std::string direction = read_string(value.at("direction"), context + ".direction");
-    if (direction == "input") {
-        return PortDirection::Input;
-    }
-    if (direction == "output") {
-        return PortDirection::Output;
-    }
-    if (direction == "bidirectional") {
-        return PortDirection::Bidirectional;
-    }
-    if (direction == "passive") {
-        return PortDirection::Passive;
-    }
-    fail(context + " has unknown port direction '" + direction + "'");
-}
-
-std::string_view port_direction_name(PortDirection direction) noexcept {
-    switch (direction) {
-    case PortDirection::Input:
-        return "input";
-    case PortDirection::Output:
-        return "output";
-    case PortDirection::Bidirectional:
-        return "bidirectional";
-    case PortDirection::Passive:
-        return "passive";
-    }
-    return "passive";
-}
-
-Json shape_json(const Shape& shape) {    Json value = Json::object();
-    value["type"] = std::string(type_name(type_of(shape)));
-    std::visit([&value](const auto& shape_value) {
-        using T = std::decay_t<decltype(shape_value)>;
-        if constexpr (std::is_same_v<T, Line>) {
-            value["start"] = point_json(shape_value.start);
-            value["end"] = point_json(shape_value.end);
-        } else if constexpr (std::is_same_v<T, Rectangle>) {
-            value["position"] = point_json(shape_value.position);
-            value["size"] = point_json(shape_value.size);
-        } else {
-            value["position"] = point_json(shape_value.position);
-        }
-    }, shape);
-    return value;
-}
-
-Shape shape_from_json(const Json& value, const std::string& context) {
-    const std::string type = read_string(required(value, "type", context), context + ".type");
-    if (type == "line") {
-        return Line{
-            read_point(required(value, "start", context), context + ".start"),
-            read_point(required(value, "end", context), context + ".end"),
-        };
-    }
-    if (type == "rectangle") {
-        return Rectangle{
-            read_point(required(value, "position", context), context + ".position"),
-            read_point(required(value, "size", context), context + ".size"),
-        };
-    }
-    if (type == "point") {
-        return Point{read_point(required(value, "position", context), context + ".position")};
-    }
-    fail(context + " has unsupported body shape type '" + type + "'");
 }
 
 Entity read_entity(const Json& value, const std::string& type, const std::string& context) {

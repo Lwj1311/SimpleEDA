@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace eda::core {
@@ -77,8 +78,21 @@ public:
 
 private:
     [[nodiscard]] ChangeSet no_change() const noexcept;
+    void index_object(const Object& object);
+    void unindex_object(const Object& object);
+    void index_reference(const std::string& reference);
+    void unindex_reference(const std::string& reference);
+    void insert_child(ObjectId parent_id, ObjectId child_id);
 
     ObjectMap objects_;
+    // children_ / parent_of_ 是 objects_ 的派生索引：Pin→Component、
+    // SheetEntry→SheetSymbol；所有写路径必须成对维护。
+    std::unordered_map<ObjectId, std::vector<ObjectId>> children_;
+    std::unordered_map<ObjectId, ObjectId> parent_of_;
+    // 位号索引：完整位号用于去重，prefix→最大序号用于 O(1) 分配。
+    std::unordered_map<std::string, std::size_t> reference_counts_;
+    std::unordered_map<std::string, std::uint64_t> reference_max_;
+    std::unordered_map<std::string, std::map<std::uint64_t, std::size_t>> reference_numbers_;
     ObjectId next_id_{1};
     std::uint64_t revision_ = 0;
     PageSettings page_{};

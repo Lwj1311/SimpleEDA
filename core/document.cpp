@@ -36,6 +36,23 @@ const SheetEntry* as_sheet_entry(const Object& object) noexcept {
     return std::get_if<SheetEntry>(&object.entity);
 }
 
+const std::string* component_reference(const Object& object) noexcept {
+    if (const Component* component = std::get_if<Component>(&object.entity);
+        component != nullptr && !component->reference.empty()) {
+        return &component->reference;
+    }
+    return nullptr;
+}
+
+bool parse_reference_number(std::string_view suffix, std::uint64_t& number) noexcept {
+    try {
+        number = std::stoull(std::string(suffix));
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 // 子对象的父 id：Pin 归 Component，SheetEntry 归 SheetSymbol；顶层对象返回空。
 ObjectId child_parent_id(const Object& object) noexcept {
     if (const Pin* pin = as_pin(object)) {
@@ -121,6 +138,10 @@ Document::Document(const std::vector<Object>& objects, ObjectId next_id) {
     }
 
     objects_ = std::move(loaded);
+    for (const auto& [id, object] : objects_) {
+        (void)id;
+        index_object(object);
+    }
     next_id_ = next_id;
 }
 
@@ -130,16 +151,113 @@ const Object* Document::find(ObjectId id) const noexcept {
 }
 
 std::vector<ObjectId> Document::children_of(ObjectId id) const {
-    std::vector<ObjectId> children;
-    if (!id) {
-        return children;
+    const auto iterator = children_.find(id);
+    return iterator == children_.end() ? std::vector<ObjectId>{} : iterator->second;
+}
+
+void Document::insert_child(ObjectId parent_id, ObjectId child_id) {
+    auto& children = children_[parent_id];
+    const auto position = std::lower_bound(children.begin(), children.end(), child_id);
+    if (position == children.end() || *position != child_id) {
+        children.insert(position, child_id);
     }
-    for (const auto& [child_id, object] : objects_) {
-        if (child_parent_id(object) == id) {
-            children.push_back(child_id);
+}
+
+void Document::index_object(const Object& object) {
+    if (const std::string* reference = component_reference(object)) {
+        index_reference(*reference);
+    }
+
+    const ObjectId parent_id = child_parent_id(object);
+    if (!parent_id) {
+        return;
+    }
+    parent_of_[object.id] = parent_id;
+    insert_child(parent_id, object.id);
+}
+
+void Document::unindex_object(const Object& object) {
+    if (const std::string* reference = component_reference(object)) {
+        unindex_reference(*reference);
+    }
+
+    const auto iterator = parent_of_.find(object.id);
+    if (iterator == parent_of_.end()) {
+        return;
+    }
+    const auto children_iterator = children_.find(iterator->second);
+    if (children_iterator != children_.end()) {
+        auto& children = children_iterator->second;
+        const auto position = std::lower_bound(children.begin(), children.end(), object.id);
+        if (position != children.end() && *position == object.id) {
+            children.erase(position);
+        }
+        if (children.empty()) {
+            children_.erase(children_iterator);
         }
     }
-    return children;
+    parent_of_.erase(iterator);
+}
+
+void Document::index_reference(const std::string& reference) {
+    ++reference_counts_[reference];
+
+    // "R12" 同时登记为 (R,12) 和 (R1,2)，与 next_reference 的
+    // "前缀 + 纯数字后缀" 语义保持一致。
+    std::size_t digit_start = reference.size();
+    while (digit_start > 0 &&
+           std::isdigit(static_cast<unsigned char>(reference[digit_start - 1])) != 0) {
+        --digit_start;
+    }
+    for (std::size_t split = digit_start; split < reference.size(); ++split) {
+        const std::string prefix = reference.substr(0, split);
+        std::uint64_t number = 0;
+        if (!parse_reference_number(std::string_view(reference).substr(split), number)) {
+            continue;
+        }
+        ++reference_numbers_[prefix][number];
+        auto& maximum = reference_max_[prefix];
+        maximum = std::max(maximum, number);
+    }
+}
+
+void Document::unindex_reference(const std::string& reference) {
+    const auto count = reference_counts_.find(reference);
+    if (count != reference_counts_.end()) {
+        if (--count->second == 0) {
+            reference_counts_.erase(count);
+        }
+    }
+
+    std::size_t digit_start = reference.size();
+    while (digit_start > 0 &&
+           std::isdigit(static_cast<unsigned char>(reference[digit_start - 1])) != 0) {
+        --digit_start;
+    }
+    for (std::size_t split = digit_start; split < reference.size(); ++split) {
+        const std::string prefix = reference.substr(0, split);
+        std::uint64_t number = 0;
+        if (!parse_reference_number(std::string_view(reference).substr(split), number)) {
+            continue;
+        }
+        auto numbers = reference_numbers_.find(prefix);
+        if (numbers == reference_numbers_.end()) {
+            continue;
+        }
+        const auto number_count = numbers->second.find(number);
+        if (number_count == numbers->second.end()) {
+            continue;
+        }
+        if (--number_count->second == 0) {
+            numbers->second.erase(number_count);
+        }
+        if (numbers->second.empty()) {
+            reference_numbers_.erase(numbers);
+            reference_max_.erase(prefix);
+            continue;
+        }
+        reference_max_[prefix] = numbers->second.rbegin()->first;
+    }
 }
 
 std::vector<ObjectId> Document::expand_with_children(const std::vector<ObjectId>& ids) const {
@@ -173,7 +291,11 @@ ChangeSet Document::add(Entity entity, Style style) {
     const ObjectId id = next_id_;
     Object object{id, std::move(entity), std::move(style), true, false};
     validate_pin_parent(object, [this](ObjectId parent_id) { return find(parent_id); });
-    objects_.emplace(id, std::move(object));
+    const auto [iterator, inserted] = objects_.emplace(id, std::move(object));
+    if (!inserted) {
+        throw std::logic_error("Object ID collision");
+    }
+    index_object(iterator->second);
     ++next_id_.value;
     return ChangeSet{++revision_, {id}, {}, {}};
 }
@@ -210,7 +332,11 @@ ChangeSet Document::add_component(Component component, std::vector<Pin> pins) {
     changes.added.reserve(created.size());
     for (Object& object : created) {
         const ObjectId id = object.id;
-        objects_.emplace(id, std::move(object));
+        const auto [iterator, inserted] = objects_.emplace(id, std::move(object));
+        if (!inserted) {
+            throw std::logic_error("Object ID collision");
+        }
+        index_object(iterator->second);
         changes.added.push_back(id);
     }
     return changes;
@@ -248,7 +374,11 @@ ChangeSet Document::add_sheet_symbol(SheetSymbol symbol, std::vector<SheetEntry>
     changes.added.reserve(created.size());
     for (Object& object : created) {
         const ObjectId id = object.id;
-        objects_.emplace(id, std::move(object));
+        const auto [iterator, inserted] = objects_.emplace(id, std::move(object));
+        if (!inserted) {
+            throw std::logic_error("Object ID collision");
+        }
+        index_object(iterator->second);
         changes.added.push_back(id);
     }
     return changes;
@@ -282,7 +412,11 @@ ChangeSet Document::add_wire(Wire wire, std::vector<Junction> junctions, Style s
     changes.added.reserve(created.size());
     for (Object& object : created) {
         const ObjectId id = object.id;
-        objects_.emplace(id, std::move(object));
+        const auto [iterator, inserted] = objects_.emplace(id, std::move(object));
+        if (!inserted) {
+            throw std::logic_error("Object ID collision");
+        }
+        index_object(iterator->second);
         changes.added.push_back(id);
     }
     return changes;
@@ -354,37 +488,17 @@ ChangeSet Document::transform_component(ObjectId id, double rotation, bool mirro
 }
 
 std::string Document::next_reference(std::string_view prefix) const {
-    std::uint64_t highest = 0;
-    std::set<std::string> used;
-    for (const auto& [id, object] : objects_) {
-        (void)id;
-        const Component* component = std::get_if<Component>(&object.entity);
-        if (component == nullptr || component->reference.empty()) {
-            continue;
-        }
-        used.insert(component->reference);
-
-        const std::string_view reference(component->reference);
-        if (!reference.starts_with(prefix) || reference.size() == prefix.size()) {
-            continue;
-        }
-        const std::string_view suffix = reference.substr(prefix.size());
-        if (!std::all_of(suffix.begin(), suffix.end(),
-                         [](unsigned char value) { return std::isdigit(value) != 0; })) {
-            continue;
-        }
-        try {
-            highest = std::max(highest, std::stoull(std::string(suffix)));
-        } catch (const std::exception&) {
-            // 超出数值范围的后缀忽略，按已有最大值继续。
-        }
-    }
+    const auto maximum = reference_max_.find(std::string(prefix));
+    std::uint64_t highest = maximum == reference_max_.end() ? 0 : maximum->second;
 
     std::string candidate;
     do {
+        if (highest == std::numeric_limits<std::uint64_t>::max()) {
+            throw std::overflow_error("Reference number space is exhausted");
+        }
         ++highest;
         candidate = std::string(prefix) + std::to_string(highest);
-    } while (used.contains(candidate));
+    } while (reference_counts_.contains(candidate));
     return candidate;
 }
 
@@ -424,7 +538,11 @@ ChangeSet Document::restore(const std::vector<Object>& objects) {
     }
 
     for (const Object& object : objects) {
-        objects_.emplace(object.id, object);
+        const auto [iterator, inserted] = objects_.emplace(object.id, object);
+        if (!inserted) {
+            throw std::logic_error("Object ID collision");
+        }
+        index_object(iterator->second);
     }
     next_id_.value = std::max(next_id_.value, highest_id + 1);
 
@@ -445,6 +563,10 @@ ChangeSet Document::remove(const std::vector<ObjectId>& ids) {
     std::vector<ObjectId> removed;
     removed.reserve(targets.size());
     for (const ObjectId id : targets) {
+        const Object* existing = find(id);
+        if (existing != nullptr) {
+            unindex_object(*existing);
+        }
         if (objects_.erase(id) != 0) {
             removed.push_back(id);
         }
@@ -547,7 +669,10 @@ ChangeSet Document::update(const std::vector<Object>& objects) {
     ChangeSet changes{++revision_, {}, {}, {}};
     changes.updated.reserve(changed.size());
     for (const Object& object : changed) {
+        const auto current = objects_.find(object.id);
+        unindex_object(current->second);
         objects_.at(object.id) = object;
+        index_object(object);
         changes.updated.push_back(object.id);
     }
     return changes;

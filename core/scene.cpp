@@ -59,8 +59,76 @@ void Scene::rebuild(const Document& document) {
 }
 
 void Scene::apply_change(const Document& document, const ChangeSet& changes) {
-    if (!changes.empty()) {
+    if (changes.empty()) {
+        return;
+    }
+    if (root_ == nullptr) {
+        // 空场景首次出现对象：仍走一次建树，之后都是局部更新。
         rebuild(document);
+        return;
+    }
+
+    for (const ObjectId id : changes.removed) {
+        remove(*root_, id);
+        entries_.erase(id);
+    }
+
+    for (const ObjectId id : changes.updated) {
+        const Object* object = document.find(id);
+        if (object == nullptr) {
+            remove(*root_, id);
+            entries_.erase(id);
+            continue;
+        }
+        const auto entry = entries_.find(id);
+        if (entry != entries_.end()) {
+            remove(*root_, id);
+        }
+        const Rect2 object_bounds = bounds(*object);
+        if (!root_->bounds.contains(object_bounds)) {
+            // 对象移出当前根范围（例如远距离拖拽）：重新定根，避免查不到。
+            rebuild(document);
+            return;
+        }
+        entries_.insert_or_assign(id, object_bounds);
+        insert(*root_, id, 0);
+    }
+
+    for (const ObjectId id : changes.added) {
+        if (entries_.contains(id)) {
+            continue;
+        }
+        const Object* object = document.find(id);
+        if (object == nullptr) {
+            continue;
+        }
+        const Rect2 object_bounds = bounds(*object);
+        if (!root_->bounds.contains(object_bounds)) {
+            rebuild(document);
+            return;
+        }
+        entries_.emplace(id, object_bounds);
+        insert(*root_, id, 0);
+    }
+}
+
+void Scene::remove(Node& node, ObjectId id) {
+    const auto item = std::find(node.items.begin(), node.items.end(), id);
+    if (item != node.items.end()) {
+        node.items.erase(item);
+    }
+    if (node.leaf()) {
+        return;
+    }
+
+    const auto entry = entries_.find(id);
+    if (entry == entries_.end()) {
+        return;
+    }
+    for (const auto& child : node.children) {
+        if (child != nullptr && child->bounds.intersects(entry->second)) {
+            remove(*child, id);
+        }
     }
 }
 
@@ -134,7 +202,8 @@ void Scene::query(const Node& node, const Rect2& rect, std::vector<ObjectId>& re
     }
 
     for (const ObjectId id : node.items) {
-        if (entries_.at(id).intersects(rect)) {
+        const auto entry = entries_.find(id);
+        if (entry != entries_.end() && entry->second.intersects(rect)) {
             result.push_back(id);
         }
     }

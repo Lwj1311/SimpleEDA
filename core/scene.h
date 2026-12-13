@@ -40,6 +40,7 @@ private:
     struct Node;
 
     void insert(Node& node, ObjectId id, std::size_t depth);
+    void remove(Node& node, ObjectId id);
     void split(Node& node, std::size_t depth);
     void query(const Node& node, const Rect2& rect, std::vector<ObjectId>& result) const;
 

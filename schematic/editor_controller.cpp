@@ -635,6 +635,12 @@ void EditorController::paste_clipboard()
     const eda::core::Vector2 delta = m_paste_offset;
 
     std::vector<eda::core::ObjectId> added;
+    eda::core::ChangeSet merged{m_document.revision(), {}, {}, {}};
+    const auto append_change = [&merged](const eda::core::ChangeSet& change) {
+        merged.added.insert(merged.added.end(), change.added.begin(), change.added.end());
+        merged.removed.insert(merged.removed.end(), change.removed.begin(), change.removed.end());
+        merged.updated.insert(merged.updated.end(), change.updated.begin(), change.updated.end());
+    };
     m_history.begin_add_group();
     for (const auto& object : m_clipboard) {
         if (std::get_if<eda::core::Pin>(&object.entity)) {
@@ -662,7 +668,7 @@ void EditorController::paste_clipboard()
             if (!change.added.empty()) {
                 added.push_back(change.added.front());
             }
-            publish_change(change);
+            append_change(change);
         } else if (const auto* symbol =
                        std::get_if<eda::core::SheetSymbol>(&object.entity)) {
             // 图纸符号连同其入口一起重建，入口 parent_id 由 add_sheet_symbol 重新绑定。
@@ -681,17 +687,19 @@ void EditorController::paste_clipboard()
             if (!change.added.empty()) {
                 added.push_back(change.added.front());
             }
-            publish_change(change);
+            append_change(change);
         } else {
             const auto change = m_history.add(
                 m_document, eda::core::translated(object.entity, delta), object.style);
             if (!change.added.empty()) {
                 added.push_back(change.added.front());
             }
-            publish_change(change);
+            append_change(change);
         }
     }
     m_history.end_add_group();
+    // 整次粘贴只做一次场景索引更新与一次重绘。
+    publish_change(merged);
     // 粘贴完成后选中全部新增顶层对象。
     m_selection.clear();
     for (const auto id : added) {

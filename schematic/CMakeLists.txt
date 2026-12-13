@@ -41,6 +41,7 @@ set(DLG_SRC
     ../dialogs/hierarchy_tree_panel.cpp
     document_context.cpp
     document_manager.cpp
+    panel_toggle_ball.cpp
 )
 
 add_executable(SimpleEDA

@@ -23,6 +23,7 @@ class CDockWidget;
 class CANVAS_SHOW;
 class DOCUMENT_CONTEXT;
 class DOCUMENT_MANAGER;
+class PANEL_TOGGLE_BALL;
 class PROJECT_TREE_PANEL;
 class HIERARCHY_TREE_PANEL;
 class SELECTION_FILTER_PANEL;
@@ -37,6 +38,7 @@ class QActionGroup;
 class QCheckBox;
 class QCloseEvent;
 class QComboBox;
+class QEvent;
 class QStackedWidget;
 class QTabWidget;
 class QWidget;
@@ -50,6 +52,8 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    // 跟随文档区尺寸变化重排左右悬浮球。
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void init_ui();
@@ -62,6 +66,14 @@ private:
     void populate_view_menu(class QMenu* view_menu);
     // 中央文档标签页与多文档管理器。
     void create_document_area();
+    // 创建画布左右边缘的面板显隐悬浮球。
+    void create_panel_toggle_balls();
+    void position_panel_toggle_balls();
+    // 登记某一侧的停靠面板，并跟随其显隐刷新悬浮球状态。
+    void register_panel_dock(bool left_side, ads::CDockWidget* dock);
+    // 收起/展开某一侧的整组停靠面板。
+    void toggle_panel_side(bool left_side);
+    void update_panel_toggle_state(bool left_side);
     // 没有打开文档时显示空白占位页，否则显示文档标签页。
     void update_document_placeholder();
 
@@ -166,6 +178,13 @@ private:
     QStackedWidget* m_document_stack = nullptr;
     QTabWidget* m_document_tabs = nullptr;
     QWidget* m_placeholder_page = nullptr;
+    // 画布左右悬浮球与两侧停靠面板清单（隐藏前打开的 Dock 快照用于恢复）。
+    PANEL_TOGGLE_BALL* m_left_toggle_ball = nullptr;
+    PANEL_TOGGLE_BALL* m_right_toggle_ball = nullptr;
+    QList<ads::CDockWidget*> m_left_panel_docks;
+    QList<ads::CDockWidget*> m_right_panel_docks;
+    QList<ads::CDockWidget*> m_left_hidden_docks;
+    QList<ads::CDockWidget*> m_right_hidden_docks;
 
     ads::CDockManager* m_dock_manager = nullptr;
     ads::CDockWidget* m_canvas_dock = nullptr;

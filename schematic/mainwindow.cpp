@@ -12,6 +12,7 @@
 #include "dialogs/select_filter_panel.h"
 #include "dialogs/viewport_property_panel.h"
 #include "document_manager.h"
+#include "panel_toggle_ball.h"
 #include "core/hierarchy.h"
 #include "interactions/sheet_symbol_place_action.h"
 #include "status_bar_manager.h"
@@ -33,6 +34,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -354,6 +356,7 @@ void MainWindow::create_document_area()
     connect(m_documents, &DOCUMENT_MANAGER::context_saved, this, &MainWindow::on_context_saved);
 
     update_document_placeholder();
+    create_panel_toggle_balls();
 }
 
 void MainWindow::update_document_placeholder()
@@ -364,6 +367,116 @@ void MainWindow::update_document_placeholder()
     // 没有打开的上下文时显示空白占位页，否则显示文档标签页。
     const bool empty = m_documents == nullptr || m_documents->contexts().empty();
     m_document_stack->setCurrentWidget(empty ? m_placeholder_page : m_document_tabs);
+}
+
+void MainWindow::create_panel_toggle_balls()
+{
+    if (m_document_stack == nullptr) {
+        return;
+    }
+    m_left_toggle_ball = new PANEL_TOGGLE_BALL(PANEL_TOGGLE_BALL::Side::Left, m_document_stack);
+    m_right_toggle_ball = new PANEL_TOGGLE_BALL(PANEL_TOGGLE_BALL::Side::Right, m_document_stack);
+    connect(m_left_toggle_ball, &QAbstractButton::clicked, this,
+            [this] { toggle_panel_side(true); });
+    connect(m_right_toggle_ball, &QAbstractButton::clicked, this,
+            [this] { toggle_panel_side(false); });
+    m_document_stack->installEventFilter(this);
+    position_panel_toggle_balls();
+    update_panel_toggle_state(true);
+    update_panel_toggle_state(false);
+}
+
+void MainWindow::position_panel_toggle_balls()
+{
+    if (m_document_stack == nullptr) {
+        return;
+    }
+    // 贴画布左右边缘垂直居中，留出少量边距避免压住内容。
+    constexpr int kEdgeMargin = 6;
+    if (m_left_toggle_ball != nullptr) {
+        const QSize hint = m_left_toggle_ball->sizeHint();
+        m_left_toggle_ball->resize(hint);
+        m_left_toggle_ball->move(kEdgeMargin, (m_document_stack->height() - hint.height()) / 2);
+        m_left_toggle_ball->raise();
+    }
+    if (m_right_toggle_ball != nullptr) {
+        const QSize hint = m_right_toggle_ball->sizeHint();
+        m_right_toggle_ball->resize(hint);
+        m_right_toggle_ball->move(m_document_stack->width() - hint.width() - kEdgeMargin,
+                                  (m_document_stack->height() - hint.height()) / 2);
+        m_right_toggle_ball->raise();
+    }
+}
+
+void MainWindow::register_panel_dock(bool left_side, ads::CDockWidget* dock)
+{
+    if (dock == nullptr) {
+        return;
+    }
+    auto& docks = left_side ? m_left_panel_docks : m_right_panel_docks;
+    if (!docks.contains(dock)) {
+        docks.append(dock);
+    }
+    // 任意面板被单独关闭/打开时同步悬浮球箭头状态。
+    connect(dock, &ads::CDockWidget::viewToggled, this,
+            [this, left_side](bool) { update_panel_toggle_state(left_side); });
+}
+
+void MainWindow::toggle_panel_side(bool left_side)
+{
+    const auto& docks = left_side ? m_left_panel_docks : m_right_panel_docks;
+    auto& hidden = left_side ? m_left_hidden_docks : m_right_hidden_docks;
+    if (docks.isEmpty()) {
+        return;
+    }
+
+    const bool any_open = std::any_of(docks.cbegin(), docks.cend(),
+                                      [](ads::CDockWidget* dock) { return !dock->isClosed(); });
+    if (any_open) {
+        // 记录隐藏前打开的面板，恢复时保持原有标签集合。
+        hidden.clear();
+        for (ads::CDockWidget* dock : docks) {
+            if (dock->isClosed()) {
+                continue;
+            }
+            hidden.append(dock);
+            dock->toggleView(false);
+        }
+    } else {
+        QList<ads::CDockWidget*> restore = hidden;
+        if (restore.isEmpty()) {
+            // 用户此前已手动关闭全部面板时，至少恢复该侧的默认主面板。
+            restore.append(docks.first());
+        }
+        for (ads::CDockWidget* dock : restore) {
+            if (dock != nullptr && dock->isClosed()) {
+                dock->toggleView(true);
+            }
+        }
+        hidden.clear();
+    }
+    update_panel_toggle_state(left_side);
+}
+
+void MainWindow::update_panel_toggle_state(bool left_side)
+{
+    PANEL_TOGGLE_BALL* ball = left_side ? m_left_toggle_ball : m_right_toggle_ball;
+    if (ball == nullptr) {
+        return;
+    }
+    const auto& docks = left_side ? m_left_panel_docks : m_right_panel_docks;
+    const bool expanded = std::any_of(docks.cbegin(), docks.cend(),
+                                      [](ads::CDockWidget* dock) { return !dock->isClosed(); });
+    ball->set_expanded(expanded);
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_document_stack
+        && (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
+        position_panel_toggle_balls();
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::create_dock_panels()
@@ -419,6 +532,12 @@ void MainWindow::create_dock_panels()
             });
 
     m_project_dock->setAsCurrentTab();
+    // 左侧面板登记到悬浮球，球可整组收起/展开。
+    register_panel_dock(true, m_project_dock);
+    register_panel_dock(true, m_library_dock);
+    register_panel_dock(true, m_viewport_dock);
+    register_panel_dock(true, m_hierarchy_dock);
+    update_panel_toggle_state(true);
 
     // 右侧：常规属性 / 选择筛选器 / 网表 固定在同一个右侧停靠区，
     // 以标签页切换，不再使用点击外部就收起的 Auto-Hide 侧栏。
@@ -450,6 +569,10 @@ void MainWindow::create_dock_panels()
     source.erc = [this] { return build_hierarchical_erc(); };
     m_netlist_panel->set_project_source(std::move(source));
     m_dock_manager->addDockWidgetTabToArea(m_netlist_dock, right_area);
+    register_panel_dock(false, m_property_dock);
+    register_panel_dock(false, m_filter_dock);
+    register_panel_dock(false, m_netlist_dock);
+    update_panel_toggle_state(false);
 
     m_netlist_action = new QAction(QIcon(":/icon/netlist.svg"), tr("网表"), this);
     m_netlist_action->setCheckable(true);

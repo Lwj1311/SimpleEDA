@@ -176,9 +176,9 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                     // 位号画在本体上方、值画在下方；文字保持水平，不随器件旋转。
                     eda::core::Rect2 bounds;
                     bool has_bounds = false;
-                    for (const eda::core::Shape& shape : value.body) {
+                    for (const eda::core::StyledShape& styled : value.body_shapes()) {
                         const eda::core::Rect2 shape_bounds = eda::core::transformed_bounds(
-                            shape, value.position, value.rotation, value.mirrored);
+                            styled.shape, value.position, value.rotation, value.mirrored);
                         if (shape_bounds.isEmpty()) {
                             continue;
                         }

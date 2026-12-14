@@ -24,27 +24,8 @@ constexpr std::uint64_t kMinReadableVersion = 2;
     throw SchematicJsonError(message);
 }
 
-Style read_style(const Json& value, const std::string& context) {
-    Style style;
-    style.stroke_color = read_u32(required(value, "stroke_color", context),
-                                  context + ".stroke_color");
-    style.fill_color = read_u32(required(value, "fill_color", context), context + ".fill_color");
-    style.line_width = read_double(required(value, "line_width", context), context + ".line_width");
-    if (!is_valid(style)) {
-        fail(context + ".line_width must be finite and non-negative");
-    }
-    return style;
-}
-
-Json style_json(const Style& style) {
-    return Json{
-        {"stroke_color", style.stroke_color},
-        {"fill_color", style.fill_color},
-        {"line_width", style.line_width},
-    };
-}
-
-Entity read_entity(const Json& value, const std::string& type, const std::string& context) {
+Entity read_entity(const Json& value, const std::string& type, const std::string& context,
+                   const Style& object_style) {
     if (type == "line") {
         return Line{
             read_point(required(value, "start", context), context + ".start"),
@@ -204,10 +185,15 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         if (!body.is_array()) {
             fail(context + ".body must be an array");
         }
+        std::vector<StyledShape> styled;
+        styled.reserve(body.size());
         for (std::size_t index = 0; index < body.size(); ++index) {
-            component.body.push_back(shape_from_json(
-                body[index], context + ".body[" + std::to_string(index) + "]"));
+            const std::string item_context =
+                context + ".body[" + std::to_string(index) + "]";
+            styled.push_back(
+                styled_shape_from_json(body[index], item_context, object_style));
         }
+        component.set_styled_shapes(std::move(styled));
         return component;
     }
     if (type == "pin") {
@@ -237,9 +223,9 @@ Object read_object(const Json& value, std::size_t index) {
     }
 
     const std::string type = read_string(required(value, "type", context), context + ".type");
-    object.entity = read_entity(value, type, context);
-
     object.style = read_style(required(value, "style", context), context + ".style");
+    object.entity = read_entity(value, type, context, object.style);
+
     object.visible = read_bool(required(value, "visible", context), context + ".visible");
     object.locked = read_bool(required(value, "locked", context), context + ".locked");
     if (value.contains("z_order")) {
@@ -359,8 +345,8 @@ Json object_json(const Object& object) {
             value["manufacturer_part_number"] = entity.manufacturer_part_number;
             value["symbol"] = entity.symbol;
             Json body = Json::array();
-            for (const Shape& shape : entity.body) {
-                body.push_back(shape_json(shape));
+            for (const StyledShape& shape : entity.body_shapes()) {
+                body.push_back(styled_shape_json(shape));
             }
             value["body"] = std::move(body);
         } else if constexpr (std::is_same_v<T, Pin>) {

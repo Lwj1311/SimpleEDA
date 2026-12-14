@@ -9,6 +9,7 @@ add_executable(eda_core_tests
     core/schematic_json_test.cpp
     core/object_model_test.cpp
     core/type_contract_test.cpp
+    core/shape_model_test.cpp
     core/performance_index_test.cpp
     core/connectivity_test.cpp
     core/bom_test.cpp
@@ -29,6 +30,7 @@ gtest_discover_tests(eda_core_tests DISCOVERY_TIMEOUT 60)
 add_executable(eda_editor_tests
     editor_controller_test.cpp
     component_library_test.cpp
+    snap_anchor_test.cpp
     select_action_test.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp

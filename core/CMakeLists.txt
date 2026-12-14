@@ -1,5 +1,6 @@
 add_library(eda_core SHARED
     geometry.cpp
+    symbol_registry.cpp
     document.cpp
     scene.cpp
     selection.cpp

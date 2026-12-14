@@ -20,7 +20,7 @@ LibrarySymbol make_resistor()
     symbol.reference_prefix = "R";
     symbol.value = "10k";
     symbol.footprint = "0603";
-    symbol.body = {Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}};
+    symbol.body = {StyledShape{Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}, {}}};
 
     Pin first;
     first.position = Point2(-5.08, 0.0);
@@ -51,9 +51,9 @@ LibrarySymbol make_chip()
     symbol.reference_prefix = "U";
     symbol.manufacturer_part_number = "LM358DR";
     symbol.body = {
-        Rectangle{Point2(-5.08, -3.81), Vector2(10.16, 7.62)},
-        Line{Point2(-5.08, 0.0), Point2(5.08, 0.0)},
-        Point{Point2(0.0, 0.0)},
+        StyledShape{Rectangle{Point2(-5.08, -3.81), Vector2(10.16, 7.62)}, {}},
+        StyledShape{Line{Point2(-5.08, 0.0), Point2(5.08, 0.0)}, {}},
+        StyledShape{Point{Point2(0.0, 0.0)}, {}},
     };
 
     Pin pin;
@@ -83,7 +83,8 @@ TEST(ComponentLibraryJsonTest, RoundTripKeepsFieldsGeometryAndPins)
     EXPECT_EQ(resistor.value, "10k");
     EXPECT_EQ(resistor.footprint, "0603");
     ASSERT_EQ(resistor.body.size(), 1u);
-    EXPECT_TRUE(std::holds_alternative<Rectangle>(resistor.body[0]));
+    EXPECT_TRUE(std::holds_alternative<Rectangle>(resistor.body[0].shape));
+    ASSERT_EQ(resistor.body[0].style.stroke_color, Style{}.stroke_color);
     ASSERT_EQ(resistor.pins.size(), 2u);
     EXPECT_EQ(resistor.pins[0].number, "1");
     EXPECT_EQ(resistor.pins[0].name, "A");
@@ -96,7 +97,7 @@ TEST(ComponentLibraryJsonTest, RoundTripKeepsFieldsGeometryAndPins)
 
     const LibrarySymbol& chip = reparsed[1];
     ASSERT_EQ(chip.body.size(), 3u);
-    EXPECT_TRUE(std::holds_alternative<Point>(chip.body[2]));
+    EXPECT_TRUE(std::holds_alternative<Point>(chip.body[2].shape));
     EXPECT_EQ(chip.manufacturer_part_number, "LM358DR");
 }
 
@@ -121,7 +122,7 @@ TEST(ComponentLibraryJsonTest, InvalidDocumentsAreRejected)
         R"({"format": "simpleeda-component-library", "format_version": 2,
             "symbols": [{"name": "  "}]})",
         R"({"format": "simpleeda-component-library", "format_version": 2,
-            "symbols": [{"name": "A", "body": [{"type": "circle", "center": {"x": 0, "y": 0},
+            "symbols": [{"name": "A", "body": [{"type": "hexagon", "center": {"x": 0, "y": 0},
                           "radius": 1.0}]}]})",
         R"({"format": "simpleeda-component-library", "format_version": 2,
             "symbols": [{"name": "A", "body": {}}]})",
@@ -137,6 +138,29 @@ TEST(ComponentLibraryJsonTest, InvalidDocumentsAreRejected)
     for (const auto& text : invalid) {
         EXPECT_THROW((void)from_library_json(text), ComponentLibraryJsonError) << text;
     }
+}
+
+TEST(ComponentLibraryJsonTest, ArcAndSplineKeepPerShapeStyle)
+{
+    LibrarySymbol symbol;
+    symbol.symbol_id = "imported.curve";
+    symbol.name = "曲线";
+    symbol.body = {
+        StyledShape{Arc{Point2(0.0, 0.0), 2.0, 0.0, 180.0},
+                    Style{0xFF112233u, 0u, 1.5}},
+        StyledShape{Spline{{{0.0, 0.0}, {1.0, 2.0}, {2.0, 0.0}}},
+                    Style{0xFF445566u, 0u, 0.75}},
+    };
+
+    const auto reparsed = from_library_json(to_library_json({symbol}));
+    ASSERT_EQ(reparsed.size(), 1u);
+    ASSERT_EQ(reparsed[0].body.size(), 2u);
+    EXPECT_TRUE(std::holds_alternative<Arc>(reparsed[0].body[0].shape));
+    EXPECT_TRUE(std::holds_alternative<Spline>(reparsed[0].body[1].shape));
+    EXPECT_EQ(reparsed[0].body[0].style.stroke_color, 0xFF112233u);
+    EXPECT_DOUBLE_EQ(reparsed[0].body[0].style.line_width, 1.5);
+    EXPECT_EQ(reparsed[0].body[1].style.stroke_color, 0xFF445566u);
+    EXPECT_DOUBLE_EQ(reparsed[0].body[1].style.line_width, 0.75);
 }
 
 TEST(ComponentLibraryJsonTest, OptionalFieldsFallBackToDefaults)

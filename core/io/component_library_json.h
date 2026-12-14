@@ -28,7 +28,7 @@ struct LibrarySymbol {
     std::string value;
     std::string footprint;
     std::string manufacturer_part_number;
-    std::vector<Shape> body;
+    std::vector<StyledShape> body;
     std::vector<Pin> pins;
 };
 

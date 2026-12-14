@@ -79,7 +79,8 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         item.reference_prefix = QStringLiteral("R");
         item.prototype.value = "10k";
         item.prototype.footprint = "0603";
-        item.prototype.body = {Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}};
+        item.prototype.set_shapes(
+            {Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}});
         item.pins = {
             make_pin("1", -5.08, 0.0, PinElectricalType::Passive, PinOrientation::Right, 2.54),
             make_pin("2", 5.08, 0.0, PinElectricalType::Passive, PinOrientation::Left, 2.54),
@@ -97,10 +98,10 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         item.reference_prefix = QStringLiteral("C");
         item.prototype.value = "100nF";
         item.prototype.footprint = "0603";
-        item.prototype.body = {
+        item.prototype.set_shapes({
             Line{Point2(-0.762, -2.54), Point2(-0.762, 2.54)},
             Line{Point2(0.762, -2.54), Point2(0.762, 2.54)},
-        };
+        });
         item.pins = {
             make_pin("1", -5.08, 0.0, PinElectricalType::Passive, PinOrientation::Right, 4.318),
             make_pin("2", 5.08, 0.0, PinElectricalType::Passive, PinOrientation::Left, 4.318),
@@ -118,7 +119,8 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
         item.reference_prefix = QStringLiteral("U");
         item.prototype.value = "LM358";
         item.prototype.footprint = "SOIC-8";
-        item.prototype.body = {Rectangle{Point2(-5.08, -3.81), Vector2(10.16, 7.62)}};
+        item.prototype.set_shapes(
+            {Rectangle{Point2(-5.08, -3.81), Vector2(10.16, 7.62)}});
         item.pins = {
             make_pin("1", -7.62, 2.54, PinElectricalType::Input, PinOrientation::Right, 2.54),
             make_pin("2", -7.62, -2.54, PinElectricalType::Input, PinOrientation::Right, 2.54),

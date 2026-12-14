@@ -51,8 +51,8 @@ QPixmap draw_thumbnail(const COMPONENT_TEMPLATE& item, const QSize& size, const 
         }
     };
 
-    for (const Shape& shape : item.prototype.body) {
-        include(transformed_bounds(shape, Point2::Zero(), 0.0, false));
+    for (const StyledShape& styled : item.prototype.body_shapes()) {
+        include(transformed_bounds(styled.shape, Point2::Zero(), 0.0, false));
     }
     for (const Pin& pin : item.pins) {
         const Vector2 direction = orientation_direction(pin.orientation) * pin.length;
@@ -82,7 +82,7 @@ QPixmap draw_thumbnail(const COMPONENT_TEMPLATE& item, const QSize& size, const 
     body_pen.setWidthF(1.4);
     painter.setPen(body_pen);
     painter.setBrush(Qt::NoBrush);
-    for (const Shape& shape : item.prototype.body) {
+    for (const StyledShape& styled : item.prototype.body_shapes()) {
         std::visit([&](const auto& value) {
             using T = std::decay_t<decltype(value)>;
             if constexpr (std::is_same_v<T, Line>) {
@@ -99,12 +99,39 @@ QPixmap draw_thumbnail(const COMPONENT_TEMPLATE& item, const QSize& size, const 
                     polygon.append(map(corner));
                 }
                 painter.drawPolygon(polygon);
+            } else if constexpr (std::is_same_v<T, Circle>) {
+                painter.drawEllipse(map(value.center), value.radius * scale, value.radius * scale);
+            } else if constexpr (std::is_same_v<T, Arc>) {
+                QPolygonF polygon;
+                const auto points = sample_arc(value.center, value.radius, value.start_angle,
+                                               value.end_angle, 48);
+                for (const Point2& point : points) {
+                    polygon.append(map(point));
+                }
+                painter.drawPolyline(polygon);
+            } else if constexpr (std::is_same_v<T, Polyline>) {
+                QPolygonF polygon;
+                for (const Point2& point : value.points) {
+                    polygon.append(map(point));
+                }
+                if (value.closed) {
+                    painter.drawPolygon(polygon);
+                } else {
+                    painter.drawPolyline(polygon);
+                }
+            } else if constexpr (std::is_same_v<T, Spline>) {
+                QPolygonF polygon;
+                const auto points = sample_spline(value.points);
+                for (const Point2& point : points) {
+                    polygon.append(map(point));
+                }
+                painter.drawPolyline(polygon);
             } else {
                 painter.setBrush(body_color);
                 painter.drawEllipse(map(value.position), 1.6, 1.6);
                 painter.setBrush(Qt::NoBrush);
             }
-        }, shape);
+        }, styled.shape);
     }
 
     QPen pin_pen(pin_color);

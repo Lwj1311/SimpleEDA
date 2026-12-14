@@ -20,8 +20,10 @@ Document make_electrical_document() {
     component.value = "10k";
     component.footprint = "0603";
     component.manufacturer_part_number = "RC0603-10K";
-    component.body.push_back(Rectangle{Point2(-2.0, -1.0), Vector2(4.0, 2.0)});
-    component.body.push_back(Line{Point2(-1.0, 0.0), Point2(1.0, 0.0)});
+    component.set_shapes({
+        Rectangle{Point2(-2.0, -1.0), Vector2(4.0, 2.0)},
+        Line{Point2(-1.0, 0.0), Point2(1.0, 0.0)},
+    });
     const ObjectId component_id = document.add(component).added.front();
 
     Pin pin1;
@@ -91,7 +93,7 @@ TEST(SchematicJsonV2Test, RoundTripKeepsAllElectricalEntities) {
             EXPECT_EQ(restored->footprint, component->footprint);
             EXPECT_DOUBLE_EQ(restored->rotation, component->rotation);
             EXPECT_EQ(restored->mirrored, component->mirrored);
-            EXPECT_EQ(restored->body.size(), component->body.size());
+            EXPECT_EQ(restored->body_shapes().size(), component->body_shapes().size());
         } else if (const Pin* pin = std::get_if<Pin>(&object.entity)) {
             const Pin* restored = std::get_if<Pin>(&copy->entity);
             ASSERT_NE(restored, nullptr);

@@ -259,6 +259,19 @@ Json shape_json(const Shape& shape)
                 value["size"] = point_json(shape_value.size);
             } else if constexpr (std::is_same_v<T, Point>) {
                 value["position"] = point_json(shape_value.position);
+            } else if constexpr (std::is_same_v<T, Circle>) {
+                value["center"] = point_json(shape_value.center);
+                value["radius"] = shape_value.radius;
+            } else if constexpr (std::is_same_v<T, Arc>) {
+                value["center"] = point_json(shape_value.center);
+                value["radius"] = shape_value.radius;
+                value["start_angle"] = shape_value.start_angle;
+                value["end_angle"] = shape_value.end_angle;
+            } else if constexpr (std::is_same_v<T, Polyline>) {
+                value["points"] = points_json(shape_value.points);
+                value["closed"] = shape_value.closed;
+            } else if constexpr (std::is_same_v<T, Spline>) {
+                value["points"] = points_json(shape_value.points);
             }
         },
         shape);
@@ -283,7 +296,79 @@ Shape shape_from_json(const Json& value, const std::string& context)
     if (type == "point") {
         return Point{read_point(required(value, "position", context), context + ".position")};
     }
+    if (type == "circle") {
+        Circle circle;
+        circle.center = read_point(required(value, "center", context), context + ".center");
+        circle.radius = read_double(required(value, "radius", context), context + ".radius");
+        return circle;
+    }
+    if (type == "arc") {
+        Arc arc;
+        arc.center = read_point(required(value, "center", context), context + ".center");
+        arc.radius = read_double(required(value, "radius", context), context + ".radius");
+        arc.start_angle =
+            read_double(required(value, "start_angle", context), context + ".start_angle");
+        arc.end_angle =
+            read_double(required(value, "end_angle", context), context + ".end_angle");
+        return arc;
+    }
+    if (type == "polyline") {
+        Polyline polyline;
+        polyline.points =
+            read_points(required(value, "points", context), context + ".points");
+        polyline.closed = read_bool(required(value, "closed", context), context + ".closed");
+        return polyline;
+    }
+    if (type == "spline") {
+        Spline spline;
+        spline.points =
+            read_points(required(value, "points", context), context + ".points");
+        return spline;
+    }
     fail_json(context + " has unsupported body shape type '" + type + "'");
+}
+
+Style read_style(const Json& value, const std::string& context)
+{
+    Style style;
+    style.stroke_color = read_u32(required(value, "stroke_color", context),
+                                  context + ".stroke_color");
+    style.fill_color = read_u32(required(value, "fill_color", context), context + ".fill_color");
+    style.line_width =
+        read_double(required(value, "line_width", context), context + ".line_width");
+    if (!is_valid(style)) {
+        fail_json(context + ".line_width must be finite and non-negative");
+    }
+    return style;
+}
+
+Json style_json(const Style& style)
+{
+    return Json{
+        {"stroke_color", style.stroke_color},
+        {"fill_color", style.fill_color},
+        {"line_width", style.line_width},
+    };
+}
+
+Json styled_shape_json(const StyledShape& shape)
+{
+    Json value = shape_json(shape.shape);
+    value["style"] = style_json(shape.style);
+    return value;
+}
+
+StyledShape styled_shape_from_json(const Json& value, const std::string& context,
+                                   const Style& fallback)
+{
+    StyledShape result;
+    result.shape = shape_from_json(value, context);
+    if (const auto iterator = value.find("style"); iterator != value.end()) {
+        result.style = read_style(*iterator, context + ".style");
+    } else {
+        result.style = fallback;
+    }
+    return result;
 }
 
 void write_pin_fields(Json& value, const Pin& pin)

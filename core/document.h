@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/object.h"
+#include "core/symbol_registry.h"
 #include "core/page.h"
 
 #include <cstddef>
@@ -41,6 +42,10 @@ public:
 
     [[nodiscard]] const Object* find(ObjectId id) const noexcept;
     [[nodiscard]] const ObjectMap& objects() const noexcept { return objects_; }
+    // 文档级符号缓存：加载/粘贴后按内容去重，实例只持共享 section。
+    [[nodiscard]] const SymbolRegistry& symbol_registry() const noexcept {
+        return symbol_registry_;
+    }
 
     // 返回 parent_id 指向 id 的子对象（当前即 Component 下的 Pin）。
     [[nodiscard]] std::vector<ObjectId> children_of(ObjectId id) const;
@@ -79,12 +84,15 @@ public:
 private:
     [[nodiscard]] ChangeSet no_change() const noexcept;
     void index_object(const Object& object);
+    void share_symbol_body(Entity& entity);
+    void share_symbol_body(Component& component);
     void unindex_object(const Object& object);
     void index_reference(const std::string& reference);
     void unindex_reference(const std::string& reference);
     void insert_child(ObjectId parent_id, ObjectId child_id);
 
     ObjectMap objects_;
+    SymbolRegistry symbol_registry_;
     // children_ / parent_of_ 是 objects_ 的派生索引：Pin→Component、
     // SheetEntry→SheetSymbol；所有写路径必须成对维护。
     std::unordered_map<ObjectId, std::vector<ObjectId>> children_;

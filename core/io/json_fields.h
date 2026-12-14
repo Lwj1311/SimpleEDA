@@ -49,9 +49,19 @@ std::string_view port_direction_name(PortDirection direction) noexcept;
 // direction 为可选字段，缺省按无源处理。
 PortDirection read_port_direction(const Json& value, const std::string& context);
 
-// Component.body 中的装饰图元：Shape 目前只有 line / rectangle / point 三种。
+// Component.body 中的装饰图元。
 Json shape_json(const Shape& shape);
 Shape shape_from_json(const Json& value, const std::string& context);
+
+// 样式字段。图纸与元器件库共用，保证同一套校验与写出格式。
+Style read_style(const Json& value, const std::string& context);
+Json style_json(const Style& style);
+
+// 逐图元样式。style 子对象可选：旧文件缺失时用 fallback（对象级样式）；
+// 写出时总是带上 style，避免新文件再依赖回退。
+Json styled_shape_json(const StyledShape& shape);
+StyledShape styled_shape_from_json(const Json& value, const std::string& context,
+                                   const Style& fallback);
 
 // Pin 的公共字段（不含 parent_id），原理图对象表与元器件库共用。
 void write_pin_fields(Json& value, const Pin& pin);

@@ -18,7 +18,7 @@ Component make_resistor(const Point2& position, const std::string& reference = "
     component.position = position;
     component.reference = reference;
     component.value = "10k";
-    component.body = {Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}};
+    component.set_shapes({Rectangle{Point2(-2.54, -1.27), Vector2(5.08, 2.54)}});
     return component;
 }
 
@@ -103,8 +103,8 @@ TEST(DocumentComponentTest, InvalidInputRollsBackWithoutRevision)
     EXPECT_EQ(document.next_id().value, 1u);
 
     auto broken = make_resistor(Point2(0.0, 0.0));
-    broken.body.push_back(Rectangle{Point2(std::numeric_limits<double>::quiet_NaN(), 0.0),
-                                    Vector2(1.0, 1.0)});
+    broken.set_shapes({Rectangle{Point2(std::numeric_limits<double>::quiet_NaN(), 0.0),
+                                 Vector2(1.0, 1.0)}});
     EXPECT_THROW(document.add_component(broken, {}), std::invalid_argument);
     EXPECT_TRUE(document.empty());
     EXPECT_EQ(document.revision(), 0u);

@@ -93,6 +93,8 @@ inline std::optional<eda::core::Point2> anchor_point(
                     for (const auto& point : value.points) {
                         consider(point);
                     }
+                } else if constexpr (std::is_same_v<T, eda::core::Pin>) {
+                    consider(value.position);
                 } else if constexpr (std::is_same_v<T, eda::core::Point> ||
                                      std::is_same_v<T, eda::core::Junction> ||
                                      std::is_same_v<T, eda::core::NetLabel> ||

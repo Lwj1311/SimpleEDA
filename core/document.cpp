@@ -142,6 +142,14 @@ Document::Document(const std::vector<Object>& objects, ObjectId next_id) {
         (void)id;
         index_object(object);
     }
+    // 载入后立即按内容去重：多实例同一符号共用一个 section。
+    for (auto& [id, object] : objects_) {
+        (void)id;
+        if (Component* component = std::get_if<Component>(&object.entity);
+            component != nullptr && component->section_body != nullptr) {
+            component->section_body = symbol_registry_.intern(*component->section_body);
+        }
+    }
     next_id_ = next_id;
 }
 
@@ -149,6 +157,20 @@ const Object* Document::find(ObjectId id) const noexcept {
     const auto iterator = objects_.find(id);
     return iterator == objects_.end() ? nullptr : &iterator->second;
 }
+
+void Document::share_symbol_body(Component& component) {
+    if (component.section_body != nullptr) {
+        component.section_body = symbol_registry_.intern(*component.section_body);
+    }
+}
+
+void Document::share_symbol_body(Entity& entity) {
+    if (Component* component = std::get_if<Component>(&entity); component != nullptr) {
+        share_symbol_body(*component);
+    }
+}
+
+
 
 std::vector<ObjectId> Document::children_of(ObjectId id) const {
     const auto iterator = children_.find(id);
@@ -281,6 +303,7 @@ ChangeSet Document::no_change() const noexcept {
 }
 
 ChangeSet Document::add(Entity entity, Style style) {
+    share_symbol_body(entity);
     if (!is_valid(entity) || !is_valid(style)) {
         throw std::invalid_argument("Cannot add invalid entity or style");
     }
@@ -301,6 +324,7 @@ ChangeSet Document::add(Entity entity, Style style) {
 }
 
 ChangeSet Document::add_component(Component component, std::vector<Pin> pins) {
+    share_symbol_body(component);
     if (!is_valid(component)) {
         throw std::invalid_argument("Cannot add an invalid component");
     }
@@ -637,7 +661,9 @@ ChangeSet Document::update(const std::vector<Object>& objects) {
     ObjectMap requested;
     for (const Object& object : objects) {
         validate_object(object);
-        if (!requested.emplace(object.id, object).second) {
+        Object shared = object;
+        share_symbol_body(shared.entity);
+        if (!requested.emplace(shared.id, std::move(shared)).second) {
             throw std::invalid_argument("Duplicate object ID in update");
         }
     }

@@ -17,7 +17,7 @@ Component make_component(double x = 0.0, double y = 0.0) {
     component.reference = "U1";
     component.value = "10k";
     component.footprint = "0603";
-    component.body.push_back(Rectangle{Point2(-2.0, -1.0), Vector2(4.0, 2.0)});
+    component.set_shapes({Rectangle{Point2(-2.0, -1.0), Vector2(4.0, 2.0)}});
     return component;
 }
 
@@ -74,7 +74,8 @@ TEST(ObjectModelTest, TranslateMovesWireEndpointsAndComponentOrigin) {
     EXPECT_DOUBLE_EQ(component.position.x(), 3.0);
     EXPECT_DOUBLE_EQ(component.position.y(), 4.0);
     // body 为本地坐标，不随平移改变。
-    EXPECT_DOUBLE_EQ(std::get<Rectangle>(component.body.front()).position.x(), -2.0);
+    EXPECT_DOUBLE_EQ(std::get<Rectangle>(component.body_shapes().front().shape).position.x(),
+                     -2.0);
 
     Entity wire_entity = Wire{Point2(0, 0), Point2(1, 0)};
     translate(wire_entity, Vector2(2.0, 0.0));

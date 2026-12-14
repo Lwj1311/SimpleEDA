@@ -23,7 +23,7 @@ core::LibrarySymbol to_symbol(const COMPONENT_TEMPLATE& item)
     symbol.value = item.prototype.value;
     symbol.footprint = item.prototype.footprint;
     symbol.manufacturer_part_number = item.prototype.manufacturer_part_number;
-    symbol.body = item.prototype.body;
+    symbol.body = item.prototype.body_shapes();
     symbol.pins = item.pins;
     return symbol;
 }
@@ -43,7 +43,7 @@ COMPONENT_TEMPLATE to_template(const core::LibrarySymbol& symbol)
     item.prototype.value = symbol.value;
     item.prototype.footprint = symbol.footprint;
     item.prototype.manufacturer_part_number = symbol.manufacturer_part_number;
-    item.prototype.body = symbol.body;
+    item.prototype.set_styled_shapes(symbol.body);
     item.pins = symbol.pins;
     return item;
 }

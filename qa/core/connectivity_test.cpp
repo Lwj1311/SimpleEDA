@@ -13,7 +13,7 @@ namespace {
 Component make_component() {
     Component component;
     component.reference = "U1";
-    component.body.push_back(Rectangle{Point2(-2.0, -2.0), Vector2(4.0, 4.0)});
+    component.set_shapes({Rectangle{Point2(-2.0, -2.0), Vector2(4.0, 4.0)}});
     return component;
 }
 

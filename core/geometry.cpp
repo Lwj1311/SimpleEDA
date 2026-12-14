@@ -121,6 +121,8 @@ PinOrientation transform_orientation(PinOrientation orientation,
 
 namespace {
 
+Rect2 points_bounds(const std::vector<Point2>& points) noexcept;
+
 Rect2 transformed_bounds(const Line& value,
                          const Point2& origin,
                          double rotation,
@@ -154,6 +156,56 @@ Rect2 transformed_bounds(const Point& value,
                          bool mirrored) noexcept {
     const Point2 position = origin + transform_local(value.position, rotation, mirrored);
     return Rect2(position, position);
+}
+
+Rect2 transformed_bounds(const Circle& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    const Point2 center = origin + transform_local(value.center, rotation, mirrored);
+    const Vector2 half = Vector2::Constant(value.radius);
+    return Rect2(center - half, center + half);
+}
+
+Rect2 transformed_bounds(const Arc& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    const Point2 center = origin + transform_local(value.center, rotation, mirrored);
+    double start = value.start_angle;
+    double end = value.end_angle;
+    if (mirrored) {
+        // 关于 x 轴镜像：a -> 180° - a；起止交换以保持同一段弧。
+        start = 180.0 - value.end_angle;
+        end = 180.0 - value.start_angle;
+    }
+    start += rotation;
+    end += rotation;
+    return points_bounds(sample_arc(center, value.radius, start, end, 96));
+}
+
+Rect2 transformed_bounds(const Polyline& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    std::vector<Point2> points;
+    points.reserve(value.points.size());
+    for (const Point2& point : value.points) {
+        points.push_back(origin + transform_local(point, rotation, mirrored));
+    }
+    return points_bounds(points);
+}
+
+Rect2 transformed_bounds(const Spline& value,
+                         const Point2& origin,
+                         double rotation,
+                         bool mirrored) noexcept {
+    std::vector<Point2> points;
+    points.reserve(value.points.size());
+    for (const Point2& point : value.points) {
+        points.push_back(origin + transform_local(point, rotation, mirrored));
+    }
+    return points_bounds(sample_spline(points));
 }
 
 } // namespace
@@ -295,9 +347,9 @@ namespace {
 Rect2 component_world_bounds(const Component& component) noexcept {
     Rect2 result;
     bool has_geometry = false;
-    for (const Shape& local : component.body) {
-        const Rect2 world = transformed_bounds(local, component.position, component.rotation,
-                                               component.mirrored);
+    for (const StyledShape& local : component.body_shapes()) {
+        const Rect2 world = transformed_bounds(local.shape, component.position,
+                                               component.rotation, component.mirrored);
         if (world.isEmpty()) {
             continue;
         }
@@ -501,8 +553,8 @@ bool is_valid(const Component& value) noexcept {
     if (!value.position.allFinite() || !std::isfinite(value.rotation)) {
         return false;
     }
-    for (const Shape& local : value.body) {
-        if (!is_valid(local)) {
+    for (const StyledShape& local : value.body_shapes()) {
+        if (!is_valid(local.shape) || !is_valid(local.style)) {
             return false;
         }
     }

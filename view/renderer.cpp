@@ -155,7 +155,7 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
         return;
     }
     const auto stroke = selected ? 0xFF00A6A6 : style.stroke_color;
-    std::visit([this, &style, stroke](const auto& value) {
+    std::visit([this, &style, stroke, selected](const auto& value) {
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, eda::core::Line>) {
             set_color(stroke);
@@ -205,7 +205,7 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
         } else if constexpr (std::is_same_v<T, eda::core::Spline>) {
             draw_polyline(eda::core::sample_spline(value.points), false, style, stroke);
         } else if constexpr (std::is_same_v<T, eda::core::Component>) {
-            draw_component(value, style, stroke);
+            draw_component(value, style, stroke, selected);
         } else if constexpr (std::is_same_v<T, eda::core::Pin>) {
             draw_pin(value, style, stroke);
         } else if constexpr (std::is_same_v<T, eda::core::Wire>) {
@@ -365,16 +365,20 @@ void RENDERER::draw_polyline(const std::vector<eda::core::Point2>& points, bool 
 }
 
 void RENDERER::draw_component(const eda::core::Component& component,
-                              const eda::core::Style& style,
-                              std::uint32_t stroke)
+                              const eda::core::Style& object_style,
+                              std::uint32_t selected_stroke, bool selected)
 {
+    (void)object_style; // 逐图元样式已覆盖对象级样式。
     const auto world = [&component](const eda::core::Point2& local) -> eda::core::Point2 {
         return component.position +
                eda::core::transform_local(local, component.rotation, component.mirrored);
     };
 
-    for (const eda::core::Shape& shape : component.body) {
-        std::visit([this, &style, stroke, &world](const auto& value) {
+    for (const eda::core::StyledShape& item : component.body_shapes()) {
+        const eda::core::Style& style = item.style;
+        const std::uint32_t stroke =
+            selected ? selected_stroke : item.style.stroke_color;
+        std::visit([this, &style, stroke, &world, &component](const auto& value) {
             using T = std::decay_t<decltype(value)>;
             if constexpr (std::is_same_v<T, eda::core::Line>) {
                 const auto start = world(value.start);
@@ -409,6 +413,36 @@ void RENDERER::draw_component(const eda::core::Component& component,
                     }
                     glEnd();
                 }
+            } else if constexpr (std::is_same_v<T, eda::core::Circle>) {
+                const auto center = world(value.center);
+                draw_polyline(eda::core::sample_arc(center, value.radius, 0.0, 360.0, 64), true,
+                              style, stroke);
+            } else if constexpr (std::is_same_v<T, eda::core::Arc>) {
+                const auto center = world(value.center);
+                double start = value.start_angle;
+                double end = value.end_angle;
+                if (component.mirrored) {
+                    start = 180.0 - value.end_angle;
+                    end = 180.0 - value.start_angle;
+                }
+                start += component.rotation;
+                end += component.rotation;
+                draw_polyline(eda::core::sample_arc(center, value.radius, start, end, 48), false,
+                              style, stroke);
+            } else if constexpr (std::is_same_v<T, eda::core::Polyline>) {
+                std::vector<eda::core::Point2> points;
+                points.reserve(value.points.size());
+                for (const auto& point : value.points) {
+                    points.push_back(world(point));
+                }
+                draw_polyline(points, value.closed, style, stroke);
+            } else if constexpr (std::is_same_v<T, eda::core::Spline>) {
+                std::vector<eda::core::Point2> points;
+                points.reserve(value.points.size());
+                for (const auto& point : value.points) {
+                    points.push_back(world(point));
+                }
+                draw_polyline(eda::core::sample_spline(points), false, style, stroke);
             } else {
                 const auto position = world(value.position);
                 set_color(stroke);
@@ -417,7 +451,7 @@ void RENDERER::draw_component(const eda::core::Component& component,
                 glVertex2d(position.x(), position.y());
                 glEnd();
             }
-        }, shape);
+        }, item.shape);
     }
 }
 

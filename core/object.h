@@ -8,9 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -123,7 +125,59 @@ struct Spline {
     }
 };
 
-using Shape = std::variant<Line, Rectangle, Point>;
+template <class... Types>
+struct TypeList {
+    static constexpr std::size_t size = sizeof...(Types);
+};
+
+template <class... Types>
+constexpr std::variant<Types...> make_variant(TypeList<Types...>) noexcept {
+    return {};
+}
+
+// 几何图元的单一清单：Shape / Entity 都从这里派生，新增图元只改这一处。
+using GeometryList = TypeList<Line, Rectangle, Point, Circle, Arc, Polyline, Spline>;
+using Geometry = decltype(make_variant(GeometryList{}));
+
+// 兼容旧名字：所有既有调用点继续用 Shape。
+using Shape = Geometry;
+
+// 一个图元 + 它自己的样式；符号 body 逐图元配色。
+struct StyledShape {
+    Shape shape;
+    Style style;
+
+    bool operator==(const StyledShape&) const = default;
+};
+
+// 一个可实例化的符号单元。实例只持 shared_ptr，不内联复制图元。
+struct SymbolSection {
+    std::string name;
+    std::vector<StyledShape> body;
+
+    bool operator==(const SymbolSection&) const = default;
+};
+
+[[nodiscard]] inline std::shared_ptr<const SymbolSection>
+make_symbol_section(std::vector<StyledShape> body, std::string name = {}) {
+    SymbolSection section;
+    section.name = std::move(name);
+    section.body = std::move(body);
+    return std::make_shared<const SymbolSection>(std::move(section));
+}
+
+// 内容比较：两个实例可能引用不同 section 对象但几何相同。
+[[nodiscard]] inline bool
+symbol_sections_equal(const std::shared_ptr<const SymbolSection>& first,
+                      const std::shared_ptr<const SymbolSection>& second) noexcept {
+    if (first == second) {
+        return true;
+    }
+    if (first == nullptr || second == nullptr) {
+        return false;
+    }
+    return *first == *second;
+}
 
 // --- 电气语义类型 ---
 
@@ -161,7 +215,8 @@ struct Pin {
     }
 };
 
-// 元器件实例：符号装饰图形内联在 body，引脚作为独立子对象通过 parent_id 关联。
+// 元器件实例：符号装饰图形引用共享的 SymbolSection，引脚作为独立子对象
+// 通过 parent_id 关联；实例本身不内联 body。
 struct Component {
     Point2 position = Point2::Zero();   // 世界原点
     double rotation = 0.0;              // 角度（预留，90° 倍数）
@@ -170,9 +225,29 @@ struct Component {
     std::string value;                  // 值，如 "10k"
     std::string footprint;              // 封装，如 "0603"
     std::string manufacturer_part_number;
-    // 库符号 ID（如 builtin.resistor）；符号几何仍内联在 body。
+    // 库符号 ID（如 builtin.resistor）。
     std::string symbol;
-    std::vector<Shape> body;            // 符号外形装饰图形（本地坐标，随 position/rotation 变换）
+    // 共享符号外形（本地坐标，随 position/rotation 变换）。
+    std::shared_ptr<const SymbolSection> section_body;
+
+    [[nodiscard]] const std::vector<StyledShape>& body_shapes() const noexcept {
+        static const std::vector<StyledShape> empty;
+        return section_body == nullptr ? empty : section_body->body;
+    }
+
+    // 便捷入口：给每个图元套同一个样式。
+    void set_shapes(std::vector<Shape> shapes, Style style = {}) {
+        std::vector<StyledShape> styled;
+        styled.reserve(shapes.size());
+        for (Shape& shape : shapes) {
+            styled.push_back(StyledShape{std::move(shape), style});
+        }
+        section_body = make_symbol_section(std::move(styled));
+    }
+
+    void set_styled_shapes(std::vector<StyledShape> shapes) {
+        section_body = make_symbol_section(std::move(shapes));
+    }
 
     bool operator==(const Component& other) const noexcept {
         return position.x() == other.position.x() && position.y() == other.position.y() &&
@@ -180,7 +255,8 @@ struct Component {
                reference == other.reference && value == other.value &&
                footprint == other.footprint &&
                manufacturer_part_number == other.manufacturer_part_number &&
-               symbol == other.symbol && body == other.body;
+               symbol == other.symbol &&
+               symbol_sections_equal(section_body, other.section_body);
     }
 };
 
@@ -490,11 +566,6 @@ concept Primitive = std::is_nothrow_move_constructible_v<T> &&
                         translate(mutable_value, delta);
                     };
 
-template <class... Types>
-struct TypeList {
-    static constexpr std::size_t size = sizeof...(Types);
-};
-
 template <class List>
 struct all_primitives;
 
@@ -502,11 +573,25 @@ template <class... Types>
 struct all_primitives<TypeList<Types...>>
     : std::bool_constant<(Primitive<Types> && ...)> {};
 
-// Shape 当前只容纳基础几何图元；P3 扩充时只需在这里加名字，
-// 下面按元素重载缺项会在编译期失败。
-using GeometryList = TypeList<Line, Rectangle, Point, Circle, Arc, Polyline, Spline>;
 static_assert(all_primitives<GeometryList>::value,
               "GeometryList 中有类型不满足 Primitive 契约");
+
+template <class T, class V>
+inline constexpr bool variant_has = false;
+
+template <class T, class... Ts>
+inline constexpr bool variant_has<T, std::variant<Ts...>> =
+    (std::is_same_v<T, Ts> || ...);
+
+template <class List, class V>
+struct subset_of;
+
+template <class... Types, class V>
+struct subset_of<TypeList<Types...>, V>
+    : std::bool_constant<(variant_has<Types, V> && ...)> {};
+
+static_assert(subset_of<GeometryList, Entity>::value,
+              "Geometry 的每个成员都必须也是 Entity 的成员");
 
 // 类型名表与 Entity 的 variant 顺序一一对应；漏写、多写或顺序错位都会在
 // 下面的 static_assert 或运行期测试中暴露。

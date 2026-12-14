@@ -85,12 +85,13 @@ LibrarySymbol read_symbol(const Json& value, std::size_t index)
     const Json& body = optional_array(value, "body", context);
     symbol.body.reserve(body.size());
     for (std::size_t shape_index = 0; shape_index < body.size(); ++shape_index) {
-        Shape shape = shape_from_json(body[shape_index],
-                                      context + ".body[" + std::to_string(shape_index) + "]");
-        if (!is_valid(shape)) {
+        StyledShape styled = styled_shape_from_json(
+            body[shape_index], context + ".body[" + std::to_string(shape_index) + "]",
+            Style{});
+        if (!is_valid(styled.shape) || !is_valid(styled.style)) {
             fail(context + ".body[" + std::to_string(shape_index) + "] is not a valid shape");
         }
-        symbol.body.push_back(std::move(shape));
+        symbol.body.push_back(std::move(styled));
     }
 
     const Json& pins = optional_array(value, "pins", context);
@@ -120,8 +121,8 @@ Json symbol_json(const LibrarySymbol& symbol)
     value["manufacturer_part_number"] = symbol.manufacturer_part_number;
 
     Json body = Json::array();
-    for (const Shape& shape : symbol.body) {
-        body.push_back(shape_json(shape));
+    for (const StyledShape& shape : symbol.body) {
+        body.push_back(styled_shape_json(shape));
     }
     value["body"] = std::move(body);
 

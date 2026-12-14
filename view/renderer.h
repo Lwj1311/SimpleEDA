@@ -26,7 +26,7 @@ public:
 private:
     void fill_rect(const eda::core::Rect2& rect, std::uint32_t rgba);
     void draw_component(const eda::core::Component& component, const eda::core::Style& style,
-                        std::uint32_t stroke);
+                        std::uint32_t stroke, bool selected);
     void draw_pin(const eda::core::Pin& pin, const eda::core::Style& style, std::uint32_t stroke);
     void draw_polyline(const std::vector<eda::core::Point2>& points, bool closed,
                        const eda::core::Style& style, std::uint32_t stroke);

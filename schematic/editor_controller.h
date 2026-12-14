@@ -51,6 +51,8 @@ public:
     eda::core::ObjectId add_line(const eda::core::Point2& start, const eda::core::Point2& end);
     eda::core::ObjectId add_rectangle(const eda::core::Point2& first, const eda::core::Point2& second);
     eda::core::ObjectId add_point(const eda::core::Point2& position);
+    // 符号编辑器专用：新增无父对象的引脚（仅 DocumentKind::Symbol 允许）。
+    eda::core::ObjectId add_symbol_pin(const eda::core::Pin& pin);
     // 放置网络标签；text 为空时忽略。
     eda::core::ObjectId add_net_label(const std::string& text, const eda::core::Point2& position);
     // 放置端口；name 为空时忽略。端口与网络标签一样命名所在网络，且端口名优先。

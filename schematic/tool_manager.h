@@ -44,6 +44,8 @@ public:
     QAction* bus_entry_action() const { return m_draw_bus_entry; }
     QAction* no_connect_action() const { return m_no_connect; }
     QAction* orthogonal_action() const { return m_orthogonal; }
+    // 符号编辑器专用：引脚放置工具。
+    QAction* pin_action() const { return m_place_pin; }
     // 正交走线模式：开启后布线/端点拖拽约束到水平、垂直或 45°。
     bool orthogonal_mode() const;
     const SNAP_SETTINGS& snap_settings() const { return m_snap_settings; }
@@ -54,6 +56,8 @@ public:
     void activate_select();
     void activate_wire();
     void activate_net_label();
+    // 进入引脚放置态（仅符号编辑器）。
+    void activate_pin();
     // 装载内置库第 index 个模板并进入放置态。
     void activate_place(int index);
     // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
@@ -67,6 +71,9 @@ public:
     // 布线、网络标签、文字、端口、总线、空脚与器件/图纸符号放置。
     void set_symbol_toolset(bool symbol_mode);
     [[nodiscard]] bool symbol_toolset() const { return m_symbol_toolset; }
+    // 符号类别允许的引脚数：0 不限、正整数为上限、-1 表示不支持引脚。
+    void set_symbol_pin_limit(int limit) { m_symbol_pin_limit = limit; }
+    [[nodiscard]] int symbol_pin_limit() const { return m_symbol_pin_limit; }
 
 signals:
     void update_requested();
@@ -88,6 +95,7 @@ private:
     QAction* m_draw_bus_entry = nullptr;
     QAction* m_no_connect = nullptr;
     QAction* m_orthogonal = nullptr;
+    QAction* m_place_pin = nullptr;
     QAction* m_draw_line = nullptr;
     QAction* m_draw_circle = nullptr;
     QAction* m_draw_arc = nullptr;
@@ -98,6 +106,7 @@ private:
     QList<QAction*> m_place_actions;
     SNAP_SETTINGS m_snap_settings;
     bool m_symbol_toolset = false;
+    int m_symbol_pin_limit = 0;
 };
 
 #endif

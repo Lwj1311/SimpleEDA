@@ -192,6 +192,13 @@ eda::core::ObjectId EditorController::add_point(const eda::core::Point2& positio
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
 }
 
+eda::core::ObjectId EditorController::add_symbol_pin(const eda::core::Pin& pin)
+{
+    const auto change = m_history.add(m_document, pin);
+    publish_change(change);
+    return change.added.empty() ? eda::core::ObjectId{} : change.added.front();
+}
+
 eda::core::ObjectId EditorController::add_net_label(const std::string& text,
                                                     const eda::core::Point2& position)
 {

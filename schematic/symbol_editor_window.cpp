@@ -2,6 +2,8 @@
 
 #include "view/canvas.h"
 #include "core/io/symbol_library_json.h"
+#include "symbol_property_panel.h"
+#include "dialogs/general_property_panel.h"
 #include "tool_manager.h"
 
 #include <QAction>
@@ -12,6 +14,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QInputDialog>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -165,16 +168,22 @@ void SYMBOL_EDITOR_WINDOW::build_ui()
     auto* body = new QSplitter(Qt::Horizontal, splitter);
     body->addWidget(m_tabs);
 
-    // 右侧属性面板占位；P6 换绑具体的类别面板。
-    auto* property = new QWidget(body);
-    auto* property_layout = new QVBoxLayout(property);
-    auto* property_title = new QLabel(tr("属性"), property);
-    property_title->setStyleSheet(QStringLiteral("font-weight: 600;"));
-    property_layout->addWidget(property_title);
-    property_layout->addWidget(new QLabel(tr("选中符号或图元后在此编辑。"), property));
-    property_layout->addStretch(1);
-    property->setMinimumWidth(240);
-    body->addWidget(property);
+    // 右侧属性面板：上层是符号定义（通用 + 类别专属字段），下层是选中图元/引脚的通用属性。
+    m_property_tabs = new QTabWidget(body);
+    m_properties = new SYMBOL_PROPERTY_PANEL(m_property_tabs);
+    m_object_properties = new GENERAL_PROPERTY_PANEL(nullptr, m_property_tabs);
+    m_property_tabs->addTab(m_properties, tr("符号"));
+    m_property_tabs->addTab(m_object_properties, tr("图元"));
+    m_property_tabs->setMinimumWidth(300);
+
+    connect(m_properties, &SYMBOL_PROPERTY_PANEL::edited, this, [this] {
+        if (m_tree_symbol < 0) {
+            return;
+        }
+        m_model.set_definition(m_tree_symbol, m_properties->current_definition());
+        rebuild_tree();
+    });
+    body->addWidget(m_property_tabs);
     body->setStretchFactor(0, 1);
     body->setStretchFactor(1, 0);
 
@@ -247,6 +256,8 @@ void SYMBOL_EDITOR_WINDOW::build_menus()
     auto* symbol_menu = menuBar()->addMenu(tr("&符号"));
     symbol_menu->addAction(tr("新建符号…"), this,
                            &SYMBOL_EDITOR_WINDOW::add_symbol_interactive);
+    symbol_menu->addAction(tr("重命名符号…"), this,
+                           &SYMBOL_EDITOR_WINDOW::rename_symbol_interactive);
     symbol_menu->addAction(tr("新增单元"), this,
                            &SYMBOL_EDITOR_WINDOW::add_section_interactive);
     symbol_menu->addAction(tr("删除单元"), this,
@@ -284,7 +295,7 @@ void SYMBOL_EDITOR_WINDOW::rebuild_toolbar(ToolController& tools)
     const QList<QAction*> actions = {
         tools.select_action(),    tools.line_action(),      tools.rectangle_action(),
         tools.circle_action(),    tools.arc_action(),       tools.polyline_action(),
-        tools.spline_action(),    tools.point_action(),
+        tools.spline_action(),    tools.point_action(),     tools.pin_action(),
     };
     for (QAction* action : actions) {
         if (action != nullptr) {
@@ -392,6 +403,18 @@ void SYMBOL_EDITOR_WINDOW::show_section(int symbol_index, int section_index)
         EditorController& editor = m_model.section_editor(symbol_index, section_index);
         auto* tools = new ToolController(editor, this);
         tools->set_symbol_toolset(true);
+        switch (m_model.definition(symbol_index).symbol_class) {
+        case eda::core::SymbolClass::Part:
+            tools->set_symbol_pin_limit(0);
+            break;
+        case eda::core::SymbolClass::Power:
+        case eda::core::SymbolClass::Port:
+            tools->set_symbol_pin_limit(1);
+            break;
+        case eda::core::SymbolClass::SheetFrame:
+            tools->set_symbol_pin_limit(-1);
+            break;
+        }
         auto* canvas = new CANVAS_SHOW(editor, *tools, m_tabs);
         canvas->set_canvas_mode(CanvasMode::Symbol);
         connect(canvas, &CANVAS_SHOW::coordinates_changed, this,
@@ -416,6 +439,12 @@ void SYMBOL_EDITOR_WINDOW::show_section(int symbol_index, int section_index)
     m_tree_section = section_index;
     m_tabs->setCurrentWidget(entry->canvas);
     rebuild_toolbar(*entry->tools);
+    if (m_properties != nullptr) {
+        m_properties->show_definition(m_model.definition(symbol_index));
+    }
+    if (m_object_properties != nullptr) {
+        m_object_properties->bind_editor(entry->tools->editor_ptr());
+    }
     entry->canvas->fit_content();
     statusBar()->showMessage(tr("%1 · %2")
                                  .arg(QString::fromStdString(
@@ -556,6 +585,26 @@ void SYMBOL_EDITOR_WINDOW::add_symbol_interactive()
     show_section(index, 0);
 }
 
+void SYMBOL_EDITOR_WINDOW::rename_symbol_interactive()
+{
+    if (m_tree_symbol < 0) {
+        return;
+    }
+    bool accepted = false;
+    const QString current = QString::fromStdString(m_model.definition(m_tree_symbol).name);
+    const QString name =
+        QInputDialog::getText(this, tr("重命名符号"), tr("名称"), QLineEdit::Normal, current,
+                              &accepted)
+            .trimmed();
+    if (!accepted || name.isEmpty()) {
+        return;
+    }
+    eda::core::SymbolDefinition definition = m_model.definition(m_tree_symbol);
+    definition.name = name.toStdString();
+    m_model.set_definition(m_tree_symbol, std::move(definition));
+    rebuild_tree();
+}
+
 void SYMBOL_EDITOR_WINDOW::add_section_interactive()
 {
     if (m_tree_symbol < 0) {
@@ -585,6 +634,14 @@ void SYMBOL_EDITOR_WINDOW::remove_section_interactive()
                                               tr("确定删除当前单元？此操作不可撤销。"));
     if (answer != QMessageBox::Yes) {
         return;
+    }
+    // 异质符号删掉中间单元会让后续单元的编号前移，提示用户检查引脚与入口。
+    const eda::core::SymbolDefinition& definition = m_model.definition(m_tree_symbol);
+    if (definition.unit_kind == eda::core::UnitKind::Heterogeneous &&
+        m_tree_section + 1 < m_model.section_count(m_tree_symbol)) {
+        QMessageBox::information(this, tr("删除单元"),
+                                 tr("该符号为异质多单元：删除后后续单元编号会前移，"
+                                    "请检查引脚与位号后缀。"));
     }
     if (m_model.remove_section(m_tree_symbol, m_tree_section)) {
         m_tree_section = 0;

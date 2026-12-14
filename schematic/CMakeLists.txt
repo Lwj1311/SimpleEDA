@@ -14,12 +14,14 @@ set(TOOL_MANAGER_SRC
     editor_controller.cpp
     symbol_editor_model.cpp
     symbol_editor_window.cpp
+    symbol_property_panel.cpp
     interactions/line_draw_action.cpp
     interactions/circle_draw_action.cpp
     interactions/arc_draw_action.cpp
     interactions/polyline_draw_action.cpp
     interactions/spline_draw_action.cpp
     interactions/point_draw_action.cpp
+    interactions/pin_place_action.cpp
     interactions/rect_draw_action.cpp
     interactions/select_action.cpp
     interactions/place_component_action.cpp

@@ -8,6 +8,7 @@
 #include "interactions/net_label_action.h"
 #include "interactions/no_connect_action.h"
 #include "interactions/place_component_action.h"
+#include "interactions/pin_place_action.h"
 #include "interactions/point_draw_action.h"
 #include "interactions/polyline_draw_action.h"
 #include "interactions/port_place_action.h"
@@ -50,12 +51,18 @@ ToolController::ToolController(EditorController* editor, QObject* parent)
     m_draw_spline = new QAction(QIcon(":/icon/spline.svg"), tr("Spline"), this);
     m_draw_rectangle = new QAction(QIcon(":/icon/rect.svg"), tr("Rectangle"), this);
     m_draw_point = new QAction(QIcon(":/icon/point.svg"), tr("Point"), this);
+    m_place_pin = new QAction(QIcon(":/icon/port.svg"), tr("Pin"), this);
+    m_place_pin->setToolTip(tr("放置引脚：按下定端点，拖拽定朝向与长度"));
+    // 仅符号编辑器使用，默认隐藏。
+    m_place_pin->setVisible(false);
+    m_place_pin->setEnabled(false);
 
     const QList<QAction*> actions = {m_select,        m_draw_wire,     m_draw_net_label,
-                                     m_draw_line,     m_draw_circle,   m_draw_arc,
-                                     m_draw_polyline, m_draw_spline,   m_draw_rectangle,
-                                     m_draw_point,    m_draw_text,     m_place_port,
-                                     m_draw_bus,      m_draw_bus_entry, m_no_connect};
+                                     m_place_pin,     m_draw_line,     m_draw_circle,
+                                     m_draw_arc,      m_draw_polyline, m_draw_spline,
+                                     m_draw_rectangle, m_draw_point,   m_draw_text,
+                                     m_place_port,    m_draw_bus,      m_draw_bus_entry,
+                                     m_no_connect};
     auto* group = new QActionGroup(this);
     group->setExclusive(true);
     for (QAction* action : actions) {
@@ -102,6 +109,7 @@ ToolController::ToolController(EditorController* editor, QObject* parent)
     connect(m_no_connect, &QAction::triggered, this, [this] {
         set_current_action(std::make_unique<NO_CONNECT_ACTION>(*this));
     });
+    connect(m_place_pin, &QAction::triggered, this, &ToolController::activate_pin);
 
     const auto& templates = component_templates();
     for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
@@ -191,6 +199,9 @@ void ToolController::set_symbol_toolset(bool symbol_mode)
         action->setVisible(!symbol_mode);
         action->setEnabled(!symbol_mode);
     }
+    // 引脚工具是符号编辑器专属，方向与上面相反。
+    m_place_pin->setVisible(symbol_mode);
+    m_place_pin->setEnabled(symbol_mode);
 
     // 当前工具被禁用时回落到选择工具，避免画布仍处于布线状态。
     if (symbol_mode && m_current_action &&
@@ -199,7 +210,16 @@ void ToolController::set_symbol_toolset(bool symbol_mode)
          m_draw_bus_entry->isChecked() || m_no_connect->isChecked())) {
         activate_select();
     }
+    if (!symbol_mode && m_place_pin->isChecked()) {
+        activate_select();
+    }
     refresh();
+}
+
+void ToolController::activate_pin()
+{
+    m_place_pin->setChecked(true);
+    set_current_action(std::make_unique<PIN_PLACE_ACTION>(*this));
 }
 
 void ToolController::activate_wire()

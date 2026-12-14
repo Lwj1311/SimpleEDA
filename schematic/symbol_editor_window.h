@@ -17,6 +17,8 @@ class QToolBar;
 class QTreeWidget;
 class QTreeWidgetItem;
 class CANVAS_SHOW;
+class GENERAL_PROPERTY_PANEL;
+class SYMBOL_PROPERTY_PANEL;
 class ToolController;
 
 class SYMBOL_EDITOR_WINDOW : public QMainWindow {
@@ -60,6 +62,7 @@ private:
     void show_section(int symbol_index, int section_index);
     void on_tree_current_changed(QTreeWidgetItem* current, QTreeWidgetItem* previous);
     void add_symbol_interactive();
+    void rename_symbol_interactive();
     void add_section_interactive();
     void remove_section_interactive();
     void remove_symbol_interactive();
@@ -73,6 +76,9 @@ private:
     QTreeWidget* m_tree = nullptr;
     QTabWidget* m_tabs = nullptr;
     QToolBar* m_toolbar = nullptr;
+    QTabWidget* m_property_tabs = nullptr;
+    SYMBOL_PROPERTY_PANEL* m_properties = nullptr;
+    GENERAL_PROPERTY_PANEL* m_object_properties = nullptr;
     QLabel* m_status_coordinates = nullptr;
 
     // 标签页按 (symbol, section) 复用，切换符号不会丢失工具与视图状态。

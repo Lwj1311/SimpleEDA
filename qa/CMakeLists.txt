@@ -33,6 +33,7 @@ add_executable(eda_editor_tests
     component_library_test.cpp
     snap_anchor_test.cpp
     symbol_editor_model_test.cpp
+    pin_place_action_test.cpp
     select_action_test.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
@@ -44,6 +45,7 @@ add_executable(eda_editor_tests
     ../schematic/interactions/polyline_draw_action.cpp
     ../schematic/interactions/spline_draw_action.cpp
     ../schematic/interactions/point_draw_action.cpp
+    ../schematic/interactions/pin_place_action.cpp
     ../schematic/interactions/rect_draw_action.cpp
     ../schematic/interactions/select_action.cpp
     ../schematic/interactions/place_component_action.cpp
@@ -73,6 +75,7 @@ gtest_discover_tests(eda_editor_tests DISCOVERY_TIMEOUT 60
 add_executable(eda_view_tests
     view/canvas_drag_test.cpp
     view/canvas_symbol_mode_test.cpp
+    view/symbol_property_panel_test.cpp
     view/view_manager_test.cpp
     view/document_manager_test.cpp
     dialogs/component_library_panel_test.cpp
@@ -93,12 +96,14 @@ add_executable(eda_view_tests
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
     ../schematic/component_library.cpp
+    ../schematic/symbol_property_panel.cpp
     ../schematic/interactions/line_draw_action.cpp
     ../schematic/interactions/circle_draw_action.cpp
     ../schematic/interactions/arc_draw_action.cpp
     ../schematic/interactions/polyline_draw_action.cpp
     ../schematic/interactions/spline_draw_action.cpp
     ../schematic/interactions/point_draw_action.cpp
+    ../schematic/interactions/pin_place_action.cpp
     ../schematic/interactions/rect_draw_action.cpp
     ../schematic/interactions/select_action.cpp
     ../schematic/interactions/place_component_action.cpp

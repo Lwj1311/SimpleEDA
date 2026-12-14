@@ -399,10 +399,10 @@ Document section_to_document(const SymbolSection& section);
 
 - 运行时：`component_templates()` = 内置模板 + 导入的扁平模板 + 已打开 `.sedalib` 的展平结果。
 - **拍平导出整个库**：遍历全部符号的全部 section。
-  - 普通符号 → 每个 section 一个模板。
+  - 普通符号 → 每个 section 一个模板（共用 `symbol_id`，靠 `section` 区分）。
   - 电源符号 → 一个模板（单引脚、power 类型）。
   - 端口符号 / 图框符号 → **扁平格式无法表达**（没有 `Port` / `SheetSymbol` 概念），**跳过并汇总提示**（"跳过 3 个端口符号、1 个图框符号"）。
-- 扁平格式 v2 无逐图元样式，导出时配色降级为单色，需在导出前明示。
+- 扁平格式 v2 的 `body` 已是 `StyledShape`，逐图元颜色/线宽可原样导出，**不再需要配色降级**。多单元用可选的 `section` / `section_count` / `section_suffix` 表达，缺省即单单元；导入按 `(symbol_id, section)` 合并。
 
 ### 6.2 电源符号的网络命名（新增规则）
 
@@ -548,6 +548,8 @@ UnitAssignment allocate_unit(std::string_view prefix, std::string_view symbol_id
 - `section >= section_count` → 告警（库重排或符号改版导致）。
 - 同一 `reference` 下两个实例 `section` 相同 → 告警（重复单元）。
 
+实现：`core/document_check.h` 的 `check_units(document)` 只读遍历，返回带组件 ID 的中文说明；`DOCUMENT_MANAGER::open_sheet` 打开成功后执行并存进上下文，`MainWindow` 弹一次「位号一致性告警」。
+
 ## 13. 改动清单
 
 | 文件 | 改动 | 风险 |
@@ -592,6 +594,8 @@ UnitAssignment allocate_unit(std::string_view prefix, std::string_view symbol_id
 | P3 | `PIN_PLACE_ACTION` + 属性面板 + 类别专属面板 + 图框入口编辑器 + 库级操作 | 能画四类符号并存盘 | 4 天 |
 | P4 | 位号模型（`section`/`suffix`/`reference_label`/`allocate_unit`）+ 放置分派 + 电源命名 + 库面板 | 放置即显示 `U1A` / `U1-1` | 6 天 |
 | P5 | 拍平导出 + 实例一致性校验 + 测试补全 + 文档 | — | 3 天 |
+
+阶段状态（P5 收尾后）：P0–P5 全部完成，对应路线图 P4–P8。拍平导出与校验的实现口径见 `development-roadmap.md` 的 P8 节；`12.3` 三项（单元交换、重新注解、ERC 完整性）仍为后续项。
 
 合计约 **26 个工作日**（单人，含测试；不含 12.3 与前置的图元契约阶段）。前置的 1.5 天（`shape-model-design.md` 阶段 1–2）是所有阶段的公共依赖，单列。
 

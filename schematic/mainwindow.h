@@ -102,6 +102,8 @@ private:
     // 把上下文的打开/脏状态同步到项目树。
     void sync_tree_state(DOCUMENT_CONTEXT* context);
     void sync_all_tree_states();
+    // 展示打开时的位号一致性告警（一次），随后清空避免重复弹窗。
+    void report_open_warnings(DOCUMENT_CONTEXT* context);
 
     // 项目生命周期。
     void start_untitled_project();

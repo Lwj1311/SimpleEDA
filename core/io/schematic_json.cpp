@@ -242,7 +242,12 @@ Object read_object(const Json& value, std::size_t index) {
     }
 
     const std::string type = read_string(required(value, "type", context), context + ".type");
-    object.style = read_style(required(value, "style", context), context + ".style");
+    // 旧文件可能没有 style：缺省用默认样式，不因此拒绝整个文件。
+    if (value.contains("style")) {
+        object.style = read_style(value.at("style"), context + ".style");
+    } else {
+        object.style = Style{};
+    }
     object.entity = read_entity(value, type, context, object.style);
 
     object.visible = read_bool(required(value, "visible", context), context + ".visible");

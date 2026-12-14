@@ -2,6 +2,8 @@
 
 #include "core/io/json_fields.h"
 
+#include "core/symbol_library.h"
+
 #include <fstream>
 #include <iterator>
 #include <utility>
@@ -81,6 +83,24 @@ LibrarySymbol read_symbol(const Json& value, std::size_t index)
     symbol.value = optional_string(value, "value", context);
     symbol.footprint = optional_string(value, "footprint", context);
     symbol.manufacturer_part_number = optional_string(value, "manufacturer_part_number", context);
+    // 多单元字段可选：旧文件缺省即单单元。
+    if (const auto iterator = value.find("section"); iterator != value.end()) {
+        symbol.section = static_cast<std::uint32_t>(read_u64(*iterator, context + ".section"));
+    }
+    if (const auto iterator = value.find("section_count"); iterator != value.end()) {
+        symbol.section_count =
+            static_cast<std::uint32_t>(read_u64(*iterator, context + ".section_count"));
+        if (symbol.section_count == 0) {
+            fail(context + ".section_count must be at least 1");
+        }
+    }
+    if (const auto iterator = value.find("section_suffix"); iterator != value.end()) {
+        symbol.section_suffix = section_suffix_style_from_name(
+            read_string(*iterator, context + ".section_suffix"));
+    }
+    if (symbol.section >= symbol.section_count) {
+        fail(context + ".section must be less than section_count");
+    }
 
     const Json& body = optional_array(value, "body", context);
     symbol.body.reserve(body.size());
@@ -119,6 +139,12 @@ Json symbol_json(const LibrarySymbol& symbol)
     value["value"] = symbol.value;
     value["footprint"] = symbol.footprint;
     value["manufacturer_part_number"] = symbol.manufacturer_part_number;
+    // 只在多单元时写出，保持单单元文件与旧版本一致。
+    if (symbol.section_count > 1) {
+        value["section"] = static_cast<std::uint64_t>(symbol.section);
+        value["section_count"] = static_cast<std::uint64_t>(symbol.section_count);
+        value["section_suffix"] = std::string(section_suffix_style_name(symbol.section_suffix));
+    }
 
     Json body = Json::array();
     for (const StyledShape& shape : symbol.body) {

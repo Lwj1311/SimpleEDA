@@ -5,6 +5,7 @@
 
 #include "core/object.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -30,6 +31,10 @@ struct LibrarySymbol {
     std::string manufacturer_part_number;
     std::vector<StyledShape> body;
     std::vector<Pin> pins;
+    // 多单元信息：扁平格式按「每单元一个条目」存放，缺省即单单元。
+    std::uint32_t section = 0;
+    std::uint32_t section_count = 1;
+    SectionSuffixStyle section_suffix = SectionSuffixStyle::Letter;
 };
 
 [[nodiscard]] std::string to_library_json(const std::vector<LibrarySymbol>& symbols,

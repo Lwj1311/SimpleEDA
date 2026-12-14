@@ -2,6 +2,7 @@
 #define COMPONENT_LIBRARY_H
 
 #include "core/object.h"
+#include "core/symbol_library.h"
 
 #include <QByteArray>
 #include <QMimeData>
@@ -164,6 +165,20 @@ inline const std::vector<COMPONENT_TEMPLATE>& builtin_component_templates()
 
 // 当前库（内置 + 导入）的可变模板列表；索引用于放置工具与拖拽 MIME 载荷。
 std::vector<COMPONENT_TEMPLATE>& component_templates();
+
+// 拍平符号库的结果：普通符号每个 section 一个模板，电源符号一个模板；
+// 端口/图框在扁平格式里没有对应物，跳过并计数，由 notes 汇总给界面。
+struct FLATTEN_RESULT {
+    std::vector<COMPONENT_TEMPLATE> templates;
+    int skipped_ports = 0;
+    int skipped_frames = 0;
+    std::vector<QString> notes;
+};
+
+FLATTEN_RESULT flatten_symbol_library(const eda::core::SymbolLibrary& library);
+
+// 按 (symbol_id, section) 合并模板：同键覆盖，否则追加。
+void merge_component_templates(std::vector<COMPONENT_TEMPLATE> incoming);
 
 // 元器件库 JSON 读写：format_version = 1；导入时按 symbol_id（缺失时按名称）覆盖同名符号。
 bool import_component_library(const QString& path, QString* error);

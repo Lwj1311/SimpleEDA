@@ -3,6 +3,8 @@
 #include "tool_manager.h"
 #include "view/canvas.h"
 
+#include "core/document_check.h"
+
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -70,6 +72,12 @@ DOCUMENT_CONTEXT* DOCUMENT_MANAGER::open_sheet(std::uint64_t sheet_id,
         if (!context->editor().open_file(absolute_path, error)) {
             return nullptr;
         }
+        // 打开即校验位号一致性：库改版/单元重排可能让旧图纸出现越界或重复单元。
+        QStringList warnings;
+        for (const eda::core::UnitIssue& issue : eda::core::check_units(context->editor().document())) {
+            warnings << QString::fromStdString(issue.message);
+        }
+        context->set_open_warnings(std::move(warnings));
     } else {
         context->editor().new_file();
     }

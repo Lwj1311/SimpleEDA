@@ -28,6 +28,7 @@ private:
     void apply_filter(const QString& text);
     void update_info();
     void import_library();
+    void import_symbol_library();
     void export_library();
     [[nodiscard]] static int index_of(const QTreeWidgetItem* item);
     [[nodiscard]] QPixmap render_thumbnail(const COMPONENT_TEMPLATE& item,

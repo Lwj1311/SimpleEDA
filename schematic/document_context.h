@@ -5,7 +5,9 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <cstdint>
+#include <utility>
 
 class CANVAS_SHOW;
 
@@ -30,6 +32,9 @@ public:
     QString absolute_path() const { return m_absolute_path; }
     void set_absolute_path(const QString& path);
     bool is_dirty() const { return m_editor.is_dirty(); }
+    // 打开时的位号一致性告警；为空表示无问题。
+    const QStringList& open_warnings() const { return m_open_warnings; }
+    void set_open_warnings(QStringList warnings) { m_open_warnings = std::move(warnings); }
     // 标签页标题：显示名 + 未保存时的星号。
     QString tab_title() const;
 
@@ -43,6 +48,7 @@ private:
     QString m_absolute_path;
     EditorController m_editor;
     CANVAS_SHOW* m_canvas = nullptr;
+    QStringList m_open_warnings;
 };
 
 #endif // DOCUMENT_CONTEXT_H

@@ -1719,6 +1719,28 @@ void MainWindow::on_project_command(PROJECT_TREE_COMMAND command, std::uint64_t 
     }
 }
 
+void MainWindow::report_open_warnings(DOCUMENT_CONTEXT* context)
+{
+    if (context == nullptr || context->open_warnings().isEmpty()) {
+        return;
+    }
+    QStringList warnings = context->open_warnings();
+    context->set_open_warnings({});
+    constexpr int kMaxShown = 8;
+    QString text = tr("图纸 %1 有 %2 处位号/单元问题：")
+                       .arg(context->display_name())
+                       .arg(warnings.size());
+    const int shown = std::min<int>(kMaxShown, static_cast<int>(warnings.size()));
+    for (int index = 0; index < shown; ++index) {
+        text += QStringLiteral("\n• ") + warnings.at(index);
+    }
+    if (warnings.size() > shown) {
+        text += tr("\n… 另有 %1 处未显示").arg(warnings.size() - shown);
+    }
+    text += tr("\n\n可在图纸中手动调整位号或单元，或从符号库重新放置。");
+    QMessageBox::warning(this, tr("位号一致性告警"), text);
+}
+
 void MainWindow::open_sheet_node(std::uint64_t node_id)
 {
     if (!m_project) {
@@ -1752,12 +1774,14 @@ void MainWindow::open_sheet_node(std::uint64_t node_id)
         return;
     }
     QString error;
-    if (m_documents->open_sheet(node_id, QString::fromStdString(node->name), absolute, &error) ==
-        nullptr) {
+    DOCUMENT_CONTEXT* context =
+        m_documents->open_sheet(node_id, QString::fromStdString(node->name), absolute, &error);
+    if (context == nullptr) {
         QMessageBox::critical(this, tr("打开图纸失败"), error);
         return;
     }
     m_project->active_sheet_id = node_id;
+    report_open_warnings(context);
 }
 
 void MainWindow::place_sheet_symbol()
@@ -2237,6 +2261,7 @@ void MainWindow::open_external_schematic(const QString& path)
         m_project->active_sheet_id = sheet_id;
         select_project_node(sheet_id);
     }
+    report_open_warnings(context);
 }
 
 void MainWindow::new_schematic(std::uint64_t parent_id)

@@ -1,6 +1,7 @@
 #include "component_library_panel.h"
 
 #include "component_library.h"
+#include "core/io/symbol_library_json.h"
 #include "tool_manager.h"
 #include <QApplication>
 #include <QDrag>
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <functional>
 #include <type_traits>
 #include <variant>
@@ -176,11 +178,15 @@ COMPONENT_LIBRARY_PANEL::COMPONENT_LIBRARY_PANEL(ToolController& tools, QWidget*
 
     auto* library_buttons = new QHBoxLayout;
     auto* import_button = new QPushButton(tr("导入库…"), this);
+    auto* import_symbol_button = new QPushButton(tr("导入符号库…"), this);
     auto* export_button = new QPushButton(tr("导出库…"), this);
     library_buttons->addWidget(import_button);
+    library_buttons->addWidget(import_symbol_button);
     library_buttons->addWidget(export_button);
     layout->addLayout(library_buttons);
     connect(import_button, &QPushButton::clicked, this, &COMPONENT_LIBRARY_PANEL::import_library);
+    connect(import_symbol_button, &QPushButton::clicked, this,
+            &COMPONENT_LIBRARY_PANEL::import_symbol_library);
     connect(export_button, &QPushButton::clicked, this, &COMPONENT_LIBRARY_PANEL::export_library);
 
     populate();
@@ -400,6 +406,33 @@ void COMPONENT_LIBRARY_PANEL::import_library()
     }
     populate();
     m_info->setText(tr("已导入：%1").arg(path));
+}
+
+void COMPONENT_LIBRARY_PANEL::import_symbol_library()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("导入符号库"), QString(),
+                                                     tr("符号库 (*.sedalib);;所有文件 (*.*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    eda::core::SymbolLibrary library;
+    try {
+        library = eda::core::load_symbol_library_json(std::filesystem::path(path.toStdWString()));
+    } catch (const std::exception& exception) {
+        QMessageBox::warning(this, tr("导入失败"), QString::fromUtf8(exception.what()));
+        return;
+    }
+    FLATTEN_RESULT flat = flatten_symbol_library(library);
+    const int template_count = static_cast<int>(flat.templates.size());
+    const std::vector<QString> notes = std::move(flat.notes);
+    merge_component_templates(std::move(flat.templates));
+    populate();
+
+    QString message = tr("已从 %1 展平 %2 个模板").arg(path).arg(template_count);
+    for (const QString& note : notes) {
+        message += QStringLiteral("\n• ") + note;
+    }
+    m_info->setText(message);
 }
 
 void COMPONENT_LIBRARY_PANEL::export_library()

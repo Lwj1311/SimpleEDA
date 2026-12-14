@@ -3,6 +3,7 @@ add_library(eda_core SHARED
     symbol_registry.cpp
     symbol_library.cpp
     document.cpp
+    document_check.cpp
     scene.cpp
     selection.cpp
     commands.cpp

@@ -1,6 +1,7 @@
 #include "core/io/schematic_json.h"
 
 #include "core/io/json_fields.h"
+#include "core/symbol_library.h"
 
 #include <cstdint>
 #include <fstream>
@@ -180,6 +181,24 @@ Entity read_entity(const Json& value, const std::string& type, const std::string
         if (value.contains("symbol")) {
             component.symbol = read_string(value.at("symbol"), context + ".symbol");
         }
+        // 多单元字段对旧文件可选：缺省即单单元。
+        if (value.contains("section")) {
+            component.section = static_cast<std::uint32_t>(value.at("section").get<int>());
+        }
+        if (value.contains("section_count")) {
+            component.section_count =
+                static_cast<std::uint32_t>(value.at("section_count").get<int>());
+        }
+        if (component.section_count == 0) {
+            fail(context + ".section_count must be positive");
+        }
+        if (component.section >= component.section_count) {
+            fail(context + ".section is out of range");
+        }
+        if (value.contains("section_suffix")) {
+            component.section_suffix = section_suffix_style_from_name(
+                read_string(value.at("section_suffix"), context + ".section_suffix"));
+        }
 
         const Json& body = required(value, "body", context);
         if (!body.is_array()) {
@@ -344,6 +363,10 @@ Json object_json(const Object& object) {
             value["footprint"] = entity.footprint;
             value["manufacturer_part_number"] = entity.manufacturer_part_number;
             value["symbol"] = entity.symbol;
+            value["section"] = entity.section;
+            value["section_count"] = entity.section_count;
+            value["section_suffix"] =
+                std::string(section_suffix_style_name(entity.section_suffix));
             Json body = Json::array();
             for (const StyledShape& shape : entity.body_shapes()) {
                 body.push_back(styled_shape_json(shape));

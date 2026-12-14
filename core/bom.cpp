@@ -73,15 +73,33 @@ std::string csv_escape(const std::string& field) {
     return escaped;
 }
 
+// 电源符号不进 BOM：位号为空，或带 Power 类型引脚。
+bool is_power_symbol(const Document& document, ObjectId id, const Component& component) {
+    if (component.reference.empty()) {
+        return true;
+    }
+    for (const ObjectId child_id : document.children_of(id)) {
+        const Object* child = document.find(child_id);
+        if (child == nullptr) {
+            continue;
+        }
+        if (const Pin* pin = std::get_if<Pin>(&child->entity)) {
+            if (pin->electrical_type == PinElectricalType::Power) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 std::vector<BomRow> derive_bom(const Document& document) {
     using GroupKey = std::tuple<std::string, std::string, std::string>;
     std::map<GroupKey, std::vector<std::string>> groups;
     for (const auto& [id, object] : document.objects()) {
-        (void)id;
         const Component* component = std::get_if<Component>(&object.entity);
-        if (component == nullptr) {
+        if (component == nullptr || is_power_symbol(document, id, *component)) {
             continue;
         }
         groups[GroupKey{component->value, component->footprint,

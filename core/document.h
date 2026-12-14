@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -77,6 +78,18 @@ public:
     ChangeSet transform_component(ObjectId id, double rotation, bool mirrored);
     // 扫描同前缀位号，返回下一个可用位号（如 "R1" 已存在则返回 "R2"）。
     [[nodiscard]] std::string next_reference(std::string_view prefix) const;
+    // 多单元位号分配：
+    // 1. 同 symbol 的已有基位号里，若目标 section 空闲则复用该基位号；
+    // 2. 否则用 next_reference 分配新基位号；
+    // 3. section 越界返回 nullopt（同一基位号的该单元已被占用时也会走新基位号）。
+    [[nodiscard]] std::optional<UnitAssignment> allocate_unit(std::string_view prefix,
+                                                             std::string_view symbol_id,
+                                                             std::uint32_t section,
+                                                             std::uint32_t section_count) const;
+    // 同质符号用：取已有基位号的第一个空闲单元；全部被占则新基位号的第 0 单元。
+    [[nodiscard]] std::optional<UnitAssignment> allocate_free_unit(
+        std::string_view prefix, std::string_view symbol_id,
+        std::uint32_t section_count) const;
     ChangeSet restore(Object object);
     ChangeSet restore(const std::vector<Object>& objects);
 

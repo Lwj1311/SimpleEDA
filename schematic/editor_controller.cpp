@@ -214,7 +214,8 @@ eda::core::ObjectId EditorController::add_net_label(const std::string& text,
 }
 
 eda::core::ObjectId EditorController::add_port(const std::string& name,
-                                               const eda::core::Point2& position)
+                                               const eda::core::Point2& position,
+                                               eda::core::PortDirection direction)
 {
     if (name.empty()) {
         return {};
@@ -222,6 +223,7 @@ eda::core::ObjectId EditorController::add_port(const std::string& name,
     eda::core::Port port;
     port.position = position;
     port.name = name;
+    port.direction = direction;
     const auto change = m_history.add(m_document, port);
     publish_change(change);
     return change.added.empty() ? eda::core::ObjectId{} : change.added.front();

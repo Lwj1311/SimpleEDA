@@ -181,6 +181,14 @@ void SYMBOL_EDITOR_WINDOW::build_ui()
             return;
         }
         m_model.set_definition(m_tree_symbol, m_properties->current_definition());
+        // 图框入口改动要立刻反映到该符号的所有 section 画布。
+        const auto& entries = m_model.definition(m_tree_symbol).frame_entries;
+        for (auto& [key, entry] : m_tab_entries) {
+            (void)key;
+            if (entry.symbol_index == m_tree_symbol && entry.canvas != nullptr) {
+                entry.canvas->set_frame_entries(entries);
+            }
+        }
         rebuild_tree();
     });
     body->addWidget(m_property_tabs);
@@ -445,6 +453,7 @@ void SYMBOL_EDITOR_WINDOW::show_section(int symbol_index, int section_index)
     if (m_object_properties != nullptr) {
         m_object_properties->bind_editor(entry->tools->editor_ptr());
     }
+    entry->canvas->set_frame_entries(m_model.definition(symbol_index).frame_entries);
     entry->canvas->fit_content();
     statusBar()->showMessage(tr("%1 · %2")
                                  .arg(QString::fromStdString(

@@ -82,6 +82,10 @@ struct SymbolLibrary {
 // 类别硬约束。返回空串表示通过，否则是可读错误。
 [[nodiscard]] std::string validate_symbol(const SymbolDefinition& symbol);
 
+// 图框入口在边框上的落点：edge 决定贴哪条边，offset 为沿该边自左/自下起的距离。
+// 画布绘制与 SheetEntry 生成共用这一个换算，避免两处口径漂移。
+[[nodiscard]] Point2 frame_entry_point(const FrameEntry& entry, const Rect2& frame);
+
 // 编辑态 Document ↔ 落盘 SymbolSection。只接受 7 种几何图元与 Pin。
 [[nodiscard]] SymbolSection section_from_document(const Document& document);
 [[nodiscard]] Document section_to_document(const SymbolSection& section);

@@ -534,6 +534,73 @@ std::string Document::next_reference(std::string_view prefix) const {
     return candidate;
 }
 
+std::optional<UnitAssignment> Document::allocate_unit(std::string_view prefix,
+                                                     std::string_view symbol_id,
+                                                     std::uint32_t section,
+                                                     std::uint32_t section_count) const {
+    if (section_count == 0 || section >= section_count) {
+        return std::nullopt;
+    }
+
+    // 收集该 symbol 每个基位号已占用的单元。基位号按出现顺序保留，
+    // 让先放置的器件优先扩充单元。
+    std::vector<std::string> order;
+    std::map<std::string, std::set<std::uint32_t>> used;
+    for (const auto& [id, object] : objects_) {
+        (void)id;
+        const auto* component = std::get_if<Component>(&object.entity);
+        if (component == nullptr || component->symbol != symbol_id ||
+            component->reference.empty()) {
+            continue;
+        }
+        auto [iterator, inserted] = used.try_emplace(component->reference);
+        if (inserted) {
+            order.push_back(component->reference);
+        }
+        iterator->second.insert(component->section);
+    }
+
+    for (const std::string& reference : order) {
+        if (!used[reference].contains(section)) {
+            return UnitAssignment{reference, section};
+        }
+    }
+    return UnitAssignment{next_reference(prefix), section};
+}
+
+std::optional<UnitAssignment> Document::allocate_free_unit(std::string_view prefix,
+                                                           std::string_view symbol_id,
+                                                           std::uint32_t section_count) const {
+    if (section_count == 0) {
+        return std::nullopt;
+    }
+
+    std::vector<std::string> order;
+    std::map<std::string, std::set<std::uint32_t>> used;
+    for (const auto& [id, object] : objects_) {
+        (void)id;
+        const auto* component = std::get_if<Component>(&object.entity);
+        if (component == nullptr || component->symbol != symbol_id ||
+            component->reference.empty()) {
+            continue;
+        }
+        auto [iterator, inserted] = used.try_emplace(component->reference);
+        if (inserted) {
+            order.push_back(component->reference);
+        }
+        iterator->second.insert(component->section);
+    }
+
+    for (const std::string& reference : order) {
+        for (std::uint32_t section = 0; section < section_count; ++section) {
+            if (!used[reference].contains(section)) {
+                return UnitAssignment{reference, section};
+            }
+        }
+    }
+    return UnitAssignment{next_reference(prefix), 0};
+}
+
 ChangeSet Document::restore(Object object) {
     return restore(std::vector<Object>{std::move(object)});
 }

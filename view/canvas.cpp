@@ -135,6 +135,9 @@ void CANVAS_SHOW::paintGL()
         draw_origin_marker();
     }
     draw_annotations(hidden);
+    if (!sheet_mode) {
+        draw_frame_entries();
+    }
     draw_snap_highlight();
 }
 
@@ -204,7 +207,7 @@ void CANVAS_SHOW::draw_annotations(const std::vector<eda::core::ObjectId>& hidde
                         QPointF anchor = anchor_of(
                             eda::core::Point2(bounds.center().x(), bounds.max().y()));
                         anchor.ry() -= 1.2 * m_view.scale();
-                        draw_centered(anchor, QString::fromStdString(value.reference));
+                        draw_centered(anchor, QString::fromStdString(eda::core::reference_label(value)));
                     }
                     if (!value.value.empty()) {
                         painter.setPen(selected ? selected_color : QColor(0x4A, 0x4A, 0x4A));
@@ -837,6 +840,84 @@ void CANVAS_SHOW::draw_origin_marker()
     painter.drawLine(QPointF(center.x(), center.y() - kArm),
                      QPointF(center.x(), center.y() + kArm));
     painter.drawEllipse(center, 3.0, 3.0);
+}
+
+void CANVAS_SHOW::set_frame_entries(std::vector<eda::core::FrameEntry> entries)
+{
+    m_frame_entries = std::move(entries);
+    update();
+}
+
+void CANVAS_SHOW::draw_frame_entries()
+{
+    if (m_frame_entries.empty()) {
+        return;
+    }
+    // 图框本体就是文档里唯一的矩形；取全部可见对象的并集作为边框。
+    eda::core::Rect2 frame;
+    bool has_frame = false;
+    for (const auto& [id, object] : m_editor.document().objects()) {
+        (void)id;
+        if (!object.visible) {
+            continue;
+        }
+        const eda::core::Rect2 box = eda::core::bounds(object);
+        if (box.isEmpty()) {
+            continue;
+        }
+        if (!has_frame) {
+            frame = box;
+            has_frame = true;
+        } else {
+            frame.extend(box);
+        }
+    }
+    if (!has_frame) {
+        return;
+    }
+
+    const auto anchor_of = [this](const eda::core::Point2& world) {
+        const eda::core::Point2 screen = m_view.world_to_screen(world);
+        return QPointF(screen.x(), static_cast<double>(height()) - screen.y());
+    };
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QColor color(0xB0, 0x5A, 0x00);
+    QPen pen(color);
+    pen.setWidthF(1.5);
+    painter.setPen(pen);
+    painter.setBrush(color);
+
+    QFont font = painter.font();
+    font.setPixelSize(std::max(9, static_cast<int>(m_view.scale() * 1.2)));
+    painter.setFont(font);
+
+    // 刻度长 1.6 mm，指向边框内侧。
+    const double tick = 1.6;
+    for (const eda::core::FrameEntry& entry : m_frame_entries) {
+        const eda::core::Point2 point = eda::core::frame_entry_point(entry, frame);
+        eda::core::Vector2 direction = eda::core::Vector2(0.0, 0.0);
+        switch (entry.edge) {
+        case eda::core::FrameEdge::Left:
+            direction = eda::core::Vector2(tick, 0.0);
+            break;
+        case eda::core::FrameEdge::Right:
+            direction = eda::core::Vector2(-tick, 0.0);
+            break;
+        case eda::core::FrameEdge::Top:
+            direction = eda::core::Vector2(0.0, -tick);
+            break;
+        case eda::core::FrameEdge::Bottom:
+            direction = eda::core::Vector2(0.0, tick);
+            break;
+        }
+        painter.drawLine(anchor_of(point), anchor_of(point + direction));
+        if (!entry.name.empty()) {
+            painter.drawText(anchor_of(point + direction * 1.6 + direction * 0.4),
+                             QString::fromStdString(entry.name));
+        }
+    }
 }
 
 void CANVAS_SHOW::set_page_title(const QString& title)

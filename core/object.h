@@ -252,6 +252,10 @@ struct Component {
     std::string manufacturer_part_number;
     // 库符号 ID（如 builtin.resistor）。
     std::string symbol;
+    // 多单元器件：单元索引（0 起）、单元总数与后缀样式；单单元符号保持 0/1/Letter。
+    std::uint32_t section = 0;
+    std::uint32_t section_count = 1;
+    SectionSuffixStyle section_suffix = SectionSuffixStyle::Letter;
     // 共享符号外形（本地坐标，随 position/rotation 变换）。
     std::shared_ptr<const SymbolSection> section_body;
 
@@ -280,10 +284,49 @@ struct Component {
                reference == other.reference && value == other.value &&
                footprint == other.footprint &&
                manufacturer_part_number == other.manufacturer_part_number &&
-               symbol == other.symbol &&
+               symbol == other.symbol && section == other.section &&
+               section_count == other.section_count && section_suffix == other.section_suffix &&
                symbol_sections_equal(section_body, other.section_body);
     }
 };
+
+// 多单元位号分配结果：基位号 + 单元索引。
+struct UnitAssignment {
+    std::string reference;
+    std::uint32_t section = 0;
+};
+
+// 单元后缀文本：Letter → A/B/…/Z/AA（26 进制），Number → 1/2/3…
+[[nodiscard]] inline std::string section_suffix_text(std::uint32_t section,
+                                                     SectionSuffixStyle style)
+{
+    if (style == SectionSuffixStyle::Number) {
+        return std::to_string(static_cast<std::uint64_t>(section) + 1);
+    }
+    std::string text;
+    std::uint32_t value = section + 1;
+    while (value > 0) {
+        const std::uint32_t remainder = (value - 1) % 26;
+        text.insert(text.begin(), static_cast<char>('A' + remainder));
+        value = (value - 1) / 26;
+    }
+    return text;
+}
+
+// 显示位号：单单元返回基位号，多单元追加 A/B/C 或 -1/-2 后缀。
+// 位号本身（Component::reference）始终是基位号，BOM/ERC/网表按它分组。
+[[nodiscard]] inline std::string reference_label(const Component& component)
+{
+    if (component.reference.empty() || component.section_count <= 1) {
+        return component.reference;
+    }
+    if (component.section_suffix == SectionSuffixStyle::Number) {
+        return component.reference + "-" +
+               std::to_string(static_cast<std::uint64_t>(component.section) + 1);
+    }
+    return component.reference +
+           section_suffix_text(component.section, SectionSuffixStyle::Letter);
+}
 
 // 导线：两个世界端点。
 struct Wire {

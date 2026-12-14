@@ -11,6 +11,7 @@ add_executable(eda_core_tests
     core/type_contract_test.cpp
     core/shape_model_test.cpp
     core/symbol_library_test.cpp
+    core/reference_unit_test.cpp
     core/performance_index_test.cpp
     core/connectivity_test.cpp
     core/bom_test.cpp

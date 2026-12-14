@@ -1,6 +1,7 @@
 #include "tool_manager.h"
 
 #include "component_library.h"
+#include "core/symbol_library.h"
 #include "interactions/arc_draw_action.h"
 #include "interactions/bus_draw_action.h"
 #include "interactions/circle_draw_action.h"
@@ -247,12 +248,58 @@ void ToolController::activate_place(int index)
         *this, templates[static_cast<std::size_t>(index)]));
 }
 
+void ToolController::activate_place_section(int index, std::uint32_t section)
+{
+    const auto& templates = component_templates();
+    if (index < 0 || index >= static_cast<int>(templates.size())) {
+        return;
+    }
+    if (index < m_place_actions.size()) {
+        m_place_actions[index]->setChecked(true);
+    }
+    auto action = std::make_unique<PLACE_COMPONENT_ACTION>(
+        *this, templates[static_cast<std::size_t>(index)]);
+    action->set_target_section(section);
+    set_current_action(std::move(action));
+}
+
 void ToolController::activate_place_sheet_symbol(const SHEET_SYMBOL_SPEC& spec)
 {
     if (m_editor == nullptr || spec.sheet_id == 0) {
         return;
     }
     // 图纸符号不是工具栏常驻工具，放置时统一回到选择工具的选中态显示。
+    m_select->setChecked(true);
+    set_current_action(std::make_unique<SHEET_SYMBOL_PLACE_ACTION>(*this, spec));
+}
+
+void ToolController::activate_place_port_symbol(const eda::core::SymbolDefinition& symbol)
+{
+    if (m_editor == nullptr) {
+        return;
+    }
+    // 端口符号固定单 section：名称取符号的 value（电源类）或符号名。
+    const std::string& source = symbol.value.empty() ? symbol.name : symbol.value;
+    const QString name = QString::fromStdString(source);
+    m_place_port->setChecked(true);
+    set_current_action(
+        std::make_unique<PORT_PLACE_ACTION>(*this, name, symbol.port_direction));
+}
+
+void ToolController::activate_place_frame_symbol(const eda::core::SymbolDefinition& symbol,
+                                                 std::uint64_t sheet_id, const QString& name,
+                                                 const QString& sheet_path)
+{
+    if (m_editor == nullptr || sheet_id == 0) {
+        return;
+    }
+    SHEET_SYMBOL_SPEC spec;
+    spec.sheet_id = sheet_id;
+    spec.name = name;
+    spec.sheet_path = sheet_path;
+    for (const auto& entry : symbol.frame_entries) {
+        spec.entries.emplace_back(QString::fromStdString(entry.name), entry.direction);
+    }
     m_select->setChecked(true);
     set_current_action(std::make_unique<SHEET_SYMBOL_PLACE_ACTION>(*this, spec));
 }

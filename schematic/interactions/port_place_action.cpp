@@ -7,6 +7,15 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QTimer>
+#include <utility>
+
+PORT_PLACE_ACTION::PORT_PLACE_ACTION(ToolController& owner) : BASE_ACTION(owner) {}
+
+PORT_PLACE_ACTION::PORT_PLACE_ACTION(ToolController& owner, QString fixed_name,
+                                     eda::core::PortDirection direction)
+    : BASE_ACTION(owner), m_fixed_name(std::move(fixed_name)), m_direction(direction)
+{
+}
 
 namespace {
 
@@ -42,7 +51,8 @@ void PORT_PLACE_ACTION::on_mouse_press(const QPoint&, const eda::core::Point2& p
         m_owner.editor().document(), point, m_owner.snap_settings(),
         modifiers.testFlag(Qt::AltModifier));
     const QString name = next_name();
-    const eda::core::ObjectId id = m_owner.editor().add_port(name.toStdString(), target);
+    const eda::core::ObjectId id =
+        m_owner.editor().add_port(name.toStdString(), target, m_direction);
     if (!id) {
         return;
     }
@@ -79,11 +89,15 @@ std::vector<PREVIEW_PRIMITIVE> PORT_PLACE_ACTION::preview() const
     eda::core::Port port;
     port.position = m_cursor;
     port.name = next_name().toStdString();
+    port.direction = m_direction;
     return {{eda::core::Entity{std::move(port)}, preview_style()}};
 }
 
 QString PORT_PLACE_ACTION::next_name() const
 {
+    if (!m_fixed_name.isEmpty()) {
+        return m_fixed_name;
+    }
     int next = 1;
     for (const auto& [id, object] : m_owner.editor().document().objects()) {
         (void)id;

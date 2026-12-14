@@ -4,6 +4,9 @@
 #include "base_action.h"
 #include "component_library.h"
 
+#include <cstdint>
+#include <optional>
+
 // 元器件放置工具：幽灵预览跟随光标，网格/引脚吸附，R 旋转、M 镜像、Esc/右键退出。
 // 连续放置默认开启：一次左键放置后仍保持跟随，可继续点击放置。
 class PLACE_COMPONENT_ACTION : public BASE_ACTION {
@@ -23,6 +26,8 @@ public:
 
     // 在指定世界坐标直接放置一个器件（用于从元器件库拖拽落点）。
     void place_at(const eda::core::Point2& world);
+    // 指定放置的单元索引；不指定时同质符号自动挑空闲单元。
+    void set_target_section(std::uint32_t section) { m_target_section = section; }
 
 private:
     [[nodiscard]] double rotation_degrees() const { return m_rotation_quarters * 90.0; }
@@ -39,6 +44,7 @@ private:
     bool m_mirrored = false;
     bool m_following = false;
     bool m_free = false;
+    std::optional<std::uint32_t> m_target_section;
 };
 
 #endif // PLACE_COMPONENT_ACTION_H

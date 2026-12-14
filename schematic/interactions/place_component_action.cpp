@@ -188,7 +188,32 @@ void PLACE_COMPONENT_ACTION::place()
 {
     auto& editor = m_owner.editor();
     eda::core::Component component = ghost();
-    component.reference = editor.document().next_reference(m_template.reference_prefix.toStdString());
+    const std::uint32_t section_count = std::max<std::uint32_t>(1, component.section_count);
+    component.section_count = section_count;
+    component.section_suffix = m_template.section_suffix;
+
+    if (m_template.power) {
+        // 电源符号不进位号/BOM：位号留空，网络名走后端命名链的 value。
+        component.reference.clear();
+        component.section = 0;
+        component.section_count = 1;
+    } else {
+        const auto& document = editor.document();
+        const std::string prefix = m_template.reference_prefix.toStdString();
+        const std::string symbol_id = m_template.symbol_id.toStdString();
+        const std::optional<eda::core::UnitAssignment> assignment =
+            m_target_section ? document.allocate_unit(prefix, symbol_id, *m_target_section,
+                                                      section_count)
+                             : document.allocate_free_unit(prefix, symbol_id, section_count);
+        if (!assignment) {
+            m_owner.notify_status(QStringLiteral("单元索引越界：%1 只有 %2 个单元")
+                                      .arg(m_template.name)
+                                      .arg(section_count));
+            return;
+        }
+        component.reference = assignment->reference;
+        component.section = assignment->section;
+    }
 
     const eda::core::ObjectId id = editor.place_component(component, world_pins(component));
     if (!id) {
@@ -198,7 +223,7 @@ void PLACE_COMPONENT_ACTION::place()
     editor.select_only(id);
     m_owner.notify_status(
         QStringLiteral("已放置 %1（连续放置：继续左键点击，Esc 退出）")
-            .arg(QString::fromStdString(component.reference)));
+            .arg(QString::fromStdString(eda::core::reference_label(component))));
     m_owner.refresh();
 }
 

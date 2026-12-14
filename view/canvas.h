@@ -1,6 +1,7 @@
 #ifndef CANVAS_H
 #define CANVAS_H
 
+#include "core/symbol_library.h"
 #include "renderer.h"
 #include "schematic_grid.h"
 #include "view_manager.h"
@@ -41,6 +42,11 @@ public:
     void set_page_title(const QString& title);
     // 保持缩放，把给定世界矩形中心移到视口中心（ERC/DRC 结果定位）。
     void center_on(const eda::core::Rect2& rect);
+    // 图框符号的入口清单：Symbol 模式下叠加显示在边框上。
+    void set_frame_entries(std::vector<eda::core::FrameEntry> entries);
+    [[nodiscard]] const std::vector<eda::core::FrameEntry>& frame_entries() const {
+        return m_frame_entries;
+    }
     VIEWPORT_STATE_DATA viewport_state() const;
 
 signals:
@@ -78,6 +84,8 @@ private:
     void draw_page_frame();
     // 符号模式下的原点十字与小圆。
     void draw_origin_marker();
+    // 图框符号的入口标记（贴边刻度 + 名称），按 frame_entry_point 换算。
+    void draw_frame_entries();
 
     EditorController& m_editor;
     ToolController& m_tools;
@@ -92,6 +100,8 @@ private:
     // 图框标题栏中的图纸名称。
     QString m_page_title;
     CanvasMode m_mode = CanvasMode::Sheet;
+    // 图框符号的入口清单（仅 Symbol 模式绘制）。
+    std::vector<eda::core::FrameEntry> m_frame_entries;
     // 光标当前吸附到的引脚位置（用于高亮），未吸附时为空。
     std::optional<eda::core::Point2> m_snap_pin_point;
 };

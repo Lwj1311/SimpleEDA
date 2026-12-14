@@ -576,6 +576,14 @@ void GENERAL_PROPERTY_PANEL::add_component_group(const eda::core::Component& com
                  }
                  std::get<eda::core::Component>(value.entity).reference = trimmed.toStdString();
              });
+    if (component.section_count > 1) {
+        // 多单元器件：位号只编辑基位号，后缀只读展示。
+        add_read_only(component_group, tr("单元"),
+                      tr("%1（第 %2 / %3 单元）")
+                          .arg(QString::fromStdString(eda::core::reference_label(component)))
+                          .arg(component.section + 1)
+                          .arg(component.section_count));
+    }
     add_text(component_group, tr("值"), QString::fromStdString(component.value), id,
              [](eda::core::Object& value, const QString& text) {
                  std::get<eda::core::Component>(value.entity).value = text.trimmed().toStdString();

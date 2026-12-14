@@ -6,6 +6,7 @@
 #include <QByteArray>
 #include <QMimeData>
 #include <QString>
+#include <cstdint>
 #include <vector>
 
 // 元器件库拖拽使用的 MIME 类型；载荷为内置模板下标。
@@ -42,6 +43,11 @@ struct COMPONENT_TEMPLATE {
     QString reference_prefix;
     eda::core::Component prototype;
     std::vector<eda::core::Pin> pins;
+    // 多单元与类别元数据：放置时写入实例。
+    std::uint32_t section_count = 1;
+    eda::core::SectionSuffixStyle section_suffix = eda::core::SectionSuffixStyle::Letter;
+    // 电源符号：不进位号/BOM，网络名取 value。
+    bool power = false;
 };
 
 namespace component_library_detail {

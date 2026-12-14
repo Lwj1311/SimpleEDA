@@ -229,8 +229,29 @@ Netlist derive_netlist(const Document& document, double epsilon) {
 
     for (const std::size_t index : pin_terminals) {
         Accumulator& accumulator = accumulator_for(root_of[index]);
-        accumulator.net.pins.push_back(terminals[index].object);
-        note_id(accumulator, terminals[index].object);
+        const ObjectId pin_id = terminals[index].object;
+        accumulator.net.pins.push_back(pin_id);
+        note_id(accumulator, pin_id);
+        // 电源引脚给它所在的网络提供一个候选名：优先器件 value，缺省用引脚名。
+        if (const Object* object = document.find(pin_id)) {
+            if (const Pin* pin = std::get_if<Pin>(&object->entity)) {
+                if (pin->electrical_type == PinElectricalType::Power) {
+                    std::string name;
+                    if (const Object* parent = document.find(pin->parent_id)) {
+                        if (const Component* component =
+                                std::get_if<Component>(&parent->entity)) {
+                            name = component->value;
+                        }
+                    }
+                    if (name.empty()) {
+                        name = pin->name;
+                    }
+                    if (!name.empty()) {
+                        accumulator.net.power_texts.push_back(std::move(name));
+                    }
+                }
+            }
+        }
     }
     for (const WireTerminals& wire : wires) {
         Accumulator& accumulator = accumulator_for(root_of[wire.start]);
@@ -330,9 +351,15 @@ Netlist derive_netlist(const Document& document, double epsilon) {
                 }
             }
         }
-        // 同一网络上的全部命名文本（标签 + 端口）一起参与冲突检测。
+        // 端口优先于标签命名；取各自 ID 最小者的名字。电源符号名只在不冲突时兜底。
+        if (net.name.empty() && !net.power_texts.empty()) {
+            std::sort(net.power_texts.begin(), net.power_texts.end());
+            net.name = net.power_texts.front();
+        }
+        // 同一网络上的全部命名文本（标签 + 端口 + 电源名）一起参与冲突检测。
         std::vector<std::string> naming_texts = net.label_texts;
         naming_texts.insert(naming_texts.end(), net.port_texts.begin(), net.port_texts.end());
+        naming_texts.insert(naming_texts.end(), net.power_texts.begin(), net.power_texts.end());
         if (!naming_texts.empty()) {
             std::sort(naming_texts.begin(), naming_texts.end());
             naming_texts.erase(std::unique(naming_texts.begin(), naming_texts.end()),

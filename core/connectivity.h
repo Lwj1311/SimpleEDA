@@ -19,6 +19,8 @@ struct Net {
     // 端口与标签一样命名所在网络；端口名优先于标签名。
     std::vector<ObjectId> ports;
     std::vector<std::string> port_texts;
+    // 电源符号名（电源引脚所属器件的 value，缺省回退引脚名）：排在端口/标签之后、自动名之前。
+    std::vector<std::string> power_texts;
     // 图纸入口：父图纸中的层次连接点，层次网表按名称与子图纸端口合并网络。
     std::vector<ObjectId> sheet_entries;
     std::vector<std::string> sheet_entry_texts;

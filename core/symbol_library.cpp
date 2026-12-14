@@ -1,5 +1,6 @@
 #include "core/symbol_library.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -216,6 +217,26 @@ SymbolSection section_from_document(const Document& document)
                                     std::string(type_name(type_of(object))));
     }
     return section;
+}
+
+Point2 frame_entry_point(const FrameEntry& entry, const Rect2& frame)
+{
+    const double offset = std::max(0.0, entry.offset);
+    const double left = frame.min().x();
+    const double right = frame.max().x();
+    const double bottom = frame.min().y();
+    const double top = frame.max().y();
+    switch (entry.edge) {
+    case FrameEdge::Left:
+        return Point2(left, std::min(top, bottom + offset));
+    case FrameEdge::Right:
+        return Point2(right, std::min(top, bottom + offset));
+    case FrameEdge::Top:
+        return Point2(std::min(right, left + offset), top);
+    case FrameEdge::Bottom:
+        return Point2(std::min(right, left + offset), bottom);
+    }
+    return frame.center();
 }
 
 Document section_to_document(const SymbolSection& section)

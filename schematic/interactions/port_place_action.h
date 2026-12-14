@@ -8,7 +8,9 @@
 // 端口命名所在网络，且端口名优先于网络标签名。
 class PORT_PLACE_ACTION : public BASE_ACTION {
 public:
-    using BASE_ACTION::BASE_ACTION;
+    explicit PORT_PLACE_ACTION(ToolController& owner);
+    // 库符号驱动的端口放置：名称固定取符号定义，不再自动递增。
+    PORT_PLACE_ACTION(ToolController& owner, QString fixed_name, eda::core::PortDirection direction);
 
     bool pin_snap_highlight() const override { return true; }
 
@@ -24,6 +26,8 @@ public:
 
 private:
     QString next_name() const;
+    QString m_fixed_name;
+    eda::core::PortDirection m_direction = eda::core::PortDirection::Passive;
     eda::core::Point2 m_cursor = eda::core::Point2::Zero();
     bool m_has_cursor = false;
 };

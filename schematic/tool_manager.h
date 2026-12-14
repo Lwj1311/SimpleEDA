@@ -6,6 +6,8 @@
 
 #include <QList>
 #include <QObject>
+#include <QString>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -13,6 +15,10 @@ class QAction;
 class BASE_ACTION;
 class EditorController;
 struct SHEET_SYMBOL_SPEC;
+
+namespace eda::core {
+struct SymbolDefinition;
+}
 
 class ToolController : public QObject {
     Q_OBJECT
@@ -60,10 +66,18 @@ public:
     void activate_pin();
     // 装载内置库第 index 个模板并进入放置态。
     void activate_place(int index);
+    // 同上，但指定放置的单元索引（异质多单元符号必须指定）。
+    void activate_place_section(int index, std::uint32_t section);
     // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
     void place_component_at(int index, const eda::core::Point2& world);
     // 进入图纸符号放置态：按给定子图纸与入口清单放置层次符号。
     void activate_place_sheet_symbol(const SHEET_SYMBOL_SPEC& spec);
+    // 由库符号驱动放置端口：名称与方向取自符号定义。
+    void activate_place_port_symbol(const eda::core::SymbolDefinition& symbol);
+    // 由库符号驱动放置图框：入口清单取自符号的 frame_entries。
+    void activate_place_frame_symbol(const eda::core::SymbolDefinition& symbol,
+                                     std::uint64_t sheet_id, const QString& name,
+                                     const QString& sheet_path);
     void refresh();
     void notify_status(const QString& message);
 

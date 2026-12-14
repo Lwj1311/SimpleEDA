@@ -217,7 +217,7 @@ QString NETLIST_PANEL::pin_label(eda::core::ObjectId id) const
     QString reference = QStringLiteral("?");
     if (const auto* parent = m_editor->document().find(pin->parent_id)) {
         if (const auto* component = std::get_if<eda::core::Component>(&parent->entity)) {
-            reference = QString::fromStdString(component->reference);
+            reference = QString::fromStdString(eda::core::reference_label(*component));
         }
     }
     QString label = reference;

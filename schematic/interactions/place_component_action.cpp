@@ -4,6 +4,7 @@
 #include "tool_manager.h"
 #include <QKeyEvent>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -163,6 +164,9 @@ eda::core::Component PLACE_COMPONENT_ACTION::ghost() const
     component.rotation = rotation_degrees();
     component.mirrored = m_mirrored;
     component.symbol = m_template.symbol_id.toStdString();
+    // 单元数与后缀样式属于符号元数据，实例化时必须从模板带入。
+    component.section_count = std::max<std::uint32_t>(1, m_template.section_count);
+    component.section_suffix = m_template.section_suffix;
     return component;
 }
 

@@ -9,6 +9,7 @@
 #include <QString>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QAction;
@@ -69,7 +70,9 @@ public:
     // 同上，但指定放置的单元索引（异质多单元符号必须指定）。
     void activate_place_section(int index, std::uint32_t section);
     // 在指定世界坐标直接放置（元器件库拖拽落点），并保持连续放置状态。
-    void place_component_at(int index, const eda::core::Point2& world);
+    // 直接在世界坐标放置第 index 个模板；section 为空表示按同质自动挑单元。
+    void place_component_at(int index, const eda::core::Point2& world,
+                            std::optional<std::uint32_t> section = std::nullopt);
     // 进入图纸符号放置态：按给定子图纸与入口清单放置层次符号。
     void activate_place_sheet_symbol(const SHEET_SYMBOL_SPEC& spec);
     // 由库符号驱动放置端口：名称与方向取自符号定义。

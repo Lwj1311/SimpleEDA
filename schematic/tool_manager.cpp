@@ -304,13 +304,18 @@ void ToolController::activate_place_frame_symbol(const eda::core::SymbolDefiniti
     set_current_action(std::make_unique<SHEET_SYMBOL_PLACE_ACTION>(*this, spec));
 }
 
-void ToolController::place_component_at(int index, const eda::core::Point2& world)
+void ToolController::place_component_at(int index, const eda::core::Point2& world,
+                                        std::optional<std::uint32_t> section)
 {
     const auto& templates = component_templates();
     if (index < 0 || index >= static_cast<int>(templates.size())) {
         return;
     }
-    activate_place(index);
+    if (section.has_value()) {
+        activate_place_section(index, *section);
+    } else {
+        activate_place(index);
+    }
     if (auto* action = dynamic_cast<PLACE_COMPONENT_ACTION*>(m_current_action.get())) {
         action->place_at(world);
     }

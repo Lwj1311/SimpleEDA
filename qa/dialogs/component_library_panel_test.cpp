@@ -10,13 +10,51 @@
 #include <QCoreApplication>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QMetaObject>
 #include <QMouseEvent>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include <algorithm>
+#include <memory>
 #include <variant>
 
 namespace {
+
+// 临时往库尾追加一个多单元模板，析构时移除，避免影响其他用例。
+class ScopedMultiUnitTemplate {
+public:
+    ScopedMultiUnitTemplate()
+    {
+        const COMPONENT_TEMPLATE base = component_templates().front();
+        for (std::uint32_t section = 0; section < 2; ++section) {
+            COMPONENT_TEMPLATE item = base;
+            item.symbol_id = QStringLiteral("qa.multi_unit");
+            item.name = QStringLiteral("双运放");
+            item.category = QStringLiteral("QA");
+            item.reference_prefix = QStringLiteral("U");
+            item.section = section;
+            item.section_count = 2;
+            item.section_suffix = eda::core::SectionSuffixStyle::Letter;
+            component_templates().push_back(item);
+        }
+    }
+
+    ~ScopedMultiUnitTemplate()
+    {
+        auto& library = component_templates();
+        library.erase(std::remove_if(library.begin(), library.end(),
+                                     [](const COMPONENT_TEMPLATE& item) {
+                                         return item.symbol_id == QStringLiteral("qa.multi_unit");
+                                     }),
+                      library.end());
+    }
+
+    ScopedMultiUnitTemplate(const ScopedMultiUnitTemplate&) = delete;
+    ScopedMultiUnitTemplate& operator=(const ScopedMultiUnitTemplate&) = delete;
+};
+
+} // namespace
 
 struct PanelFixture {
     EditorController editor;
@@ -33,8 +71,6 @@ struct PanelFixture {
         info = panel.findChild<QLabel*>();
     }
 };
-
-} // namespace
 
 TEST(ComponentLibraryPanelTest, PopulatesCategoriesAndItems)
 {
@@ -221,4 +257,76 @@ TEST(ComponentLibraryPanelTest, DragGestureDetectsThresholdAndStartsDrag)
     // 释放重置状态。
     QMouseEvent release = make_mouse(QEvent::MouseButtonRelease, press_pos, Qt::NoButton);
     panel.eventFilter(viewport, &release);
+}
+
+TEST(ComponentLibraryPanelTest, MultiUnitSymbolShowsSectionChildren)
+{
+    ScopedMultiUnitTemplate guard;
+    PanelFixture fixture;
+    ASSERT_NE(fixture.tree, nullptr);
+
+    QTreeWidgetItem* qa_category = nullptr;
+    for (int index = 0; index < fixture.tree->topLevelItemCount(); ++index) {
+        if (fixture.tree->topLevelItem(index)->text(0) == QStringLiteral("QA")) {
+            qa_category = fixture.tree->topLevelItem(index);
+        }
+    }
+    ASSERT_NE(qa_category, nullptr);
+    ASSERT_EQ(qa_category->childCount(), 1);
+
+    QTreeWidgetItem* symbol = qa_category->child(0);
+    EXPECT_EQ(symbol->text(0), QStringLiteral("双运放"));
+    ASSERT_EQ(symbol->childCount(), 2);
+    EXPECT_EQ(symbol->child(0)->text(0), QStringLiteral("单元 A"));
+    EXPECT_EQ(symbol->child(1)->text(0), QStringLiteral("单元 B"));
+    // 符号节点本身不可放置，单元节点带模板下标与单元号。
+    EXPECT_FALSE(symbol->data(0, Qt::UserRole).isValid());
+    EXPECT_TRUE(symbol->child(1)->data(0, Qt::UserRole).isValid());
+    EXPECT_EQ(symbol->child(1)->data(0, Qt::UserRole + 1).toUInt(), 1u);
+}
+
+TEST(ComponentLibraryPanelTest, ClickingSectionPlacesThatUnit)
+{
+    ScopedMultiUnitTemplate guard;
+    PanelFixture fixture;
+    ASSERT_NE(fixture.tree, nullptr);
+
+    QTreeWidgetItem* qa_category = nullptr;
+    for (int index = 0; index < fixture.tree->topLevelItemCount(); ++index) {
+        if (fixture.tree->topLevelItem(index)->text(0) == QStringLiteral("QA")) {
+            qa_category = fixture.tree->topLevelItem(index);
+        }
+    }
+    ASSERT_NE(qa_category, nullptr);
+    QTreeWidgetItem* unit_b = qa_category->child(0)->child(1);
+    ASSERT_NE(unit_b, nullptr);
+
+    ASSERT_TRUE(QMetaObject::invokeMethod(fixture.tree, "itemClicked",
+                                          Q_ARG(QTreeWidgetItem*, unit_b), Q_ARG(int, 0)));
+    auto* action = dynamic_cast<PLACE_COMPONENT_ACTION*>(fixture.tools.current_action());
+    ASSERT_NE(action, nullptr);
+
+    action->place_at(eda::core::Point2(0.0, 0.0));
+    const eda::core::Component* placed = nullptr;
+    for (const auto& [id, object] : fixture.tools.editor().document().objects()) {
+        (void)id;
+        if (const auto* component = std::get_if<eda::core::Component>(&object.entity)) {
+            placed = component;
+        }
+    }
+    ASSERT_NE(placed, nullptr);
+    EXPECT_EQ(placed->section, 1u);
+    EXPECT_EQ(placed->section_count, 2u);
+    EXPECT_EQ(eda::core::reference_label(*placed), "U1B");
+}
+
+TEST(ComponentLibraryPanelTest, MimeCarriesSectionAndStaysBackwardCompatible)
+{
+    const std::unique_ptr<QMimeData> single{make_component_mime_data(3)};
+    EXPECT_EQ(component_index_from_mime(single.get()), 3);
+    EXPECT_EQ(component_section_from_mime(single.get()), 0u);
+
+    const std::unique_ptr<QMimeData> multi{make_component_mime_data(4, 2)};
+    EXPECT_EQ(component_index_from_mime(multi.get()), 4);
+    EXPECT_EQ(component_section_from_mime(multi.get()), 2u);
 }

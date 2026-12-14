@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <type_traits>
 #include <variant>
 
@@ -187,7 +188,13 @@ COMPONENT_LIBRARY_PANEL::COMPONENT_LIBRARY_PANEL(ToolController& tools, QWidget*
     connect(m_search, &QLineEdit::textChanged, this, &COMPONENT_LIBRARY_PANEL::apply_filter);
     connect(m_tree, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item, int) {
         const int index = index_of(item);
-        if (index >= 0) {
+        if (index < 0) {
+            return;
+        }
+        const COMPONENT_TEMPLATE& entry = component_templates()[static_cast<std::size_t>(index)];
+        if (entry.section_count > 1) {
+            m_tools.activate_place_section(index, entry.section);
+        } else {
             m_tools.activate_place(index);
         }
     });
@@ -199,28 +206,71 @@ void COMPONENT_LIBRARY_PANEL::populate()
 {
     m_tree->clear();
     QHash<QString, QTreeWidgetItem*> categories;
+    // 同一 symbol_id 的多个模板代表同一符号的不同单元：先分组，再决定是否
+    // 需要「符号 → 单元」两级。
+    QHash<QString, std::vector<int>> by_symbol;
+    std::vector<QString> symbol_order;
     const auto& templates = component_templates();
     for (int index = 0; index < static_cast<int>(templates.size()); ++index) {
-        const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
-        auto* category = categories.value(item.category);
-        if (category == nullptr) {
-            category = new QTreeWidgetItem(m_tree);
-            category->setText(0, item.category);
-            category->setFlags(category->flags() & ~Qt::ItemIsSelectable);
-            QFont font = category->font(0);
-            font.setBold(true);
-            category->setFont(0, font);
-            categories.insert(item.category, category);
+        const QString& id = templates[static_cast<std::size_t>(index)].symbol_id;
+        auto iterator = by_symbol.find(id);
+        if (iterator == by_symbol.end()) {
+            symbol_order.push_back(id);
+            iterator = by_symbol.insert(id, {});
         }
+        iterator->push_back(index);
+    }
 
-        auto* child = new QTreeWidgetItem(category);
-        child->setText(0, item.name);
+    const auto category_item = [this, &categories](const QString& name) {
+        if (QTreeWidgetItem* existing = categories.value(name)) {
+            return existing;
+        }
+        auto* category = new QTreeWidgetItem(m_tree);
+        category->setText(0, name);
+        category->setFlags(category->flags() & ~Qt::ItemIsSelectable);
+        QFont font = category->font(0);
+        font.setBold(true);
+        category->setFont(0, font);
+        categories.insert(name, category);
+        return category;
+    };
+
+    const auto make_leaf = [this](QTreeWidgetItem* parent, int index, const QString& text) {
+        const COMPONENT_TEMPLATE& item = component_templates()[static_cast<std::size_t>(index)];
+        auto* child = new QTreeWidgetItem(parent);
+        child->setText(0, text);
         child->setIcon(0, QIcon(render_thumbnail(item, m_tree->iconSize())));
         child->setData(0, Qt::UserRole, index);
-        child->setToolTip(0, tr("%1 · 默认值 %2 · 封装 %3 · %4 引脚")
-                                 .arg(item.name, QString::fromStdString(item.prototype.value),
+        child->setData(0, Qt::UserRole + 1, static_cast<uint>(item.section));
+        child->setToolTip(0, tr("位号 %1 · 默认值 %2 · 封装 %3 · %4 引脚")
+                                 .arg(item.reference_prefix + QStringLiteral("?"),
+                                      QString::fromStdString(item.prototype.value),
                                       QString::fromStdString(item.prototype.footprint))
                                  .arg(static_cast<int>(item.pins.size())));
+        return child;
+    };
+
+    for (const QString& id : symbol_order) {
+        const std::vector<int>& indices = by_symbol[id];
+        const COMPONENT_TEMPLATE& first = templates[static_cast<std::size_t>(indices.front())];
+        QTreeWidgetItem* category = category_item(first.category);
+        if (indices.size() == 1) {
+            make_leaf(category, indices.front(), first.name);
+            continue;
+        }
+        auto* symbol_item = new QTreeWidgetItem(category);
+        symbol_item->setText(0, first.name);
+        symbol_item->setIcon(0, QIcon(render_thumbnail(first, m_tree->iconSize())));
+        QFont font = symbol_item->font(0);
+        font.setBold(true);
+        symbol_item->setFont(0, font);
+        for (const int index : indices) {
+            const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
+            make_leaf(symbol_item, index,
+                      tr("单元 %1")
+                          .arg(QString::fromStdString(eda::core::section_suffix_text(
+                              item.section, item.section_suffix))));
+        }
     }
     m_tree->expandAll();
 }
@@ -228,23 +278,25 @@ void COMPONENT_LIBRARY_PANEL::populate()
 void COMPONENT_LIBRARY_PANEL::apply_filter(const QString& text)
 {
     const QString keyword = text.trimmed();
-    for (int category_index = 0; category_index < m_tree->topLevelItemCount();
-         ++category_index) {
-        QTreeWidgetItem* category = m_tree->topLevelItem(category_index);
-        bool any_visible = false;
-        for (int child_index = 0; child_index < category->childCount(); ++child_index) {
-            QTreeWidgetItem* child = category->child(child_index);
-            const bool match =
-                keyword.isEmpty() ||
-                child->text(0).contains(keyword, Qt::CaseInsensitive) ||
-                child->toolTip(0).contains(keyword, Qt::CaseInsensitive);
-            child->setHidden(!match);
-            any_visible = any_visible || match;
+    // 逐层过滤：任一子项命中就保留父项，叶子命中直接显示。
+    const std::function<bool(QTreeWidgetItem*)> filter_item = [&](QTreeWidgetItem* item) {
+        const bool leaf = item->childCount() == 0;
+        const bool self_match = keyword.isEmpty() ||
+                                item->text(0).contains(keyword, Qt::CaseInsensitive) ||
+                                item->toolTip(0).contains(keyword, Qt::CaseInsensitive);
+        bool any_child = false;
+        for (int index = 0; index < item->childCount(); ++index) {
+            any_child = filter_item(item->child(index)) || any_child;
         }
-        category->setHidden(!any_visible);
-        if (!keyword.isEmpty() && any_visible) {
-            category->setExpanded(true);
+        const bool visible = leaf ? (keyword.isEmpty() || self_match) : any_child;
+        item->setHidden(!visible);
+        if (visible && !keyword.isEmpty() && !leaf) {
+            item->setExpanded(true);
         }
+        return visible;
+    };
+    for (int index = 0; index < m_tree->topLevelItemCount(); ++index) {
+        filter_item(m_tree->topLevelItem(index));
     }
 }
 
@@ -257,11 +309,18 @@ void COMPONENT_LIBRARY_PANEL::update_info()
         return;
     }
     const COMPONENT_TEMPLATE& item = templates[static_cast<std::size_t>(index)];
-    m_info->setText(tr("位号 %1 · 默认值 %2 · 封装 %3 · %4 引脚")
-                        .arg(item.reference_prefix + QStringLiteral("?"),
-                             QString::fromStdString(item.prototype.value),
-                             QString::fromStdString(item.prototype.footprint))
-                        .arg(static_cast<int>(item.pins.size())));
+    QString text = tr("位号 %1 · 默认值 %2 · 封装 %3 · %4 引脚")
+                       .arg(item.reference_prefix + QStringLiteral("?"),
+                            QString::fromStdString(item.prototype.value),
+                            QString::fromStdString(item.prototype.footprint))
+                       .arg(static_cast<int>(item.pins.size()));
+    if (item.section_count > 1) {
+        text += tr(" · 单元 %1 / 共 %2")
+                    .arg(QString::fromStdString(eda::core::section_suffix_text(
+                        item.section, item.section_suffix)))
+                    .arg(static_cast<int>(item.section_count));
+    }
+    m_info->setText(text);
 }
 
 bool COMPONENT_LIBRARY_PANEL::eventFilter(QObject* watched, QEvent* event)
@@ -298,7 +357,10 @@ void COMPONENT_LIBRARY_PANEL::start_drag(QTreeWidgetItem* item)
     }
 
     QDrag drag(this);
-    drag.setMimeData(make_component_mime_data(index));
+    const bool multi_unit = component_templates()[static_cast<std::size_t>(index)].section_count > 1;
+    const std::uint32_t section =
+        multi_unit ? item->data(0, Qt::UserRole + 1).toUInt() : 0u;
+    drag.setMimeData(make_component_mime_data(index, section));
     const QPixmap pixmap = item->icon(0).pixmap(m_tree->iconSize());
     if (!pixmap.isNull()) {
         drag.setPixmap(pixmap);

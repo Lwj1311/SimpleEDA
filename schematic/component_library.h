@@ -15,11 +15,14 @@ inline QByteArray component_mime_type()
     return QByteArrayLiteral("application/x-simpleeda-component");
 }
 
-inline QMimeData* make_component_mime_data(int index)
+inline QMimeData* make_component_mime_data(int index, std::uint32_t section = 0)
 {
     auto* data = new QMimeData;
-    data->setData(component_mime_type(), QByteArray::number(index));
-    data->setText(QStringLiteral("component:%1").arg(index));
+    data->setData(component_mime_type(),
+                  QByteArray::number(index) + ':' + QByteArray::number(section));
+    data->setText(QStringLiteral("component:%1:%2")
+                      .arg(index)
+                      .arg(static_cast<int>(section)));
     return data;
 }
 
@@ -28,9 +31,28 @@ inline int component_index_from_mime(const QMimeData* data)
     if (data == nullptr || !data->hasFormat(component_mime_type())) {
         return -1;
     }
+    const QByteArray payload = data->data(component_mime_type());
+    const int separator = payload.indexOf(':');
+    const QByteArray head = separator < 0 ? payload : payload.left(separator);
     bool ok = false;
-    const int index = data->data(component_mime_type()).toInt(&ok);
+    const int index = head.toInt(&ok);
     return ok ? index : -1;
+}
+
+// 拖拽载荷里的目标单元号；缺省或解析失败按 0 处理。
+inline std::uint32_t component_section_from_mime(const QMimeData* data)
+{
+    if (data == nullptr || !data->hasFormat(component_mime_type())) {
+        return 0;
+    }
+    const QByteArray payload = data->data(component_mime_type());
+    const int separator = payload.indexOf(':');
+    if (separator < 0) {
+        return 0;
+    }
+    bool ok = false;
+    const int section = payload.mid(separator + 1).toInt(&ok);
+    return ok && section >= 0 ? static_cast<std::uint32_t>(section) : 0;
 }
 
 // 内置示例元器件模板：提供 R / C / U 三个基础件，可再导入外部库。
@@ -44,6 +66,7 @@ struct COMPONENT_TEMPLATE {
     eda::core::Component prototype;
     std::vector<eda::core::Pin> pins;
     // 多单元与类别元数据：放置时写入实例。
+    std::uint32_t section = 0;  // 该模板代表的单元号（拍平导出时按 section 拆分）
     std::uint32_t section_count = 1;
     eda::core::SectionSuffixStyle section_suffix = eda::core::SectionSuffixStyle::Letter;
     // 电源符号：不进位号/BOM，网络名取 value。

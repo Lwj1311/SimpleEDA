@@ -729,7 +729,11 @@ void CANVAS_SHOW::dropEvent(QDropEvent* event)
         return;
     }
     setFocus();
-    m_tools.place_component_at(index, world_point(event->position().toPoint()));
+    // 单元 0 与「自动挑单元」等价，交给放置动作按同质规则分配。
+    const std::uint32_t section = component_section_from_mime(event->mimeData());
+    m_tools.place_component_at(
+        index, world_point(event->position().toPoint()),
+        section == 0 ? std::nullopt : std::optional<std::uint32_t>{section});
     event->acceptProposedAction();
 }
 

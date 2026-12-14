@@ -87,13 +87,15 @@ PinOrientation orientation_of_direction(const Vector2& direction) noexcept {
 // 校验子对象的 parent_id 指向一个正确类型的已存在父对象：
 // Pin -> Component，SheetEntry -> SheetSymbol。
 // lookup 负责在"已加载对象 + 本批对象"中查找父对象。
+// 符号模式下 Pin 允许无父对象（独立引脚）；图纸模式仍必须指向 Component。
 template <typename Lookup>
-void validate_pin_parent(const Object& child_object, const Lookup& lookup) {
+void validate_pin_parent(const Object& child_object, DocumentKind kind, const Lookup& lookup) {
     if (const Pin* pin = as_pin(child_object)) {
-        // parent_id 未设置（0）表示符号编辑器里的独立引脚；设置后仍必须指向
-        // 已存在的 Component，避免图纸里出现悬空引脚。
         if (!pin->parent_id) {
-            return;
+            if (kind == DocumentKind::Symbol) {
+                return;
+            }
+            throw std::invalid_argument("Pin in a schematic must have a parent component");
         }
         const Object* parent = lookup(pin->parent_id);
         if (parent == nullptr) {
@@ -117,7 +119,8 @@ void validate_pin_parent(const Object& child_object, const Lookup& lookup) {
 
 } // namespace
 
-Document::Document(const std::vector<Object>& objects, ObjectId next_id) {
+Document::Document(const std::vector<Object>& objects, ObjectId next_id, DocumentKind kind) {
+    kind_ = kind;
     if (!next_id) {
         throw std::invalid_argument("next_id must be greater than zero");
     }
@@ -136,7 +139,7 @@ Document::Document(const std::vector<Object>& objects, ObjectId next_id) {
     // 校验 Pin 的父对象必须存在且为 Component。
     for (const auto& [id, object] : loaded) {
         (void)id;
-        validate_pin_parent(object, [&loaded](ObjectId parent_id) -> const Object* {
+        validate_pin_parent(object, kind_, [&loaded](ObjectId parent_id) -> const Object* {
             const auto iterator = loaded.find(parent_id);
             return iterator == loaded.end() ? nullptr : &iterator->second;
         });
@@ -318,7 +321,7 @@ ChangeSet Document::add(Entity entity, Style style) {
 
     const ObjectId id = next_id_;
     Object object{id, std::move(entity), std::move(style), true, false};
-    validate_pin_parent(object, [this](ObjectId parent_id) { return find(parent_id); });
+    validate_pin_parent(object, kind_, [this](ObjectId parent_id) { return find(parent_id); });
     const auto [iterator, inserted] = objects_.emplace(id, std::move(object));
     if (!inserted) {
         throw std::logic_error("Object ID collision");
@@ -557,7 +560,7 @@ ChangeSet Document::restore(const std::vector<Object>& objects) {
 
     // Pin 的父对象可以在本批恢复中，也可以已在文档中。
     for (const Object& object : objects) {
-        validate_pin_parent(object, [this, &incoming](ObjectId parent_id) -> const Object* {
+        validate_pin_parent(object, kind_, [this, &incoming](ObjectId parent_id) -> const Object* {
             const auto restored = incoming.find(parent_id);
             if (restored != incoming.end()) {
                 return restored->second;
@@ -675,7 +678,7 @@ ChangeSet Document::update(const std::vector<Object>& objects) {
 
     for (const auto& [id, object] : requested) {
         (void)id;
-        validate_pin_parent(object, [this, &requested](ObjectId parent_id) -> const Object* {
+        validate_pin_parent(object, kind_, [this, &requested](ObjectId parent_id) -> const Object* {
             const auto pending = requested.find(parent_id);
             if (pending != requested.end()) {
                 return &pending->second;

@@ -32,6 +32,7 @@ class VIEWPORT_PROPERTY_PANEL;
 class COMPONENT_LIBRARY_PANEL;
 class NETLIST_PANEL;
 class STATUS_BAR_MANAGER;
+class SYMBOL_EDITOR_WINDOW;
 class EditorController;
 class QAction;
 class QActionGroup;
@@ -166,6 +167,8 @@ private:
     void on_action_zoom_in_triggered();
     void on_action_zoom_out_triggered();
     void on_action_center_view_triggered();
+    // 打开（或聚焦到）符号库编辑器窗口。
+    void open_symbol_editor();
 
     std::optional<eda::core::Project> m_project;
     bool m_project_dirty = false;
@@ -175,6 +178,8 @@ private:
 
     ToolController m_tools;
     DOCUMENT_MANAGER* m_documents = nullptr;
+    // 符号库编辑器（独立窗口，按需创建，关闭后自动释放）。
+    SYMBOL_EDITOR_WINDOW* m_symbol_editor = nullptr;
     QStackedWidget* m_document_stack = nullptr;
     QTabWidget* m_document_tabs = nullptr;
     QWidget* m_placeholder_page = nullptr;

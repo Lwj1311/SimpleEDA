@@ -241,7 +241,7 @@ Document section_to_document(const SymbolSection& section)
         objects.push_back(Object{next_id, Entity{std::move(converted)}, Style{}, true, false});
         ++next_id.value;
     }
-    return Document(objects, next_id);
+    return Document(objects, next_id, DocumentKind::Symbol);
 }
 
 } // namespace eda::core

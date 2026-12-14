@@ -12,6 +12,8 @@ set(TOOL_MANAGER_SRC
     tool_manager.cpp
     component_library.cpp
     editor_controller.cpp
+    symbol_editor_model.cpp
+    symbol_editor_window.cpp
     interactions/line_draw_action.cpp
     interactions/circle_draw_action.cpp
     interactions/arc_draw_action.cpp

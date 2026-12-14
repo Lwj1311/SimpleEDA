@@ -25,12 +25,22 @@ struct ChangeSet {
     }
 };
 
+// 文档类型决定 Pin 的父对象约束：
+// Schematic 要求 Pin 有父 Component；Symbol 允许独立引脚（符号编辑器里画引脚）。
+enum class DocumentKind {
+    Schematic,
+    Symbol,
+};
+
 class Document {
 public:
     using ObjectMap = std::map<ObjectId, Object>;
 
     Document() = default;
-    Document(const std::vector<Object>& objects, ObjectId next_id);
+    Document(const std::vector<Object>& objects, ObjectId next_id,
+             DocumentKind kind = DocumentKind::Schematic);
+
+    [[nodiscard]] DocumentKind kind() const noexcept { return kind_; }
 
     [[nodiscard]] std::size_t size() const noexcept { return objects_.size(); }
     [[nodiscard]] bool empty() const noexcept { return objects_.empty(); }
@@ -92,6 +102,7 @@ private:
     void insert_child(ObjectId parent_id, ObjectId child_id);
 
     ObjectMap objects_;
+    DocumentKind kind_ = DocumentKind::Schematic;
     SymbolRegistry symbol_registry_;
     // children_ / parent_of_ 是 objects_ 的派生索引：Pin→Component、
     // SheetEntry→SheetSymbol；所有写路径必须成对维护。

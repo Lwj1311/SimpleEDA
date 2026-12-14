@@ -63,6 +63,11 @@ public:
     void refresh();
     void notify_status(const QString& message);
 
+    // 符号编辑器工具子集：只保留选择与 7 种图元绘制，隐藏/禁用
+    // 布线、网络标签、文字、端口、总线、空脚与器件/图纸符号放置。
+    void set_symbol_toolset(bool symbol_mode);
+    [[nodiscard]] bool symbol_toolset() const { return m_symbol_toolset; }
+
 signals:
     void update_requested();
     void status_message(const QString& message);
@@ -92,6 +97,7 @@ private:
     QAction* m_draw_point = nullptr;
     QList<QAction*> m_place_actions;
     SNAP_SETTINGS m_snap_settings;
+    bool m_symbol_toolset = false;
 };
 
 #endif

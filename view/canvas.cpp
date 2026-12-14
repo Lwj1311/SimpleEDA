@@ -104,16 +104,17 @@ void CANVAS_SHOW::paintGL()
     glClear(GL_COLOR_BUFFER_BIT);
     const auto matrix = m_view.view_matrix();
     const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+    const bool sheet_mode = m_mode == CanvasMode::Sheet;
     const eda::core::Rect2 viewport = viewport_rect();
     m_renderer.begin_frame(matrix);
-    if (frame.valid) {
+    if (sheet_mode && frame.valid) {
         m_renderer.draw_page_background(frame.outer, eda::core::kPageFrameMarginMm,
                                         frame.title_block);
     }
     const SNAP_SETTINGS& snap = m_tools.snap_settings();
-    // 网格只铺在图纸正文范围内，与纸张底色配合，突出页面边界。
+    // 网格只铺在图纸正文范围内，与纸张底色配合，突出页面边界；符号模式铺满视口。
     const eda::core::Rect2 grid_area =
-        frame.valid ? viewport.intersection(frame.inner) : viewport;
+        sheet_mode && frame.valid ? viewport.intersection(frame.inner) : viewport;
     if (!grid_area.isEmpty()) {
         m_grid.draw(grid_area, m_view.scale(), snap.grid_size_mm, snap.grid_visible);
     }
@@ -128,7 +129,11 @@ void CANVAS_SHOW::paintGL()
         }
     }
     m_renderer.end_frame();
-    draw_page_frame();
+    if (sheet_mode) {
+        draw_page_frame();
+    } else {
+        draw_origin_marker();
+    }
     draw_annotations(hidden);
     draw_snap_highlight();
 }
@@ -556,9 +561,13 @@ void CANVAS_SHOW::resizeGL(int width, int height)
     if (m_auto_fit && width > 0 && height > 0) {
         // 标签页首次布局会经历多次尺寸变化：整页适配状态下每次都重新适配，
         // 避免图框停留在早期小尺寸视口的左下角。
-        const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
-        if (frame.valid) {
-            m_view.fit_rect(frame.outer, width, height);
+        if (m_mode == CanvasMode::Symbol) {
+            fit_content();
+        } else {
+            const PageFrameGeometry frame = page_frame_geometry(m_editor.document().page().size);
+            if (frame.valid) {
+                m_view.fit_rect(frame.outer, width, height);
+            }
         }
     }
     emit view_changed();
@@ -753,6 +762,81 @@ void CANVAS_SHOW::fit_page()
     m_auto_fit = false;
     emit view_changed();
     update();
+}
+
+void CANVAS_SHOW::set_canvas_mode(CanvasMode mode)
+{
+    if (m_mode == mode) {
+        return;
+    }
+    m_mode = mode;
+    m_auto_fit = true;
+    if (width() > 0 && height() > 0) {
+        if (m_mode == CanvasMode::Symbol) {
+            fit_content();
+        } else {
+            fit_page();
+        }
+    }
+    update();
+}
+
+void CANVAS_SHOW::fit_content()
+{
+    eda::core::Rect2 bounds;
+    bool has_bounds = false;
+    for (const auto& [id, object] : m_editor.document().objects()) {
+        (void)id;
+        if (!object.visible) {
+            continue;
+        }
+        const eda::core::Rect2 box = eda::core::bounds(object);
+        if (box.isEmpty()) {
+            continue;
+        }
+        if (!has_bounds) {
+            bounds = box;
+            has_bounds = true;
+        } else {
+            bounds.extend(box);
+        }
+    }
+
+    if (!has_bounds) {
+        // 空文档以原点为中心取 ±20 mm 视图，保证原点十字可见。
+        bounds = eda::core::Rect2(eda::core::Point2(-20.0, -20.0),
+                                  eda::core::Point2(20.0, 20.0));
+    } else {
+        bounds = eda::core::expanded(bounds, 5.0);
+    }
+
+    m_view.fit_rect(bounds, width(), height());
+    m_auto_fit = false;
+    emit view_changed();
+    update();
+}
+
+void CANVAS_SHOW::draw_origin_marker()
+{
+    if (width() <= 0 || height() <= 0) {
+        return;
+    }
+    const eda::core::Point2 origin = m_view.world_to_screen(eda::core::Point2::Zero());
+    const QPointF center(origin.x(), static_cast<double>(height()) - origin.y());
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setBrush(Qt::NoBrush);
+
+    QPen pen(QColor(0x7A, 0x86, 0x96));
+    pen.setWidthF(1.0);
+    painter.setPen(pen);
+    constexpr double kArm = 12.0;
+    painter.drawLine(QPointF(center.x() - kArm, center.y()),
+                     QPointF(center.x() + kArm, center.y()));
+    painter.drawLine(QPointF(center.x(), center.y() - kArm),
+                     QPointF(center.x(), center.y() + kArm));
+    painter.drawEllipse(center, 3.0, 3.0);
 }
 
 void CANVAS_SHOW::set_page_title(const QString& title)

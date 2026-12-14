@@ -170,6 +170,38 @@ void ToolController::activate_select()
     set_current_action(std::make_unique<SELECT_ACTION>(*this));
 }
 
+void ToolController::set_symbol_toolset(bool symbol_mode)
+{
+    if (m_symbol_toolset == symbol_mode) {
+        return;
+    }
+    m_symbol_toolset = symbol_mode;
+
+    // 符号编辑器不画电气语义对象，这些工具直接隐藏。
+    const QList<QAction*> hidden = {m_draw_wire,     m_draw_net_label, m_draw_text,
+                                    m_place_port,    m_draw_bus,       m_draw_bus_entry,
+                                    m_no_connect,    m_orthogonal};
+    for (QAction* action : hidden) {
+        if (action != nullptr) {
+            action->setVisible(!symbol_mode);
+            action->setEnabled(!symbol_mode);
+        }
+    }
+    for (QAction* action : m_place_actions) {
+        action->setVisible(!symbol_mode);
+        action->setEnabled(!symbol_mode);
+    }
+
+    // 当前工具被禁用时回落到选择工具，避免画布仍处于布线状态。
+    if (symbol_mode && m_current_action &&
+        (m_draw_wire->isChecked() || m_draw_net_label->isChecked() ||
+         m_draw_text->isChecked() || m_place_port->isChecked() || m_draw_bus->isChecked() ||
+         m_draw_bus_entry->isChecked() || m_no_connect->isChecked())) {
+        activate_select();
+    }
+    refresh();
+}
+
 void ToolController::activate_wire()
 {
     m_draw_wire->setChecked(true);

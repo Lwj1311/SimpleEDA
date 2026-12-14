@@ -35,10 +35,15 @@ public:
     // 为新建图纸预设首次保存路径（不改变脏标记）。
     void set_file_path(const QString& path);
     bool is_dirty() const { return m_dirty; }
+    // 保存成功后清除脏标记，保留撤销栈。
+    void mark_saved() { set_dirty(false); }
     bool can_undo() const;
     bool can_redo() const;
 
     void new_file();
+    // 以内存文档替换当前文档（符号编辑器的 section 装载入口）：
+    // 重建索引、清空选择与撤销栈、标记为未修改。
+    void load_from_document(eda::core::Document document);
     bool open_file(const QString& path, QString* error = nullptr);
     bool save_file(QString* error = nullptr);
     bool save_file_as(const QString& path, QString* error = nullptr);

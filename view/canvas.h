@@ -16,6 +16,13 @@ class QDragEnterEvent;
 class QDragMoveEvent;
 class QDropEvent;
 
+// 画布模式：Sheet 画图纸页面（纸张、装订带、图框与标题栏）；
+// Symbol 只画符号内容，铺满网格并显示原点十字。
+enum class CanvasMode {
+    Sheet,
+    Symbol,
+};
+
 class CANVAS_SHOW : public QOpenGLWidget, protected QOpenGLFunctions {
     Q_OBJECT
 public:
@@ -26,6 +33,10 @@ public:
     void reset_view();
     // 把当前图纸的整页图框适配到视口（新建/打开图纸的默认视图）。
     void fit_page();
+    void set_canvas_mode(CanvasMode mode);
+    [[nodiscard]] CanvasMode canvas_mode() const { return m_mode; }
+    // 把文档内容包围盒（+ 余量）适配到视口；空文档按原点 ±20 mm 取景。
+    void fit_content();
     // 标题栏显示的图纸名称，由文档上下文同步。
     void set_page_title(const QString& title);
     // 保持缩放，把给定世界矩形中心移到视口中心（ERC/DRC 结果定位）。
@@ -65,6 +76,8 @@ private:
     void draw_snap_highlight();
     // 绘制当前图纸幅面对应的图框与标题栏。
     void draw_page_frame();
+    // 符号模式下的原点十字与小圆。
+    void draw_origin_marker();
 
     EditorController& m_editor;
     ToolController& m_tools;
@@ -78,6 +91,7 @@ private:
     QPoint m_last_mouse_pos;
     // 图框标题栏中的图纸名称。
     QString m_page_title;
+    CanvasMode m_mode = CanvasMode::Sheet;
     // 光标当前吸附到的引脚位置（用于高亮），未吸附时为空。
     std::optional<eda::core::Point2> m_snap_pin_point;
 };

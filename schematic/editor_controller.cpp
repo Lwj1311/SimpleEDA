@@ -80,6 +80,18 @@ void EditorController::new_file()
     emit history_changed();
 }
 
+void EditorController::load_from_document(eda::core::Document document)
+{
+    m_document = std::move(document);
+    m_scene.rebuild(m_document);
+    m_selection.clear();
+    m_history.clear();
+    set_dirty(false);
+    emit document_changed();
+    emit selection_changed();
+    emit history_changed();
+}
+
 void EditorController::set_file_path(const QString& path)
 {
     if (m_file_path == path) {

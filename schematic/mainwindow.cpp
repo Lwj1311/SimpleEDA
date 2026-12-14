@@ -16,6 +16,7 @@
 #include "core/hierarchy.h"
 #include "interactions/sheet_symbol_place_action.h"
 #include "status_bar_manager.h"
+#include "symbol_editor_window.h"
 #include "view/canvas.h"
 #include "AutoHideDockContainer.h"
 #include "DockAreaWidget.h"
@@ -683,6 +684,10 @@ void MainWindow::create_menus()
     fileMenu->addAction(openAction);
     fileMenu->addAction(saveAction);
     fileMenu->addAction(saveAsAction);
+    fileMenu->addSeparator();
+    auto* symbolEditorAction = fileMenu->addAction(tr("符号库编辑器…"));
+    connect(symbolEditorAction, &QAction::triggered, this,
+            &MainWindow::open_symbol_editor);
     fileMenu->addSeparator();
     auto* exitAction = fileMenu->addAction(tr("Exit"));
     exitAction->setShortcut(QKeySequence::Quit);
@@ -1389,6 +1394,19 @@ void MainWindow::on_action_center_view_triggered()
     if (auto* canvas = active_canvas()) {
         canvas->fit_page();
     }
+}
+
+void MainWindow::open_symbol_editor()
+{
+    if (m_symbol_editor == nullptr) {
+        m_symbol_editor = new SYMBOL_EDITOR_WINDOW(this);
+        m_symbol_editor->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_symbol_editor, &QObject::destroyed, this,
+                [this] { m_symbol_editor = nullptr; });
+    }
+    m_symbol_editor->show();
+    m_symbol_editor->raise();
+    m_symbol_editor->activateWindow();
 }
 
 void MainWindow::update_window_title()

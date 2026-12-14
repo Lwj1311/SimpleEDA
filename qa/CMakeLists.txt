@@ -32,10 +32,12 @@ add_executable(eda_editor_tests
     editor_controller_test.cpp
     component_library_test.cpp
     snap_anchor_test.cpp
+    symbol_editor_model_test.cpp
     select_action_test.cpp
     ../schematic/editor_controller.cpp
     ../schematic/tool_manager.cpp
     ../schematic/component_library.cpp
+    ../schematic/symbol_editor_model.cpp
     ../schematic/interactions/line_draw_action.cpp
     ../schematic/interactions/circle_draw_action.cpp
     ../schematic/interactions/arc_draw_action.cpp
@@ -70,6 +72,7 @@ gtest_discover_tests(eda_editor_tests DISCOVERY_TIMEOUT 60
 
 add_executable(eda_view_tests
     view/canvas_drag_test.cpp
+    view/canvas_symbol_mode_test.cpp
     view/view_manager_test.cpp
     view/document_manager_test.cpp
     dialogs/component_library_panel_test.cpp

@@ -562,8 +562,8 @@ bool is_valid(const Component& value) noexcept {
 }
 
 bool is_valid(const Pin& value) noexcept {
-    return static_cast<bool>(value.parent_id) && value.position.allFinite() &&
-           std::isfinite(value.length) && value.length >= 0.0;
+    // parent_id 为 0 表示符号编辑器里的独立引脚；非 0 时由 Document 校验父对象存在。
+    return value.position.allFinite() && std::isfinite(value.length) && value.length >= 0.0;
 }
 
 bool is_valid(const Wire& value) noexcept {

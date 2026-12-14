@@ -90,6 +90,11 @@ PinOrientation orientation_of_direction(const Vector2& direction) noexcept {
 template <typename Lookup>
 void validate_pin_parent(const Object& child_object, const Lookup& lookup) {
     if (const Pin* pin = as_pin(child_object)) {
+        // parent_id 未设置（0）表示符号编辑器里的独立引脚；设置后仍必须指向
+        // 已存在的 Component，避免图纸里出现悬空引脚。
+        if (!pin->parent_id) {
+            return;
+        }
         const Object* parent = lookup(pin->parent_id);
         if (parent == nullptr) {
             throw std::invalid_argument("Pin references a missing parent component");

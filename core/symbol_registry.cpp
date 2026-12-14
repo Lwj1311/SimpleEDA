@@ -74,6 +74,19 @@ void append_shape(std::string& key, const Shape& shape)
         shape);
 }
 
+void append_pin(std::string& key, const SymbolPin& pin)
+{
+    append(key, double_bits(pin.position.x()));
+    append(key, double_bits(pin.position.y()));
+    append(key, static_cast<std::uint64_t>(pin.number.size()));
+    key += pin.number;
+    append(key, static_cast<std::uint64_t>(pin.name.size()));
+    key += pin.name;
+    append(key, static_cast<std::uint64_t>(pin.electrical_type));
+    append(key, static_cast<std::uint64_t>(pin.orientation));
+    append(key, double_bits(pin.length));
+}
+
 } // namespace
 
 std::string symbol_content_key(const SymbolSection& section)
@@ -83,6 +96,11 @@ std::string symbol_content_key(const SymbolSection& section)
     for (const StyledShape& item : section.body) {
         append_shape(key, item.shape);
         append_style(key, item.style);
+    }
+    // 引脚也参与内容键：同一外形接不同引脚不能共用。
+    append(key, static_cast<std::uint64_t>(section.pins.size()));
+    for (const SymbolPin& pin : section.pins) {
+        append_pin(key, pin);
     }
     return key;
 }

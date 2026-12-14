@@ -142,6 +142,22 @@ using Geometry = decltype(make_variant(GeometryList{}));
 // 兼容旧名字：所有既有调用点继续用 Shape。
 using Shape = Geometry;
 
+enum class PinElectricalType {
+    Unspecified,
+    Input,
+    Output,
+    Bidirectional,
+    Power,
+    Passive,
+};
+
+enum class PinOrientation {
+    Right,
+    Left,
+    Up,
+    Down,
+};
+
 // 一个图元 + 它自己的样式；符号 body 逐图元配色。
 struct StyledShape {
     Shape shape;
@@ -150,10 +166,35 @@ struct StyledShape {
     bool operator==(const StyledShape&) const = default;
 };
 
+// 符号库里的引脚：本地坐标，不带父对象；放置时复制成 Component 的子 Pin。
+struct SymbolPin {
+    Point2 position = Point2::Zero();
+    std::string number;
+    std::string name;
+    PinElectricalType electrical_type = PinElectricalType::Unspecified;
+    PinOrientation orientation = PinOrientation::Right;
+    double length = 2.54;
+
+    bool operator==(const SymbolPin& other) const noexcept {
+        return position.x() == other.position.x() && position.y() == other.position.y() &&
+               number == other.number && name == other.name &&
+               electrical_type == other.electrical_type &&
+               orientation == other.orientation && length == other.length;
+    }
+};
+
+// 多单元符号的后缀风格：A/B/C 或 1/2/3。
+enum class SectionSuffixStyle {
+    Letter,
+    Number,
+};
+
 // 一个可实例化的符号单元。实例只持 shared_ptr，不内联复制图元。
 struct SymbolSection {
     std::string name;
     std::vector<StyledShape> body;
+    // 符号库里带引脚；图纸实例的共享 section 通常为空。
+    std::vector<SymbolPin> pins;
 
     bool operator==(const SymbolSection&) const = default;
 };
@@ -180,22 +221,6 @@ symbol_sections_equal(const std::shared_ptr<const SymbolSection>& first,
 }
 
 // --- 电气语义类型 ---
-
-enum class PinElectricalType {
-    Unspecified,
-    Input,
-    Output,
-    Bidirectional,
-    Power,
-    Passive,
-};
-
-enum class PinOrientation {
-    Right,
-    Left,
-    Up,
-    Down,
-};
 
 // 引脚：作为 Component 的子对象，存世界坐标；position 是导线连接的端点。
 struct Pin {

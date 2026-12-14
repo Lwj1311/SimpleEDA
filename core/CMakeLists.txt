@@ -1,6 +1,7 @@
 add_library(eda_core SHARED
     geometry.cpp
     symbol_registry.cpp
+    symbol_library.cpp
     document.cpp
     scene.cpp
     selection.cpp
@@ -17,6 +18,7 @@ add_library(eda_core SHARED
     annotation.cpp
     io/json_fields.cpp
     io/component_library_json.cpp
+    io/symbol_library_json.cpp
     io/schematic_json.cpp
     io/project_json.cpp
 )

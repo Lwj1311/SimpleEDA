@@ -30,11 +30,20 @@ private:
     void draw_pin(const eda::core::Pin& pin, const eda::core::Style& style, std::uint32_t stroke);
     void draw_polyline(const std::vector<eda::core::Point2>& points, bool closed,
                        const eda::core::Style& style, std::uint32_t stroke);
+    // 几何描边：折线展开成三角网格，拐点带斜接，避免 GL 线图元在转角处漏缝。
+    // width_mm 为世界线宽，min_pixels 保证缩小时仍可见（换算成世界宽度再取大值）。
+    // 颜色由调用方事先用 set_color 设置。
+    void stroke_polyline(const std::vector<eda::core::Point2>& points, bool closed,
+                         double width_mm, double min_pixels);
+    void stroke_segment(const eda::core::Point2& start, const eda::core::Point2& end,
+                        double width_mm, double min_pixels);
     void set_color(std::uint32_t rgba);
 
     bool m_initialized = false;
     eda::core::Point2 m_screen_size = eda::core::Point2::Zero();
     double m_scale = 1.0;
+    // 描边网格的复用缓冲，避免每帧为每条图元重新分配。
+    std::vector<eda::core::Point2> m_stroke_scratch;
 };
 
 #endif

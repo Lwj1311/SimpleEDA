@@ -78,6 +78,8 @@ gtest_discover_tests(eda_editor_tests DISCOVERY_TIMEOUT 60
 add_executable(eda_view_tests
     view/canvas_drag_test.cpp
     view/canvas_symbol_mode_test.cpp
+    view/stroke_mesh_test.cpp
+    view/renderer_gap_probe_test.cpp
     view/symbol_property_panel_test.cpp
     view/view_manager_test.cpp
     view/document_manager_test.cpp
@@ -94,6 +96,7 @@ add_executable(eda_view_tests
     ../schematic/document_manager.cpp
     ../view/canvas.cpp
     ../view/renderer.cpp
+    ../view/stroke_mesh.cpp
     ../view/schematic_grid.cpp
     ../view/view_manager.cpp
     ../schematic/editor_controller.cpp

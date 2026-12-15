@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "stroke_mesh.h"
 
 #include <QColor>
 #include <algorithm>
@@ -13,7 +14,6 @@ void RENDERER::initialize()
     initializeOpenGLFunctions();
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_LINE_SMOOTH);
     glEnable(GL_POINT_SMOOTH);
     m_initialized = true;
 }
@@ -159,11 +159,7 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, eda::core::Line>) {
             set_color(stroke);
-            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINES);
-            glVertex2d(value.start.x(), value.start.y());
-            glVertex2d(value.end.x(), value.end.y());
-            glEnd();
+            stroke_segment(value.start, value.end, style.line_width, 1.0);
         } else if constexpr (std::is_same_v<T, eda::core::Rectangle>) {
             const auto rect = eda::core::make_rect(value.position, value.position + value.size);
             const auto& min = rect.min();
@@ -179,13 +175,13 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             }
             if (stroke >> 24) {
                 set_color(stroke);
-                glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-                glBegin(GL_LINE_LOOP);
-                glVertex2d(min.x(), min.y());
-                glVertex2d(max.x(), min.y());
-                glVertex2d(max.x(), max.y());
-                glVertex2d(min.x(), max.y());
-                glEnd();
+                const std::vector<eda::core::Point2> corners = {
+                    min,
+                    eda::core::Point2(max.x(), min.y()),
+                    max,
+                    eda::core::Point2(min.x(), max.y()),
+                };
+                stroke_polyline(corners, true, style.line_width, 1.0);
             }
         } else if constexpr (std::is_same_v<T, eda::core::Point>) {
             set_color(stroke);
@@ -210,26 +206,21 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             draw_pin(value, style, stroke);
         } else if constexpr (std::is_same_v<T, eda::core::Wire>) {
             set_color(stroke);
-            glLineWidth(std::max(1.5f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINES);
-            glVertex2d(value.start.x(), value.start.y());
-            glVertex2d(value.end.x(), value.end.y());
-            glEnd();
+            stroke_segment(value.start, value.end, style.line_width, 1.5);
         } else if constexpr (std::is_same_v<T, eda::core::NetLabel>) {
             // 网络标签基准点：小菱形 + 引线；文字由画布用 QPainter 叠加绘制。
             constexpr double kSize = 0.45;
             set_color(stroke);
-            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINE_LOOP);
-            glVertex2d(value.position.x(), value.position.y() - kSize);
-            glVertex2d(value.position.x() + kSize, value.position.y());
-            glVertex2d(value.position.x(), value.position.y() + kSize);
-            glVertex2d(value.position.x() - kSize, value.position.y());
-            glEnd();
-            glBegin(GL_LINES);
-            glVertex2d(value.position.x() + kSize, value.position.y());
-            glVertex2d(value.position.x() + 1.6, value.position.y());
-            glEnd();
+            const std::vector<eda::core::Point2> diamond = {
+                eda::core::Point2(value.position.x(), value.position.y() - kSize),
+                eda::core::Point2(value.position.x() + kSize, value.position.y()),
+                eda::core::Point2(value.position.x(), value.position.y() + kSize),
+                eda::core::Point2(value.position.x() - kSize, value.position.y()),
+            };
+            stroke_polyline(diamond, true, style.line_width, 1.0);
+            stroke_segment(eda::core::Point2(value.position.x() + kSize, value.position.y()),
+                           eda::core::Point2(value.position.x() + 1.6, value.position.y()),
+                           style.line_width, 1.0);
         } else if constexpr (std::is_same_v<T, eda::core::Port>) {
             // 端口：五边形符号（矩形 + 箭头），position 为连接锚点，随 rotation 旋转；
             // 端口名由画布用 QPainter 叠加绘制。
@@ -238,18 +229,14 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             const eda::core::Vector2 along(std::cos(radians), std::sin(radians));
             const eda::core::Vector2 up(-std::sin(radians), std::cos(radians));
             const auto corner = [&value, &along, &up](double x, double y) {
-                const eda::core::Point2 point = value.position + x * along + y * up;
-                glVertex2d(point.x(), point.y());
+                return eda::core::Point2(value.position + x * along + y * up);
             };
             set_color(stroke);
-            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINE_LOOP);
-            corner(0.0, -1.0);
-            corner(2.4, -1.0);
-            corner(3.2, 0.0);
-            corner(2.4, 1.0);
-            corner(0.0, 1.0);
-            glEnd();
+            const std::vector<eda::core::Point2> outline = {
+                corner(0.0, -1.0), corner(2.4, -1.0), corner(3.2, 0.0),
+                corner(2.4, 1.0),  corner(0.0, 1.0),
+            };
+            stroke_polyline(outline, true, style.line_width, 1.0);
         } else if constexpr (std::is_same_v<T, eda::core::SheetSymbol>) {
             // 图纸符号：粗边框矩形 + 右上角折角，名称由画布用 QPainter 叠加绘制。
             const auto rect = eda::core::make_rect(value.position,
@@ -257,18 +244,17 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
             const auto& min = rect.min();
             const auto& max = rect.max();
             constexpr double kFold = 4.0;
+            const double width = style.line_width * 1.5;
             set_color(stroke);
-            glLineWidth(std::max(2.0f, static_cast<float>(style.line_width * m_scale * 1.5)));
-            glBegin(GL_LINE_LOOP);
-            glVertex2d(min.x(), min.y());
-            glVertex2d(max.x(), min.y());
-            glVertex2d(max.x(), max.y());
-            glVertex2d(min.x(), max.y());
-            glEnd();
-            glBegin(GL_LINES);
-            glVertex2d(max.x() - kFold, max.y());
-            glVertex2d(max.x(), max.y() - kFold);
-            glEnd();
+            const std::vector<eda::core::Point2> outline = {
+                min,
+                eda::core::Point2(max.x(), min.y()),
+                max,
+                eda::core::Point2(min.x(), max.y()),
+            };
+            stroke_polyline(outline, true, width, 2.0);
+            stroke_segment(eda::core::Point2(max.x() - kFold, max.y()),
+                           eda::core::Point2(max.x(), max.y() - kFold), width, 2.0);
         } else if constexpr (std::is_same_v<T, eda::core::SheetEntry>) {
             // 图纸入口：边框上的小方口 + 指向符号内部的短线；名称由画布叠加绘制。
             constexpr double kSize = 1.0;
@@ -276,61 +262,47 @@ void RENDERER::draw_shape(const eda::core::Entity& entity, const eda::core::Styl
                 eda::core::orientation_direction(value.orientation);
             const eda::core::Vector2 tangent(-inward.y(), inward.x());
             const auto corner = [&value, &inward, &tangent](double along, double normal) {
-                const eda::core::Point2 point =
-                    value.position + along * inward + normal * tangent;
-                glVertex2d(point.x(), point.y());
+                return eda::core::Point2(value.position + along * inward + normal * tangent);
             };
             set_color(stroke);
-            glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINE_LOOP);
-            corner(0.0, -0.8);
-            corner(kSize, -0.8);
-            corner(kSize, 0.8);
-            corner(0.0, 0.8);
-            glEnd();
-            glBegin(GL_LINES);
-            glVertex2d(value.position.x(), value.position.y());
-            glVertex2d(value.position.x() - inward.x() * 2.0,
-                       value.position.y() - inward.y() * 2.0);
-            glEnd();
+            const std::vector<eda::core::Point2> outline = {
+                corner(0.0, -0.8),
+                corner(kSize, -0.8),
+                corner(kSize, 0.8),
+                corner(0.0, 0.8),
+            };
+            stroke_polyline(outline, true, style.line_width, 1.0);
+            stroke_segment(value.position, value.position - inward * 2.0, style.line_width, 1.0);
         } else if constexpr (std::is_same_v<T, eda::core::Bus>) {
             // 总线：加粗线段；名称由画布用 QPainter 叠加绘制。
             set_color(stroke);
-            glLineWidth(std::max(2.5f, static_cast<float>(style.line_width * m_scale * 1.5)));
-            glBegin(GL_LINES);
-            glVertex2d(value.start.x(), value.start.y());
-            glVertex2d(value.end.x(), value.end.y());
-            glEnd();
+            stroke_segment(value.start, value.end, style.line_width * 1.5, 2.5);
         } else if constexpr (std::is_same_v<T, eda::core::BusEntry>) {
             // 总线入口：总线侧到导线侧的细斜线，不在两端短接网络。
             set_color(stroke);
-            glLineWidth(std::max(1.5f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINES);
-            glVertex2d(value.start.x(), value.start.y());
-            glVertex2d(value.end.x(), value.end.y());
-            glEnd();
+            stroke_segment(value.start, value.end, style.line_width, 1.5);
         } else if constexpr (std::is_same_v<T, eda::core::NoConnect>) {
             // 空脚标记：以引脚为中心的 X 形叉号。
             constexpr double kSize = 0.6;
             set_color(stroke);
-            glLineWidth(std::max(1.8f, static_cast<float>(style.line_width * m_scale)));
-            glBegin(GL_LINES);
-            glVertex2d(value.position.x() - kSize, value.position.y() - kSize);
-            glVertex2d(value.position.x() + kSize, value.position.y() + kSize);
-            glVertex2d(value.position.x() - kSize, value.position.y() + kSize);
-            glVertex2d(value.position.x() + kSize, value.position.y() - kSize);
-            glEnd();
+            stroke_segment(
+                eda::core::Point2(value.position.x() - kSize, value.position.y() - kSize),
+                eda::core::Point2(value.position.x() + kSize, value.position.y() + kSize),
+                style.line_width, 1.8);
+            stroke_segment(
+                eda::core::Point2(value.position.x() - kSize, value.position.y() + kSize),
+                eda::core::Point2(value.position.x() + kSize, value.position.y() - kSize),
+                style.line_width, 1.8);
         } else if constexpr (std::is_same_v<T, eda::core::Text>) {
             // 文字：仅绘制基线左端的小十字基准标记，文本由画布用 QPainter 叠加绘制。
             constexpr double kSize = 0.3;
             set_color(stroke);
-            glLineWidth(1.0f);
-            glBegin(GL_LINES);
-            glVertex2d(value.position.x() - kSize, value.position.y());
-            glVertex2d(value.position.x() + kSize, value.position.y());
-            glVertex2d(value.position.x(), value.position.y() - kSize);
-            glVertex2d(value.position.x(), value.position.y() + kSize);
-            glEnd();
+            stroke_segment(eda::core::Point2(value.position.x() - kSize, value.position.y()),
+                           eda::core::Point2(value.position.x() + kSize, value.position.y()),
+                           style.line_width, 1.0);
+            stroke_segment(eda::core::Point2(value.position.x(), value.position.y() - kSize),
+                           eda::core::Point2(value.position.x(), value.position.y() + kSize),
+                           style.line_width, 1.0);
         } else if constexpr (std::is_same_v<T, eda::core::Junction>) {
             // 实心圆点：按世界半径绘制，随缩放变化。
             constexpr int kSegments = 16;
@@ -356,12 +328,38 @@ void RENDERER::draw_polyline(const std::vector<eda::core::Point2>& points, bool 
         return;
     }
     set_color(stroke);
-    glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-    glBegin(closed ? GL_LINE_LOOP : GL_LINE_STRIP);
-    for (const auto& point : points) {
-        glVertex2d(point.x(), point.y());
+    stroke_polyline(points, closed, style.line_width, 1.0);
+}
+
+void RENDERER::stroke_polyline(const std::vector<eda::core::Point2>& points, bool closed,
+                               double width_mm, double min_pixels)
+{
+    if (!m_initialized || points.size() < 2) {
+        return;
     }
-    glEnd();
+    // 线宽用世界单位展开成四边形：缩放越小线越细，但至少保留 min_pixels 像素，
+    // 避免远视图里线条消失；宽度换算成世界宽度后再取大值。
+    const double scale = std::max(m_scale, 1.0e-9);
+    const double width = std::max(width_mm, min_pixels / scale);
+    // 端帽只有在屏幕上足够宽时才可见，细线省掉圆头三角形的开销。
+    const int round_segments = width * scale >= 1.8 ? 12 : 0;
+    eda::view::build_stroke_mesh(points, closed, width * 0.5, 4.0, round_segments,
+                                 m_stroke_scratch);
+    if (m_stroke_scratch.empty()) {
+        return;
+    }
+    // 顶点数组一次提交，避免 glVertex2d 逐点走状态机。
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glVertexPointer(2, GL_DOUBLE, static_cast<GLsizei>(sizeof(eda::core::Point2)),
+                    m_stroke_scratch.data()->data());
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_stroke_scratch.size()));
+    glDisableClientState(GL_VERTEX_ARRAY);
+}
+
+void RENDERER::stroke_segment(const eda::core::Point2& start, const eda::core::Point2& end,
+                              double width_mm, double min_pixels)
+{
+    stroke_polyline({start, end}, false, width_mm, min_pixels);
 }
 
 void RENDERER::draw_component(const eda::core::Component& component,
@@ -381,16 +379,10 @@ void RENDERER::draw_component(const eda::core::Component& component,
         std::visit([this, &style, stroke, &world, &component](const auto& value) {
             using T = std::decay_t<decltype(value)>;
             if constexpr (std::is_same_v<T, eda::core::Line>) {
-                const auto start = world(value.start);
-                const auto end = world(value.end);
                 set_color(stroke);
-                glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-                glBegin(GL_LINES);
-                glVertex2d(start.x(), start.y());
-                glVertex2d(end.x(), end.y());
-                glEnd();
+                stroke_segment(world(value.start), world(value.end), style.line_width, 1.0);
             } else if constexpr (std::is_same_v<T, eda::core::Rectangle>) {
-                const eda::core::Point2 corners[4] = {
+                const std::vector<eda::core::Point2> corners = {
                     world(value.position),
                     world(value.position + eda::core::Vector2(value.size.x(), 0.0)),
                     world(value.position + value.size),
@@ -406,12 +398,7 @@ void RENDERER::draw_component(const eda::core::Component& component,
                 }
                 if (stroke >> 24) {
                     set_color(stroke);
-                    glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-                    glBegin(GL_LINE_LOOP);
-                    for (const auto& corner : corners) {
-                        glVertex2d(corner.x(), corner.y());
-                    }
-                    glEnd();
+                    stroke_polyline(corners, true, style.line_width, 1.0);
                 }
             } else if constexpr (std::is_same_v<T, eda::core::Circle>) {
                 const auto center = world(value.center);
@@ -462,11 +449,7 @@ void RENDERER::draw_pin(const eda::core::Pin& pin, const eda::core::Style& style
         eda::core::orientation_direction(pin.orientation) * pin.length;
 
     set_color(stroke);
-    glLineWidth(std::max(1.0f, static_cast<float>(style.line_width * m_scale)));
-    glBegin(GL_LINES);
-    glVertex2d(pin.position.x(), pin.position.y());
-    glVertex2d(pin.position.x() + direction.x(), pin.position.y() + direction.y());
-    glEnd();
+    stroke_segment(pin.position, pin.position + direction, style.line_width, 1.0);
 
     // 引脚端点是布线连接锚点，用实心圆点强调。
     glPointSize(std::max(5.0f, static_cast<float>(style.line_width * m_scale + 4.0)));

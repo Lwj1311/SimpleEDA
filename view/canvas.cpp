@@ -14,6 +14,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QSurfaceFormat>
 #include <QWheelEvent>
 #include <algorithm>
 #include <cmath>
@@ -83,6 +84,13 @@ CANVAS_SHOW::CANVAS_SHOW(EditorController& editor, ToolController& tools, QWidge
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAcceptDrops(true);
+    // 图元描边已改为三角网格展开（GL_TRIANGLES），线宽不再依赖 glLineWidth；
+    // 三角面的抗锯齿要靠多重采样，否则粗线边缘会出现阶梯。
+    QSurfaceFormat surface = QSurfaceFormat::defaultFormat();
+    if (surface.samples() < 4) {
+        surface.setSamples(4);
+        setFormat(surface);
+    }
     connect(&m_editor, &EditorController::document_changed, this, [this] { update(); });
     connect(&m_editor, &EditorController::selection_changed, this, [this] { update(); });
     connect(&m_tools, &ToolController::update_requested, this, [this] { update(); });

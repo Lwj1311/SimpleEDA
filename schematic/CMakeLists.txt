@@ -5,6 +5,7 @@ set(VIEW_MANAGER_SRC
     ../view/schematic_grid.cpp
     ../view/view_manager.cpp
     ../view/renderer.cpp
+    ../view/stroke_mesh.cpp
     status_bar_manager.cpp
 )
 

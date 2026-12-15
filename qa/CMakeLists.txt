@@ -159,3 +159,7 @@ add_custom_command(TARGET common_tests POST_BUILD
         -Ddest="$<TARGET_FILE_DIR:common_tests>"
         -P "${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake"
 )
+
+# 规模基线工具（P9 触发判断用）：不注册为测试，手动运行 eda_bench。
+add_executable(eda_bench bench/bench_main.cpp)
+target_link_libraries(eda_bench PRIVATE eda_core)

@@ -597,6 +597,11 @@ void MainWindow::create_menus()
 {
     auto* actions = ACTIONS_MANAGER::instance();
 
+    // 符号库编辑器入口：项目菜单与文件菜单共用同一个 action，任一处都能打开。
+    auto* symbolEditorAction = new QAction(tr("符号库编辑器…"), this);
+    symbolEditorAction->setToolTip(tr("打开符号库编辑器，创作普通/电源/端口/图框符号"));
+    connect(symbolEditorAction, &QAction::triggered, this, &MainWindow::open_symbol_editor);
+
     auto* projectMenu = menuBar()->addMenu(tr("&项目"));
     auto* newProjectAction = projectMenu->addAction(tr("新建项目…"));
     connect(newProjectAction, &QAction::triggered, this, &MainWindow::new_project);
@@ -668,6 +673,8 @@ void MainWindow::create_menus()
     auto* propertiesAction = projectMenu->addAction(tr("项目属性…"));
     connect(propertiesAction, &QAction::triggered, this, &MainWindow::show_project_properties);
     projectMenu->addSeparator();
+    projectMenu->addAction(symbolEditorAction);
+    projectMenu->addSeparator();
     auto* closeProjectAction = projectMenu->addAction(tr("关闭项目"));
     connect(closeProjectAction, &QAction::triggered, this, [this] { close_project(); });
 
@@ -685,9 +692,7 @@ void MainWindow::create_menus()
     fileMenu->addAction(saveAction);
     fileMenu->addAction(saveAsAction);
     fileMenu->addSeparator();
-    auto* symbolEditorAction = fileMenu->addAction(tr("符号库编辑器…"));
-    connect(symbolEditorAction, &QAction::triggered, this,
-            &MainWindow::open_symbol_editor);
+    fileMenu->addAction(symbolEditorAction);
     fileMenu->addSeparator();
     auto* exitAction = fileMenu->addAction(tr("Exit"));
     exitAction->setShortcut(QKeySequence::Quit);
